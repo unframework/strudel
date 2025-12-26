@@ -6,7 +6,7 @@ import { isTauri } from '../tauri.mjs';
 import './Repl.css';
 import { createClient } from '@supabase/supabase-js';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-import { $featuredPatterns, loadAllPatterns } from '@src/user_pattern_utils.mjs';
+import { $featuredPatterns } from '@src/user_pattern_utils.mjs';
 
 const { setVersionDefaults } = strudelWebaudio;
 const { code2hash, errorLogger, evalScope, hash2code, logger } = strudelCore;
@@ -31,8 +31,6 @@ let dbLoaded;
 } */
 
 export async function getCodeFromURL() {
-  await loadAllPatterns();
-
   // load code from url hash (either short hash from database or decode long hash)
   try {
     const initialUrl = window.location.href;
