@@ -554,6 +554,7 @@ export async function midin(input) {
   const instance = await _initializeInput(input);
 
   const cc = instance.createCC.bind(instance);
+  cc.noteToggle = instance.createNoteToggle.bind(instance);
   cc._midiInput = instance;
 
   return cc;
