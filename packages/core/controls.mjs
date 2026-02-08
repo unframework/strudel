@@ -4213,3 +4213,13 @@ export const sinefold = _distortWithAlg('sinefold');
  *
  */
 export const chebyshev = _distortWithAlg('chebyshev');
+
+/**
+ * Dattorro plate reverb send amount.
+ *
+ * @name daverb
+ * @param {number | Pattern} amount between 0 and 1
+ * @example
+ * s("bd sd [~ bd] sd").daverb(0.5)
+ */
+export const { daverb } = registerControl('daverb');
