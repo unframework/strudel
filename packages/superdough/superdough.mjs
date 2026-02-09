@@ -506,6 +506,9 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
     irspeed,
     irbegin,
     daverb,
+    dvdecay,
+    dvdamp,
+    dvshimmer,
     i = getDefaultValue('i'),
     analyze, // analyser wet
     fft = getDefaultValue('fft'), // fftSize 0 - 10
@@ -972,7 +975,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
   }
   // daverb
   if (daverb > 0) {
-    const daVerbNode = orbitBus.getDaVerb(t);
+    const daVerbNode = orbitBus.getDaVerb(t, dvdecay, dvdamp, dvshimmer);
     nodes.main['daverb'] = [daVerbNode];
     const daVerbSend = orbitBus.sendDaVerb(post, daverb);
     nodes.main['daverb_mix'] = [daVerbSend];
