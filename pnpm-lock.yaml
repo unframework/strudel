@@ -550,6 +550,18 @@ importers:
 
   packages/render:
     dependencies:
+      '@codemirror/lang-javascript':
+        specifier: ^6.2.2
+        version: 6.2.5
+      '@codemirror/state':
+        specifier: ^6.5.1
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: ^6.36.2
+        version: 6.44.2
+      '@strudel/codemirror':
+        specifier: workspace:*
+        version: link:../codemirror
       '@strudel/web':
         specifier: workspace:*
         version: link:../web
