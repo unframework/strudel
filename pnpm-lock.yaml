@@ -414,6 +414,12 @@ importers:
         specifier: workspace:*
         version: link:../vite-plugin-bundle-audioworklet
 
+  packages/linectrl:
+    dependencies:
+      '@strudel/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/midi:
     dependencies:
       '@strudel/core':
@@ -872,6 +878,9 @@ importers:
       '@strudel/kabelsalat':
         specifier: workspace:*
         version: link:../packages/kabelsalat
+      '@strudel/linectrl':
+        specifier: workspace:*
+        version: link:../packages/linectrl
       '@strudel/midi':
         specifier: workspace:*
         version: link:../packages/midi
