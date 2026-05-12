@@ -73,6 +73,29 @@ export default defineConfig({
         globIgnores: ['img/**', '_astro/csound*.js'],
         runtimeCaching: [
           {
+            // Sample-pack manifests change upstream; serve cached fast
+            // but always revalidate in the background.
+            urlPattern: ({ url }) =>
+              url.pathname.endsWith('.json') &&
+              [
+                /^https:\/\/raw\.githubusercontent\.com\/.*/i,
+                /^https:\/\/freesound\.org\/.*/i,
+                /^https:\/\/cdn\.freesound\.org\/.*/i,
+                /^https:\/\/shabda\.ndre\.gr\/.*/i,
+              ].some((regex) => regex.test(url.href)),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'external-sample-manifests',
+              expiration: {
+                maxEntries: 500,
+                maxAgeSeconds: 60 * 60 * 24,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
             urlPattern: ({ url }) =>
               [
                 /^https:\/\/raw\.githubusercontent\.com\/.*/i,
