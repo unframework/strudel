@@ -127,3 +127,35 @@ In the repl, this returns true only after the full pattern code has successfully
 export function getIsStarted() {
   return isStarted;
 }
+
+let clockSourceFunc;
+let wakeFunc;
+let transport = {};
+
+export function setClockSourceFunc(func) {
+  clockSourceFunc = func;
+}
+
+export function setClockSource(source) {
+  return clockSourceFunc?.(source ?? null);
+}
+
+export function setWakeFunc(func) {
+  wakeFunc = func;
+}
+
+export function wakeScheduler() {
+  return wakeFunc?.();
+}
+
+export function setTransportFuncs(funcs) {
+  transport = funcs;
+}
+
+export function startScheduler() {
+  return transport.start?.();
+}
+
+export function pauseScheduler() {
+  return transport.pause?.();
+}

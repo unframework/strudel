@@ -5,12 +5,15 @@ import { reset_state } from '@strudel/pattern';
 import { evaluate as _evaluate } from './evaluate.mjs';
 import { errorLogger, logger, register, Pattern, isPattern, silence, stack } from '@strudel/pattern';
 import {
+  setClockSourceFunc,
   setCpsFunc,
   setIsStarted,
   setPattern as exposeSchedulerPattern,
   setTime,
   setScheduleFunc,
   setClockTime,
+  setTransportFuncs,
+  setWakeFunc,
 } from './schedulerState.mjs';
 
 /**
@@ -102,6 +105,12 @@ export function repl({
     sync && typeof SharedWorker != 'undefined' ? new NeoCyclist(schedulerOptions) : new Cyclist(schedulerOptions);
   setScheduleFunc(schedulerOptions.onSchedule);
   setCpsFunc(() => scheduler.cps);
+  setClockSourceFunc((source) => scheduler.setClockSource?.(source));
+  setWakeFunc(() => scheduler.wake?.());
+  setTransportFuncs({
+    start: () => scheduler.pattern && scheduler.start(),
+    pause: () => scheduler.pause(),
+  });
   let pPatterns = {};
   let anonymousIndex = 0;
   let allTransform;
