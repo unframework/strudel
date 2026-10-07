@@ -46,6 +46,7 @@ export class Cyclist {
     this.clockSource = null;
     this.clockGeneration = undefined;
     this.clockInCharge = false;
+    this.clockStarted = false;
     this.warnedExternalCps = false;
     this.clock = createClock(
       getTime,
@@ -179,12 +180,16 @@ export class Cyclist {
         this.clockGeneration = undefined;
         this.num_ticks_since_checkpoint = 0;
       }
+      if (!this.clockStarted) {
+        return; // armed, waiting for the external transport to start — stay silent
+      }
       this.internalTick(phase, duration, t);
       return;
     }
 
     try {
       this.clockInCharge = true;
+      this.clockStarted = true;
       this.cps = source.cps;
 
       if (source.generation !== this.clockGeneration) {
@@ -224,6 +229,7 @@ export class Cyclist {
       this.clockSource = source;
       this.clockGeneration = undefined;
       this.clockInCharge = false;
+      this.clockStarted = false;
       this.warnedExternalCps = false;
       logger('[cyclist] following external clock');
       this.wake();
