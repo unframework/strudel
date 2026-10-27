@@ -409,6 +409,9 @@ importers:
       '@strudel/core':
         specifier: workspace:*
         version: link:../core
+      '@strudel/midi':
+        specifier: workspace:*
+        version: link:../midi
     devDependencies:
       vitest:
         specifier: ^3.0.4
