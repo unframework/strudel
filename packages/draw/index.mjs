@@ -5,3 +5,4 @@ export * from './pianoroll.mjs';
 export * from './spiral.mjs';
 export * from './pitchwheel.mjs';
 export * from './print.mjs';
+export * from './plot.mjs';
