@@ -14,7 +14,9 @@
 
 ## Tasks
 
-- MIDI controller bespoke surface
+- [live MIDI inputs](plans/midi-inputs.md): controller state outside the sketch, read by ambient controls
+  - ✅ `IN`/`BTN`/`PUSH`/`RADIO` controls with bar-aligned changes and pending-change LEDs, `MidiInput` slimmed to connection and raw I/O
+  - top-bar status widgets: meters plus chip/popover widgets for MIDI clock and controller, with device picker and resync
 - [cued ramps](plans/cued-changes.md): `enter`/`exit` signals that ramp 0→1 or 1→0 from evaluation time or the next aligned cycle, with shorthands like `exit4`, composed with `range`, `mgain`, `mask` or `xfade`; state is an id in code plus in-memory timing for the current run
 - [preview orbits](plans/preview.md): headphone-only preview for SuperDirt, with orbits 15–19 (`.orbit(-1)` to `-5`) on scsynth outputs 3–4; engine side done in drone-server, PipeWire routing to the headphone device next
 - [aftertouch](plans/aftertouch.md): knobs and sliders update the controls of queued and sounding notes without waiting for the lookahead, via recompute closures carried on haps; superdough and SuperDirt done with push-on-change, superdough filter envelopes next
