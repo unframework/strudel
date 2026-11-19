@@ -67,6 +67,8 @@ export const defaultSettings = {
   isCSSAnimationDisabled: false,
   maxPolyphony: 128,
   multiChannelOrbits: false,
+  isCustomOscUrlEnabled: false,
+  customOscUrl: '',
   includePrebakeScriptInShare: true,
   settingsTab: 'settings',
 };
@@ -112,6 +114,7 @@ export const $settings = computed(settingsMap, (state) => {
     isPanelOpen: parseBoolean(state.isPanelOpen),
     userPatterns: userPatterns,
     multiChannelOrbits: parseBoolean(state.multiChannelOrbits),
+    isCustomOscUrlEnabled: parseBoolean(state.isCustomOscUrlEnabled),
     includePrebakeScriptInShare: parseBoolean(state.includePrebakeScriptInShare),
     patternAutoStart: isUdels()
       ? false
