@@ -441,6 +441,15 @@ importers:
 
   packages/linectrl:
     dependencies:
+      '@codemirror/language':
+        specifier: 'catalog:'
+        version: 6.13.1
+      '@codemirror/state':
+        specifier: 'catalog:'
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: 'catalog:'
+        version: 6.44.2
       '@strudel/core':
         specifier: workspace:*
         version: link:../core
@@ -448,6 +457,9 @@ importers:
         specifier: workspace:*
         version: link:../midi
     devDependencies:
+      '@codemirror/lang-javascript':
+        specifier: 'catalog:'
+        version: 6.2.5
       vitest:
         specifier: ^3.0.4
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(@vitest/ui@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1)
