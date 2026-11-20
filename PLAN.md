@@ -16,7 +16,7 @@
 
 - MIDI controller bespoke surface
 - [cued ramps](plans/cued-changes.md): `enter`/`exit` signals that ramp 0→1 or 1→0 from evaluation time or the next aligned cycle, with shorthands like `exit4`, composed with `range`, `mgain`, `mask` or `xfade`; state is an id in code plus in-memory timing for the current run
-- [visualizer data feeds](plans/vis.md): push source, highlight activations and other live data to a separate visualizer over one timestamped websocket; highlights measured at a few KB/s
+- [visualizer data feeds](plans/vis.md): push source, highlight activations and other live data to a separate visualizer over one timestamped websocket; highlights measured at a few KB/s; the visualizer may also drive stage lights over sACN/Art-Net
 - Continuation mode: after a tab refresh or an accidental stop, resume evaluation at the right moment by preserving clock time instead of restarting from cycle 0
 
 ## TBD
