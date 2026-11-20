@@ -38,6 +38,7 @@ import {
 } from '../user_pattern_utils.mjs';
 import { superdirtOutput } from '@strudel/osc/superdirtoutput';
 import { DEFAULT_OSC_URL, setOscUrl } from '@strudel/osc';
+import { DEFAULT_VIS_TARGET, parseVisTarget, publishVisEval, setVisTarget, withVisSchedule } from '@strudel/osc/vis.mjs';
 import { audioEngineTargets } from '../settings.mjs';
 import { useStore } from '@nanostores/react';
 import { prebake } from './prebake.mjs';
@@ -61,6 +62,14 @@ if (typeof window !== 'undefined') {
   $settings.subscribe(({ isCustomOscUrlEnabled, customOscUrl }) =>
     setOscUrl((isCustomOscUrlEnabled && customOscUrl.trim()) || DEFAULT_OSC_URL),
   );
+  $settings.subscribe(({ isVisEnabled, visTarget }) => {
+    try {
+      setVisTarget(isVisEnabled ? parseVisTarget(visTarget.trim() || DEFAULT_VIS_TARGET) : null);
+    } catch (err) {
+      logger(err.message, 'error');
+      setVisTarget(null);
+    }
+  });
   modulesLoading = loadModules();
   presets = prebake();
   drawContext = getDrawContext();
@@ -117,13 +126,15 @@ export function useReplContext() {
         setVersionDefaultsFrom(code);
         return audioReady;
       },
-      editPattern: (pattern) => withOrbitTracking(pattern, shouldUseWebaudio ? getDefaultValue('orbit') : 0),
+      editPattern: (pattern) =>
+        withOrbitTracking(withVisSchedule(pattern), shouldUseWebaudio ? getDefaultValue('orbit') : 0),
       afterEval: (all) => {
-        const { code } = all;
+        const { code, meta } = all;
         //post to iframe parent (like Udels) if it exists...
         window.parent?.postMessage(code);
 
         setLatestCode(code);
+        publishVisEval(code, meta?.miniLocations ?? []);
         setDocumentTitle(code);
 
         const patternId = savePatternCode(code);
