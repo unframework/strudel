@@ -69,6 +69,8 @@ export const defaultSettings = {
   multiChannelOrbits: false,
   isCustomOscUrlEnabled: false,
   customOscUrl: '',
+  isVisEnabled: false,
+  visTarget: '',
   includePrebakeScriptInShare: true,
   settingsTab: 'settings',
   midiClockInput: '',
@@ -116,6 +118,7 @@ export const $settings = computed(settingsMap, (state) => {
     userPatterns: userPatterns,
     multiChannelOrbits: parseBoolean(state.multiChannelOrbits),
     isCustomOscUrlEnabled: parseBoolean(state.isCustomOscUrlEnabled),
+    isVisEnabled: parseBoolean(state.isVisEnabled),
     includePrebakeScriptInShare: parseBoolean(state.includePrebakeScriptInShare),
     patternAutoStart: isUdels()
       ? false
