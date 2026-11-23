@@ -1,6 +1,7 @@
 import { getIsStarted, getTime } from '@strudel/core';
 import { Deck } from './deck.mjs';
 import { ControllerSession } from './session.mjs';
+import { Surface } from './surface.mjs';
 
 const CHANNEL = 1;
 const STORAGE_KEY = 'linectrl-controls';
@@ -25,6 +26,8 @@ async function openMidiInput(device) {
   return new MidiInput(device);
 }
 
-export const deck = new Deck(createStorage(), clock, CHANNEL);
+export const deck = new Deck(createStorage(), clock);
 
-export const controller = new ControllerSession(deck, openMidiInput);
+const surface = new Surface(deck, clock, CHANNEL);
+
+export const controller = new ControllerSession(deck, surface, openMidiInput);

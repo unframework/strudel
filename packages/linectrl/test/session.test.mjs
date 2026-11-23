@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Deck } from '../controls/deck.mjs';
+import { Surface } from '../controls/surface.mjs';
 import { ControllerSession } from '../controls/session.mjs';
 
 function createFakeInput(device) {
@@ -31,9 +32,11 @@ function createFakeInput(device) {
 
 function createSession(stored = {}) {
   const storage = { load: () => stored, save: () => {} };
-  const deck = new Deck(storage, { now: () => null }, 1);
+  const clock = { now: () => null };
+  const deck = new Deck(storage, clock);
+  const surface = new Surface(deck, clock, 1);
   const inputs = [];
-  const session = new ControllerSession(deck, async (device) => {
+  const session = new ControllerSession(deck, surface, async (device) => {
     if (device === 'broken') {
       throw new Error('no WebMIDI');
     }
@@ -43,12 +46,12 @@ function createSession(stored = {}) {
   });
   const phases = [];
   session.subscribe(() => phases.push(session.getStatus().phase));
-  return { session, deck, inputs, phases };
+  return { session, deck, surface, inputs, phases };
 }
 
 describe('ControllerSession', () => {
-  it('waits for the device and attaches the deck on connect', async () => {
-    const { session, deck, inputs, phases } = createSession({ 'cc:12': 1 });
+  it('waits for the device and attaches the surface on connect', async () => {
+    const { session, surface, inputs, phases } = createSession({ 'cc:12': 1 });
     await session.setDevice('X-TOUCH');
     expect(session.getStatus()).toEqual({ phase: 'waiting', device: 'X-TOUCH' });
 
@@ -58,7 +61,7 @@ describe('ControllerSession', () => {
 
     inputs[0].setConnected(false);
     expect(phases).toEqual(['waiting', 'connected', 'waiting']);
-    deck.detach();
+    surface.detach();
   });
 
   it('feeds incoming messages to the deck', async () => {
@@ -126,7 +129,7 @@ describe('ControllerSession', () => {
   });
 
   it('closes the old input when switching devices', async () => {
-    const { session, deck, inputs } = createSession();
+    const { session, deck, surface, inputs } = createSession();
     const read = deck.reader('note', 36, 0);
     await session.setDevice('A');
     inputs[0].setConnected(true);
@@ -136,7 +139,7 @@ describe('ControllerSession', () => {
     inputs[0].press(36);
     expect(read(0)).toBe(0);
     expect(session.getStatus()).toEqual({ phase: 'waiting', device: 'B' });
-    deck.detach();
+    surface.detach();
   });
 
   it('closes an input that finished opening after a newer switch', async () => {
@@ -155,11 +158,11 @@ describe('ControllerSession', () => {
   });
 
   it('resyncs faders and repaints every light', async () => {
-    const { session, deck, inputs } = createSession({ 'cc:12': 0, 'note:36': 1 });
+    const { session, surface, inputs } = createSession({ 'cc:12': 0, 'note:36': 1 });
     await session.setDevice('X-TOUCH');
     inputs[0].setConnected(true);
-    deck.refresh();
-    deck.refresh();
+    surface.refresh();
+    surface.refresh();
     expect(inputs[0].sent).toEqual([
       ['cc', 12, 0],
       ['note', 36, 127],
@@ -167,12 +170,12 @@ describe('ControllerSession', () => {
 
     inputs[0].sent.length = 0;
     session.resync();
-    deck.refresh();
+    surface.refresh();
     expect(inputs[0].sent).toEqual([
       ['cc', 12, 0],
       ['note', 36, 127],
     ]);
-    deck.detach();
+    surface.detach();
   });
 
   it('refuses to resync while not connected', async () => {
