@@ -19,7 +19,7 @@
   - ✅ top-bar status widgets: meters on one shared frame loop, chip/popover widgets for MIDI clock and controller with device picker and resync
   - ✅ in-editor MIDI learn: inline value + learn widget on each control call, writing the next CC/note number into the code
   - ✅ deck mirrors the device: only `IN` and `BIN` remain, every CC and note is tracked and persisted without registration
-  - evaluation declares the alignments in use, so blinking ends as soon as a re-evaluation drops one; lights split from deck bookkeeping
+  - ✅ evaluation declares the alignments in use, so blinking ends as soon as a re-evaluation drops one; lights split from deck bookkeeping
 - [cued ramps](plans/cued-changes.md): `enter`/`exit` signals that ramp 0→1 or 1→0 from evaluation time or the next aligned cycle, with shorthands like `exit4`, composed with `range`, `mgain`, `mask` or `xfade`; state is an id in code plus in-memory timing for the current run
 - [preview orbits](plans/preview.md): headphone-only preview for SuperDirt, with orbits 15–19 (`.orbit(-1)` to `-5`) on scsynth outputs 3–4; engine side done in drone-server, PipeWire routing to the headphone device next
 - [aftertouch](plans/aftertouch.md): knobs and sliders update the controls of queued and sounding notes without waiting for the lookahead, via recompute closures carried on haps; superdough and SuperDirt done with push-on-change, superdough filter envelopes next

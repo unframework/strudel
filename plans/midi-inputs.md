@@ -1,6 +1,6 @@
 # Live MIDI inputs
 
-Branch: `nm/linectrl-controls` (based on `nm/dirt-patches`). Status: ambient controls, the top-bar status widgets and in-editor MIDI learn are implemented, and control state is simplified to a deck mirroring the device.
+Branch: `nm/linectrl-controls` (based on `nm/dirt-patches`). Status: ambient controls, the top-bar status widgets and in-editor MIDI learn are implemented, control state is simplified to a deck mirroring the device, and evaluation declares the alignments that drive blinking.
 
 ## Intent
 
@@ -21,14 +21,14 @@ $: s("hh*8").mask(BIN(36, 1))              // toggle, switches on the next bar
 - `Deck` (`linectrl/controls/deck.mjs`) is one shared object for the whole page, created in `linectrl/controls/rig.mjs` together with the controller session. It mirrors the device regardless of code: each incoming CC records its value under `cc:12`, each note-on flips a toggle under `note:36`. It holds one `ControlLog` per key and saves each log's latest value to localStorage (`linectrl-controls`), so nothing needs registering before a control follows the device.
 - `ControlLog` records value changes stamped in cycles and applies alignment when read, so the same knob can be heard immediately by one reader and on the next half-bar by another. Old events are pruned into the base value.
 - Changes made while the transport is stopped apply immediately. Starting or stopping the transport makes pending changes take effect at once, since cycle numbers restart.
-- LEDs: every note toggle on the channel is lit from its latest value, including ones no sketch reads. While the transport runs, a light pulses on the beat as long as any reader still has the change pending (`lights.mjs`). Readers count as in use while the sketch keeps querying them (within the last cycle), so removing `BIN(36, 4)` from the code drops its alignment without an evaluation hook. `refresh()` runs every 20 ms while attached and only sends note messages when a velocity changes.
-- On connect, `attach(input)` sends the stored knob and fader positions to the device (for encoders and motorized faders) and starts the light refresh. `detach()` stops it.
+- LEDs: every note toggle on the channel is lit from its latest value, including ones no sketch reads. While the transport runs, a light pulses on the beat as long as an alignment declared by the last evaluation still has the change pending (see below). `refresh()` runs every 20 ms while attached and only sends note messages when a velocity changes.
+- On connect, `Surface.attach(input)` (`linectrl/controls/surface.mjs`) sends the stored knob and fader positions to the device (for encoders and motorized faders) and starts the light refresh. `detach()` stops it.
 - The device comes from the website's `controllerInput` setting (see below). The channel is a constant in `rig.mjs` (`CHANNEL = 1`).
 
 ### MidiInput slimmed down
 
 - `@strudel/midi`'s `MidiInput` now only handles connection, reconnection, the per-CC values used by `midin`'s `cc()`, and raw I/O: `onMessage`, `onConnectionChange`, `sendCC`, `sendNote`.
-- Note toggles, cue scheduling and LED rendering moved out of it into the deck. `cc.noteToggle` is gone from `midin`.
+- Note toggles and cue scheduling moved out of it into the deck, LED rendering into the surface. `cc.noteToggle` is gone from `midin`.
 - The connection widget in `midi.mjs` uses `onConnectionChange` instead of the old widget listener.
 
 ## Top-bar status widgets (done)
@@ -40,7 +40,7 @@ $: s("hh*8").mask(BIN(36, 1))              // toggle, switches on the next bar
 - `getStatus()`: `{ phase: 'idle' } | { phase: 'waiting', device } | { phase: 'connected', device } | { phase: 'unavailable', device, error }`
 - `subscribe(listener)` returns an unsubscribe function, so React can read it with `useSyncExternalStore`.
 - `setDevice(name)` closes the current input and opens a new one, `''` for none. A switch that lands while an older one is still opening closes the stale input.
-- `resync()` calls `deck.attach(input)` again, which re-sends knob and fader positions and clears the sent-velocity cache so every light repaints. It throws unless connected.
+- `resync()` calls `surface.attach(input)` again, which re-sends knob and fader positions and clears the sent-velocity cache so every light repaints. It throws unless connected.
 - `MidiInput.close()` stops the connection loop and drops its listeners, so each input is a single-use handle and switching devices leaks nothing.
 - The shared `controller` instance lives in `rig.mjs`, and the website imports it from `@strudel/linectrl/controls/rig.mjs` so it is not a sketch global.
 
@@ -112,14 +112,14 @@ Like the `.c()` cue ids, the state is written into the code itself: `IN(12, 0.43
   - Two calls with the same number (`BIN(36)` twice) both have to be updated on a press.
   - Saved and shared sketches (URL hash, database) carry control values, which may or may not be wanted.
 
-## Alignments declared by evaluation
+## Alignments declared by evaluation (done)
 
-Blinking currently depends on which alignments the playing sketch queried within the last cycle, so a removed `BIN(36, 4)` keeps a button blinking for up to a cycle. Instead, each evaluation declares the alignments it uses.
+Blinking used to depend on which alignments the playing sketch queried within the last cycle, so a removed `BIN(36, 4)` kept a button blinking for up to a cycle. Instead, each evaluation declares the alignments it uses.
 
 - Readers stay stateless over the log: any `BIN(1, 4)`, old or freshly evaluated, reads the press stamp with its own alignment, so it returns the old value until the 4-bar boundary. Re-evaluating mid-wait keeps the original boundary, and an identical copy of the call elsewhere behaves the same.
-- `deck.reader(...)` called during an evaluation adds its (note, align) to that evaluation's set, and a successful evaluation replaces the previous set as a whole. Collected at runtime, so computed alignments (`BIN(1, a)`) count too. The set holds while the transport is stopped, until the next evaluation.
+- `deck.reader(...)` called between `beginEvaluation()` and `commitEvaluation()` (the website REPL's `beforeEval` and `afterEval`) adds its (control, align) to that evaluation's set, and a successful evaluation replaces the previous set as a whole. A failed evaluation never commits, so the previous set stays. `IN` declares too, which only affects pruning. Collected at runtime, so computed alignments (`BIN(1, a)`) count too. The set holds while the transport is stopped, until the next evaluation.
 - A button is pending while any declared alignment for it has not yet heard the latest change. Pruning keeps history back to the longest declared alignment, so an alignment that a re-evaluation newly lengthens can find older history gone, which is acceptable.
-- Bookkeeping and rendering split: the deck keeps the logs and the declared set and answers `value` and `isPending(note, now)`, while a lights layer owns the output, the refresh timer, the sent-velocity cache and the beat pulse, and asks the deck for each note's state.
+- Bookkeeping and rendering split: the deck keeps the logs and the declared set and answers `nums(kind)`, `value(kind, num)` and `isPending(kind, num)`, while `Surface` owns the output, fader restore, the refresh timer, the sent-velocity cache and the beat pulse, and asks the deck for each note's state. Pruning happens on each recorded change.
 - Evaluation is the only source; the editor syntax tree does not declare anything. Between evaluations the hardware may behave slightly out of step with the code, which is fine.
 - Block-based evaluation (`evaluateBlock`) re-runs only some blocks, so replacing the whole set would drop the others' alignments. Not used for now; a per-label set fixes it later.
 - RADIO could return later as another evaluation-declared kind, replaced the same way: a rule that turns the group's other toggles off at the press stamp, so aligned readers hear the swap on one boundary, and conflicting groups only ever clear toggles.
@@ -138,4 +138,4 @@ Blinking currently depends on which alignments the playing sketch queried within
 5. The controller chip shows waiting/connected as the device is unplugged and plugged in. Resync restores the faders after they were moved with the page closed.
 6. Switching the controller device in the popover detaches the old one with no duplicate messages.
 7. Type `IN()`, click its learn dot and move a fader: its CC number is written in and the widget follows the fader.
-8. With `BIN(36, 4)` playing, press the button: its LED pulses until the 4-cycle boundary. Remove the call, re-evaluate and press again: the LED switches steadily within a cycle.
+8. With `BIN(36, 4)` playing, press the button: its LED pulses until the 4-cycle boundary. Change it to `BIN(36)` and re-evaluate mid-wait: the LED stops pulsing at once and the change is heard.

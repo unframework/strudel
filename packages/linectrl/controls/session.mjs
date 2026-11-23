@@ -4,7 +4,7 @@ const IDLE = { phase: 'idle' };
 const RECENT_MESSAGE_COUNT = 50;
 
 /**
- * Which controller drives the deck, and whether it is connected.
+ * Which controller drives the deck and shows it on its surface, and whether it is connected.
  *
  * Status is `{ phase: 'idle' } | { phase: 'waiting', device } | { phase: 'connected', device }
  * | { phase: 'unavailable', device, error }`.
@@ -12,11 +12,13 @@ const RECENT_MESSAGE_COUNT = 50;
 export class ControllerSession {
   /**
    * @param {Deck} deck
+   * @param {Surface} surface
    * @param {function(string): Promise<Object>} openInput device name → single-use input handle with
-   *   `onMessage`, `onConnectionChange`, `isConnected`, `close`, and the deck's output methods
+   *   `onMessage`, `onConnectionChange`, `isConnected`, `close`, and the surface's output methods
    */
-  constructor(deck, openInput) {
+  constructor(deck, surface, openInput) {
     this._deck = deck;
+    this._surface = surface;
     this._openInput = openInput;
 
     this._status = IDLE;
@@ -119,13 +121,14 @@ export class ControllerSession {
     }
 
     const onConnectionChange = (isConnected) => {
-      isConnected ? this._deck.attach(input) : this._deck.detach();
+      isConnected ? this._surface.attach(input) : this._surface.detach();
       this._setStatus({ phase: isConnected ? 'connected' : 'waiting', device });
     };
 
     this._input = input;
     input.onMessage((type, channel, num, value) => {
       this._deck.receive(type, num, value);
+      this._surface.receive(type, num);
       this._recordMessage({ type, channel, num, value });
       if (this._learner?.type === type) {
         const { onLearned } = this._learner;
@@ -146,13 +149,13 @@ export class ControllerSession {
     if (this._status.phase !== 'connected') {
       throw new Error(`[linectrl] cannot resync while ${this._status.phase}`);
     }
-    this._deck.attach(this._input);
+    this._surface.attach(this._input);
   }
 
   _closeInput() {
     if (this._input) {
       this._input.close();
-      this._deck.detach();
+      this._surface.detach();
       this._input = null;
     }
   }

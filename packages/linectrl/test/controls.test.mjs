@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ControlLog, alignStamp } from '../controls/log.mjs';
-import { lightFor } from '../controls/lights.mjs';
 import { Deck } from '../controls/deck.mjs';
+import { Surface, lightFor } from '../controls/surface.mjs';
 
 function createDeck(stored = {}) {
   const clock = { cycle: 0, now: () => clock.cycle };
@@ -11,7 +11,8 @@ function createDeck(stored = {}) {
     sendCC: (cc, value) => sent.push(['cc', cc, value]),
     sendNote: (note, velocity) => sent.push(['note', note, velocity]),
   };
-  return { deck: new Deck(storage, clock, 1), clock, storage, sent, output };
+  const deck = new Deck(storage, clock);
+  return { deck, surface: new Surface(deck, clock, 1), clock, storage, sent, output };
 }
 
 describe('ControlLog', () => {
@@ -134,55 +135,109 @@ describe('Deck', () => {
     expect(storage.values).toEqual({ 'cc:12': 0.5, 'note:3': 0 });
   });
 
+  it('declares the alignments read during a successful evaluation', () => {
+    const { deck, clock } = createDeck();
+    deck.beginEvaluation();
+    deck.reader('note', 4, 4);
+    deck.commitEvaluation();
+    clock.cycle = 1.2;
+    deck.receive('noteon', 4, 127);
+    expect(deck.isPending('note', 4)).toBe(true);
+
+    deck.beginEvaluation();
+    deck.reader('note', 4, 0);
+    expect(deck.isPending('note', 4)).toBe(true);
+    deck.commitEvaluation();
+    expect(deck.isPending('note', 4)).toBe(false);
+  });
+
+  it('keeps an evaluation-time boundary for readers made by a later evaluation', () => {
+    const { deck, clock } = createDeck();
+    deck.beginEvaluation();
+    deck.reader('note', 4, 4);
+    deck.commitEvaluation();
+    clock.cycle = 1.2;
+    deck.receive('noteon', 4, 127);
+
+    deck.beginEvaluation();
+    const read = deck.reader('note', 4, 4);
+    deck.commitEvaluation();
+    expect(read(3.9)).toBe(0);
+    expect(read(4)).toBe(1);
+    expect(deck.isPending('note', 4)).toBe(true);
+  });
+
+  it('keeps declared alignments while the transport is stopped', () => {
+    const { deck, clock } = createDeck();
+    deck.beginEvaluation();
+    deck.reader('note', 4, 1);
+    deck.commitEvaluation();
+    clock.cycle = null;
+    deck.receive('noteon', 4, 127);
+    expect(deck.isPending('note', 4)).toBe(false);
+
+    clock.cycle = 0.2;
+    deck.receive('noteon', 4, 127);
+    expect(deck.isPending('note', 4)).toBe(true);
+  });
+
+  it('ignores readers made outside an evaluation', () => {
+    const { deck, clock } = createDeck();
+    deck.reader('note', 4, 1);
+    clock.cycle = 1.2;
+    deck.receive('noteon', 4, 127);
+    expect(deck.isPending('note', 4)).toBe(false);
+  });
+});
+
+describe('Surface', () => {
   it('restores faders on attach and lights every toggle', () => {
-    const { deck, sent, output } = createDeck({ 'cc:12': 1, 'note:3': 1, 'note:4': 0 });
-    deck.attach(output);
-    deck.refresh();
+    const { surface, sent, output } = createDeck({ 'cc:12': 1, 'note:3': 1, 'note:4': 0 });
+    surface.attach(output);
+    surface.refresh();
     expect(sent).toEqual([
       ['cc', 12, 127],
       ['note', 3, 127],
       ['note', 4, 0],
     ]);
-    deck.detach();
+    surface.detach();
   });
 
-  it('pulses a light until its longest-aligned reader hears the change', () => {
-    const { deck, clock, sent, output } = createDeck();
-    const read = deck.reader('note', 4, 1);
+  it('pulses a light until its longest declared alignment hears the change', () => {
+    const { deck, surface, clock, sent, output } = createDeck();
+    deck.beginEvaluation();
+    deck.reader('note', 4, 0);
+    deck.reader('note', 4, 1);
+    deck.commitEvaluation();
     clock.cycle = 1.05;
-    read(1.05);
-    deck.attach(output);
+    surface.attach(output);
     deck.receive('noteon', 4, 127);
-    deck.refresh();
+    surface.refresh();
     expect(sent).toEqual([['note', 4, 127]]);
 
     sent.length = 0;
     clock.cycle = 1.2;
-    deck.refresh();
+    surface.refresh();
     expect(sent).toEqual([['note', 4, 0]]);
 
     sent.length = 0;
     clock.cycle = 2.2;
-    deck.refresh();
+    surface.refresh();
     expect(sent).toEqual([['note', 4, 127]]);
-    deck.detach();
+    surface.detach();
   });
 
-  it('stops pulsing for a reader the sketch no longer queries', () => {
-    const { deck, clock, sent, output } = createDeck();
-    const read = deck.reader('note', 4, 4);
-    clock.cycle = 1.05;
-    read(1.05);
-    deck.attach(output);
-    deck.receive('noteon', 4, 127);
-    clock.cycle = 1.2;
-    deck.refresh();
-    expect(sent).toEqual([['note', 4, 0]]);
-
-    sent.length = 0;
-    clock.cycle = 2.3;
-    deck.refresh();
-    expect(sent).toEqual([['note', 4, 127]]);
-    deck.detach();
+  it('repaints a light the hardware darkened on release', () => {
+    const { deck, surface, sent, output } = createDeck({ 'note:4': 1 });
+    surface.attach(output);
+    surface.refresh();
+    deck.receive('noteoff', 4, 0);
+    surface.receive('noteoff', 4);
+    surface.refresh();
+    expect(sent).toEqual([
+      ['note', 4, 127],
+      ['note', 4, 127],
+    ]);
+    surface.detach();
   });
 });
