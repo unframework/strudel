@@ -540,6 +540,9 @@ importers:
       '@strudel/core':
         specifier: workspace:*
         version: link:../core
+      '@strudel/draw':
+        specifier: workspace:*
+        version: link:../draw
       '@strudel/webaudio':
         specifier: workspace:*
         version: link:../webaudio
@@ -553,9 +556,6 @@ importers:
       '@strudel/dirt-patches':
         specifier: workspace:*
         version: link:../dirt-patches
-      '@strudel/draw':
-        specifier: workspace:*
-        version: link:../draw
       '@strudel/edo':
         specifier: workspace:*
         version: link:../edo

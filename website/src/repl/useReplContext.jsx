@@ -135,7 +135,7 @@ export function useReplContext() {
         window.parent?.postMessage(code);
 
         setLatestCode(code);
-        publishVisEval(code, meta?.miniLocations ?? []);
+        publishVisEval(code, meta?.miniLocations ?? [], meta?.widgets ?? [], editorRef.current.repl.scheduler);
         setDocumentTitle(code);
 
         const patternId = savePatternCode(code);
