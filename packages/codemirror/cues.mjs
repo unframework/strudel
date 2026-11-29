@@ -19,9 +19,9 @@ function svgElement(name, attributes) {
 function renderPhase(arc, check, phase, cycle) {
   const settled = phase.kind === 'settled';
   arc.setAttribute('stroke-dasharray', `${settled ? CIRCUMFERENCE : phase.progress * CIRCUMFERENCE} ${CIRCUMFERENCE}`);
-  arc.style.opacity = phase.kind === 'waiting' ? waitingOpacity(cycle) : { easing: 1, settled: 0.3 }[phase.kind];
-  // Both arcs start at 12 o'clock, the wait filling clockwise and the ease counterclockwise
-  arc.setAttribute('transform', phase.kind === 'easing' ? 'rotate(-90) scale(1 -1)' : 'rotate(-90)');
+  arc.style.opacity = phase.kind === 'waiting' ? waitingOpacity(cycle) : { ramping: 1, settled: 0.3 }[phase.kind];
+  // Both arcs start at 12 o'clock, the wait filling clockwise and the ramp counterclockwise
+  arc.setAttribute('transform', phase.kind === 'ramping' ? 'rotate(-90) scale(1 -1)' : 'rotate(-90)');
   check.style.display = settled ? '' : 'none';
 }
 

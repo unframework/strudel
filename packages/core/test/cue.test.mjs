@@ -1,15 +1,21 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CueRun,
   SETTLED,
-  cuePattern,
   cuePhase,
   cueRun,
-  cueWithId,
+  enter,
+  enter4,
+  exit,
+  exit2,
+  exit4,
+  gain,
   nextBoundary,
-  pure,
   s,
   sequence,
+  setCpsFunc,
+  setIsStarted,
+  setTime,
 } from '../index.mjs';
 
 function createRun(randoms = [0.1, 0.2, 0.3]) {
@@ -18,8 +24,6 @@ function createRun(randoms = [0.1, 0.2, 0.3]) {
   const run = new CueRun(clock, () => randoms[i++ % randoms.length]);
   return { run, clock };
 }
-
-const values = (pat, begin, end) => pat.queryArc(begin, end).map((hap) => hap.value);
 
 describe('CueRun', () => {
   it('mints ids it has not minted before and that the code does not use', () => {
@@ -38,7 +42,7 @@ describe('CueRun', () => {
     clock.cycle = 11;
     run.arm(id, 0, 1);
 
-    expect(run.get(id)).toEqual({ armedAt: 10.5, at: 12, ease: 0 });
+    expect(run.get(id)).toEqual({ armedAt: 10.5, at: 12, len: 0 });
   });
 
   it('leaves ids from earlier runs or other sketches settled', () => {
@@ -81,109 +85,74 @@ describe('nextBoundary', () => {
 });
 
 describe('cuePhase', () => {
-  const cue = { armedAt: 10, at: 12, ease: 2 };
+  const cue = { armedAt: 10, at: 12, len: 2 };
 
   it('counts down to the boundary, then through the ramp', () => {
     expect(cuePhase(cue, 11)).toEqual({ kind: 'waiting', progress: 0.5 });
-    expect(cuePhase(cue, 12.5)).toEqual({ kind: 'easing', progress: 0.25 });
+    expect(cuePhase(cue, 12.5)).toEqual({ kind: 'ramping', progress: 0.25 });
     expect(cuePhase(cue, 14)).toEqual({ kind: 'settled' });
     expect(cuePhase(SETTLED, 0)).toEqual({ kind: 'settled' });
   });
 
   it('waits with an empty arc until an unaligned change starts', () => {
-    expect(cuePhase({ armedAt: 12, at: 12, ease: 2 }, 11.9)).toEqual({ kind: 'waiting', progress: 0 });
+    expect(cuePhase({ armedAt: 12, at: 12, len: 2 }, 11.9)).toEqual({ kind: 'waiting', progress: 0 });
   });
 });
 
-describe('cuePattern', () => {
-  const cueAt = (cue) => ({ get: () => cue });
+function armAt(cycle, create) {
+  transport.cycle = cycle;
+  return create(cueRun.mint(new Set()));
+}
 
-  it('plays OLD before the boundary and NEW from it', () => {
-    const pat = cuePattern(cueAt({ armedAt: 0, at: 2, ease: 0 }), '#0000', pure(1), pure(2));
-    expect(values(pat, 1, 3)).toEqual([1, 2]);
+const transport = { cycle: 0 };
+
+const sample = (pat, ...cycles) => cycles.map((t) => pat.queryArc(t, t)[0].value);
+
+describe('enter and exit', () => {
+  beforeEach(() => {
+    setCpsFunc(() => 0);
+    setTime(() => transport.cycle);
+    setIsStarted(true);
+  });
+  afterEach(() => setIsStarted(false));
+
+  it('ramp between 0 and 1 from the aligned start', () => {
+    const rise = armAt(1.5, (id) => enter(2, 2, id));
+    const fall = armAt(1.5, (id) => exit(2, 2, id));
+
+    expect(sample(rise, 1, 2, 3, 4, 5)).toEqual([0, 0, 0.5, 1, 1]);
+    expect(sample(fall, 1, 2, 3, 4, 5)).toEqual([1, 1, 0.5, 0, 0]);
   });
 
-  it('switches by onset, keeping events that started before the boundary whole', () => {
-    const pat = cuePattern(cueAt({ armedAt: 0, at: 0.5, ease: 0 }), '#0000', pure('a'), sequence('b', 'c'));
-    expect(values(pat, 0, 1)).toEqual(['a', 'c']);
+  it('fix the length in the numbered shorthands, taking only align', () => {
+    const rise = armAt(1, (id) => enter4(2, id));
+    const fall = armAt(1, (id) => exit2(id));
+
+    expect(sample(rise, 2, 4, 6)).toEqual([0, 0.5, 1]);
+    expect(sample(fall, 1, 2, 3)).toEqual([1, 0.5, 0]);
   });
 
-  it('plays each event once, keeping OLD for events that start before the boundary', () => {
-    const pat = cuePattern(cueAt({ armedAt: 0, at: 0.5, ease: 0 }), '#0000', pure('a').fast(2.5), pure('b').fast(2.5));
-    const played = pat.queryArc(0, 2).filter((hap) => hap.hasOnset());
-    expect(played.map((hap) => [Number(hap.whole.begin), hap.value])).toEqual([
-      [0, 'a'],
-      [0.4, 'a'],
-      [0.8, 'b'],
-      [1.2, 'b'],
-      [1.6, 'b'],
-    ]);
-  });
-
-  it('eases a cycle-long value per note when used as a control', () => {
-    const cue = { armedAt: 0, at: 0.5, ease: 1 };
+  it('sample at each note onset when used as a control', () => {
     const pat = s('bd')
       .fast(4)
-      .lpf(cuePattern(cueAt(cue), '#0000', pure(0), pure(100)));
-    expect(values(pat, 0, 2).map((value) => value.cutoff)).toEqual([0, 0, 0, 25, 50, 75, 100, 100]);
+      .mul(gain(armAt(0.5, (id) => exit(1, 0, id))));
+    expect(pat.queryArc(0, 2).map((hap) => hap.value.gain)).toEqual([1, 1, 1, 0.75, 0.5, 0.25, 0, 0]);
   });
 
-  it('eases smoothly when sampled finely', () => {
-    const pat = cuePattern(cueAt({ armedAt: 0, at: 0, ease: 1 }), '#0000', pure(0), pure(100));
-    expect([0.1, 0.2, 0.3].map((t) => values(pat, t, t + 0.01)[0])).toEqual([10, 20, 30]);
+  it('drop notes by onset when used as a mask', () => {
+    const pat = sequence('a', 'b', 'c', 'd').mask(armAt(0.5, (id) => exit(0, 0, id)));
+    expect(pat.queryArc(0, 1).map((hap) => hap.value)).toEqual(['a', 'b']);
   });
 
-  it('eases numbers and numeric controls, switching everything else at the boundary', () => {
-    const cue = { armedAt: 0, at: 1, ease: 2 };
-    const numbers = cuePattern(cueAt(cue), '#0000', pure(0), pure(100));
-    const controls = cuePattern(cueAt(cue), '#0000', s('bd').lpf(0), s('sd').lpf(100));
-
-    expect(values(numbers, 2, 3)).toEqual([50]);
-    expect(values(controls, 2, 3)).toEqual([{ s: 'sd', cutoff: 50 }]);
+  it('settle at the end value without an id', () => {
+    expect(sample(enter(), 0)).toEqual([1]);
+    expect(sample(exit4(), 0)).toEqual([0]);
   });
 
-  it('plays NEW when settled', () => {
-    const pat = cuePattern(cueAt(SETTLED), '#0000', pure(1), pure(2));
-    expect(values(pat, 0, 1)).toEqual([2]);
-  });
-});
-
-describe('Pattern.c', () => {
-  it('plays NEW when no id was written into the call', () => {
-    expect(values(pure(1).c(2), 0, 1)).toEqual([2]);
-  });
-
-  it('rejects malformed arguments', () => {
-    expect(() => pure(1).c()).toThrow(/needs the pattern/);
-    expect(() => pure(1).c(2, -1)).toThrow(/ease/);
-    expect(() => pure(1).c(2, 1, -1)).toThrow(/align/);
-    expect(() => pure(1).c(2, 1, 0, 'nope')).toThrow(/id/);
-    expect(() => pure(1).c(2, 'nope')).toThrow(/id/);
-  });
-});
-
-describe('cueWithId', () => {
-  it('passes ease and align on in that order', () => {
-    const id = cueRun.mint(new Set());
-    const arm = vi.spyOn(cueRun, 'arm');
-    cueWithId(pure(1), id, 2, 3);
-    expect(arm).toHaveBeenCalledWith(id, 3, 0);
-    arm.mockRestore();
-  });
-
-  it('claims the id when called on a pattern, with NEW as any value', () => {
-    const id = cueRun.mint(new Set());
-    const pat = cueWithId(pure(1), id, 2);
-
-    expect(cueRun.isClaimed(id)).toBe(true);
-    expect(values(pat, 0, 1)).toEqual([2]);
-  });
-
-  it("leaves other objects' c methods and the id alone", () => {
-    const id = cueRun.mint(new Set());
-    const other = { c: (...args) => args };
-
-    expect(cueWithId(other, id, 2)).toEqual([2]);
-    expect(cueRun.isClaimed(id)).toBe(false);
+  it('reject malformed arguments', () => {
+    expect(() => enter(-1)).toThrow(/enter\(\) expects len/);
+    expect(() => exit(1, -1)).toThrow(/exit\(\) expects align/);
+    expect(() => enter4(1, 2)).toThrow(/enter4\(\) got too many/);
+    expect(() => enter(1, 'nope')).toThrow(/id/);
   });
 });

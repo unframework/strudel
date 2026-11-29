@@ -21,36 +21,36 @@ function mint(at, isClaimed = true) {
 
 describe('insertCueIds', () => {
   it('writes every minted id into its call in one change', () => {
-    const code = 'a.c(1)\nb.c(2)';
+    const code = 'enter(1)\nexit(2)';
     const view = fakeView(code);
 
-    insertCueIds(view, { code, meta: { cueMints: [mint(5), mint(12)] } });
+    insertCueIds(view, { code, meta: { cueMints: [mint(7), mint(15)] } });
 
-    expect(view.state.doc.toString()).toBe('a.c(1!)\nb.c(2!)');
+    expect(view.state.doc.toString()).toBe('enter(1!)\nexit(2!)');
   });
 
   it('writes into the evaluated block only', () => {
-    const doc = 'a.c(1)\n\n\nb.c(2)';
+    const doc = 'enter(1)\n\n\nexit(2)';
     const view = fakeView(doc);
 
-    insertCueIds(view, { code: 'b.c(2)', range: [9, 15], meta: { cueMints: [mint(14)] } });
+    insertCueIds(view, { code: 'exit(2)', range: [11, 18], meta: { cueMints: [mint(17)] } });
 
-    expect(view.state.doc.toString()).toBe('a.c(1)\n\n\nb.c(2!)');
+    expect(view.state.doc.toString()).toBe('enter(1)\n\n\nexit(2!)');
   });
 
   it('leaves the code alone when it was edited during evaluation', () => {
-    const view = fakeView('a.c(10)');
+    const view = fakeView('enter(10)');
 
-    insertCueIds(view, { code: 'a.c(1)', meta: { cueMints: [mint(5)] } });
+    insertCueIds(view, { code: 'enter(1)', meta: { cueMints: [mint(7)] } });
 
-    expect(view.state.doc.toString()).toBe('a.c(10)');
+    expect(view.state.doc.toString()).toBe('enter(10)');
   });
 
   it('skips ids that no pattern used', () => {
-    const code = 'a.c(1)';
+    const code = 'enter(1)';
     const view = fakeView(code);
 
-    insertCueIds(view, { code, meta: { cueMints: [mint(5, false)] } });
+    insertCueIds(view, { code, meta: { cueMints: [mint(7, false)] } });
 
     expect(view.state.doc.toString()).toBe(code);
   });
