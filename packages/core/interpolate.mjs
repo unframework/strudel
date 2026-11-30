@@ -86,27 +86,28 @@ function settle(value, x) {
 }
 
 /**
- * Moves each event's controls from their own values towards a target as `ramp` goes from 0 to 1, e.g. with
- * `enter` or `exit`. The target is a control pattern set onto the events, or a function of the pattern.
- * The ramp is read at each event's start.
+ * Replaces each event's controls with a target by degrees: `presence` 1 plays the events as they are and 0
+ * plays the target, so `exit` moves a voice into the target and `enter` brings it out of it, as with `mgain`.
+ * The target is a control pattern set onto the events, or a function of the pattern. `presence` is read at
+ * each event's start.
  *
  * Frequencies (`lpf`, `hpf`, `bpf`, `freq` and the orbit filters) move on a log scale down to 20 Hz, and
- * land exactly on the target at 1. Controls the event doesn't set start from their neutral value, e.g.
- * `lpf` from 20000 and `gain` from 1, or jump to the target without one, and stay unset at 0. Non-numeric values
+ * land exactly on the target at 0. Controls the event doesn't set start from their neutral value, e.g.
+ * `lpf` from 20000 and `gain` from 1, or jump to the target without one, and stay unset at 1. Non-numeric values
  * switch halfway. Events of the target that don't come from the pattern play as they are.
  *
  * @name x
  * @tags signals
- * @param {Pattern | number} ramp from 0 (own values) to 1 (target), clamped
+ * @param {Pattern | number} presence from 1 (own values) to 0 (target), clamped
  * @param {Pattern | function(Pattern): Pattern} target
  * @returns Pattern
  * @example
- * note("c2 eb2 g2 bb2").s("sawtooth").x(saw.slow(4), lpf(100).gain(0))
+ * note("c2 eb2 g2 bb2").s("sawtooth").x(isaw.slow(4), lpf(100).gain(0))
  * @example
- * s("bd*4, hh*8").x("<0 .5 1>", (p) => p.lpf(300).room(0.6).late(1 / 16))
+ * s("bd*4, hh*8").x("<1 .5 0>", (p) => p.lpf(300).room(0.6).late(1 / 16))
  */
-Pattern.prototype.x = function (ramp, target) {
+Pattern.prototype.x = function (presence, target) {
   const tagged = this.withValue(carrySource);
   const moved = typeof target === 'function' ? target(tagged) : tagged.set(target);
-  return moved.fmap((value) => (x) => settle(value, Math.min(1, Math.max(0, x)))).appLeft(reify(ramp));
+  return moved.fmap((value) => (p) => settle(value, 1 - Math.min(1, Math.max(0, p)))).appLeft(reify(presence));
 };
