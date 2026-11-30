@@ -131,12 +131,7 @@ export class Pattern {
         if (s == undefined) {
           return undefined;
         }
-        return new Hap(
-          whole_func(hap_func.whole, hap_val.whole),
-          s,
-          hap_func.value(hap_val.value),
-          hap_val.combineContext(hap_func),
-        );
+        return Hap.app(whole_func(hap_func.whole, hap_val.whole), s, hap_func, hap_val);
       };
       return flatten(
         hap_funcs.map((hap_func) => removeUndefineds(hap_vals.map((hap_val) => apply(hap_func, hap_val)))),
@@ -197,10 +192,7 @@ export class Pattern {
           const new_whole = hap_func.whole;
           const new_part = hap_func.part.intersection(hap_val.part);
           if (new_part) {
-            const new_value = hap_func.value(hap_val.value);
-            const new_context = hap_val.combineContext(hap_func);
-            const hap = new Hap(new_whole, new_part, new_value, new_context);
-            haps.push(hap);
+            haps.push(Hap.app(new_whole, new_part, hap_func, hap_val));
           }
         }
       }
@@ -231,10 +223,7 @@ export class Pattern {
           const new_whole = hap_val.whole;
           const new_part = hap_func.part.intersection(hap_val.part);
           if (new_part) {
-            const new_value = hap_func.value(hap_val.value);
-            const new_context = hap_val.combineContext(hap_func);
-            const hap = new Hap(new_whole, new_part, new_value, new_context);
-            haps.push(hap);
+            haps.push(Hap.app(new_whole, new_part, hap_func, hap_val));
           }
         }
       }
@@ -3730,9 +3719,11 @@ export const { loopAtCps, loopatcps } = register(['loopAtCps', 'loopatcps'], fun
  * @tags internals
  */
 export const ref = (accessor) =>
-  pure(1)
-    .withValue(() => reify(accessor()))
-    .innerJoin();
+  new Pattern((state) => {
+    const value = accessor();
+    const haps = reify(value).query(state);
+    return isPattern(value) || typeof value === 'string' ? haps : haps.map((hap) => hap.withLive(accessor));
+  });
 
 let fadeGain = (p) => (p < 0.5 ? 1 : 1 - (p - 0.5) / 0.5);
 

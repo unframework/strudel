@@ -7,6 +7,7 @@ This program is free software: you can redistribute it and/or modify it under th
 import * as strudel from '@strudel/core';
 import {
   superdough,
+  aftertouch,
   getAudioContext,
   setLogger,
   doughTrigger,
@@ -36,6 +37,7 @@ const hap2value = (hap) => {
 export const webaudioOutput = (hap, _deadline, hapDuration, cps, t) => {
   return superdough(hap2value(hap), t, hapDuration, cps, hap.whole?.begin.valueOf());
 };
+webaudioOutput.aftertouch = aftertouch;
 
 export async function renderPatternAudio(
   pattern,

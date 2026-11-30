@@ -15,6 +15,7 @@ import {
 import { evalScope } from './evaluate.mjs';
 import { register, Pattern, isPattern, silence, stack } from './pattern.mjs';
 import { reset_state } from './impure.mjs';
+import { Aftertouch } from './aftertouch.mjs';
 
 export function repl({
   defaultOutput,
@@ -58,7 +59,7 @@ export function repl({
   };
 
   const schedulerOptions = {
-    onTrigger: getTrigger({ defaultOutput, getTime }),
+    onTrigger: getTrigger({ defaultOutput, getTime, aftertouch: new Aftertouch(getTime) }),
     getTime,
     onToggle: (started) => {
       updateState({ started });
@@ -569,14 +570,19 @@ export function repl({
   return { scheduler, evaluate, evaluateBlock, start, stop, pause, setCps, setPattern, setCode, toggle, state };
 }
 
+const isTouchable = (hap, output) => output.aftertouch && hap.live && typeof hap.value === 'object';
+
 export const getTrigger =
-  ({ getTime, defaultOutput }) =>
+  ({ getTime, defaultOutput, aftertouch }) =>
   async (hap, deadline, duration, cps, t) => {
     //   ^ this signature is different from hap.context.onTrigger, as set by Pattern.onTrigger(onTrigger)
     // TODO: get rid of deadline after https://codeberg.org/uzu/strudel/pulls/1004
     try {
       if (!hap.context.onTrigger || !hap.context.dominantTrigger) {
-        await defaultOutput(hap, deadline, duration, cps, t);
+        const touched = isTouchable(hap, defaultOutput)
+          ? aftertouch.track(hap, t + duration + (hap.value.release ?? 0), defaultOutput.aftertouch)
+          : hap;
+        await defaultOutput(touched, deadline, duration, cps, t);
       }
       if (hap.context.onTrigger) {
         // call signature of output / onTrigger is different...
