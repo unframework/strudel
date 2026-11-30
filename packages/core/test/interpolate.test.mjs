@@ -34,10 +34,10 @@ describe('interpolateControls', () => {
 });
 
 describe('x', () => {
-  it('moves each event towards a control target by the ramp at its start', () => {
+  it('replaces each event with a control target by its presence at its start', () => {
     const pat = s(sequence('a', 'a', 'a', 'a'))
       .gain(1)
-      .x(sequence(0, 0.25, 0.5, 2), { gain: 0 });
+      .x(sequence(1, 0.75, 0.5, -1), { gain: 0 });
     expect(values(pat).map((v) => v.gain)).toEqual([1, 0.75, 0.5, 0]);
   });
 
@@ -56,9 +56,9 @@ describe('x', () => {
     expect(values(pat)).toEqual([{ s: 'bd' }, { s: 'hh', cutoff: 300 }]);
   });
 
-  it('leaves the pattern alone at 0 and lands on the target at 1', () => {
+  it('leaves the pattern alone at 1 and lands on the target at 0', () => {
     const pat = s('bd').lpf(800);
-    expect(values(pat.x(0, lpf(100).gain(0)))).toEqual([{ s: 'bd', cutoff: 800 }]);
-    expect(values(pat.x(1, lpf(100).gain(0)))).toEqual([{ s: 'bd', cutoff: 100, gain: 0 }]);
+    expect(values(pat.x(1, lpf(100).gain(0)))).toEqual([{ s: 'bd', cutoff: 800 }]);
+    expect(values(pat.x(0, lpf(100).gain(0)))).toEqual([{ s: 'bd', cutoff: 100, gain: 0 }]);
   });
 });
