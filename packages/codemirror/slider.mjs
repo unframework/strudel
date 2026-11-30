@@ -1,4 +1,4 @@
-import { ref, pure } from '@strudel/core';
+import { ref, pure, refsChanged } from '@strudel/core';
 import { WidgetType, ViewPlugin, Decoration } from '@codemirror/view';
 import { StateEffect } from '@codemirror/state';
 
@@ -228,6 +228,7 @@ if (typeof window !== 'undefined') {
       if (sliderValues[e.data.id] !== undefined) {
         // update state when slider is moved
         sliderValues[e.data.id] = e.data.value;
+        refsChanged();
       } else {
         console.error(`slider with id "${e.data.id}" is not registered. Only ${Object.keys(sliderValues)}`);
       }
