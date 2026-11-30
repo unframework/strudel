@@ -448,19 +448,6 @@
     "Framer",
     "Drawer"
   ],
-  "/packages/draw/animate.mjs": [
-    "x",
-    "y",
-    "w",
-    "h",
-    "angle",
-    "r",
-    "fill",
-    "smear",
-    "rescale",
-    "moveXY",
-    "zoomIn"
-  ],
   "/packages/draw/color.mjs": [
     "colorMap",
     "convertColorToNumber",
