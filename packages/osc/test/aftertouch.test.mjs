@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hap, TimeSpan } from '@strudel/core';
-import { oscAftertouch, parseControlsFromHap } from '../osc.mjs';
+import { decayToDirtSize, oscAftertouch, parseControlsFromHap } from '../osc.mjs';
 
 let sent;
 
@@ -60,6 +60,12 @@ describe('oscAftertouch', () => {
       ['cutoff', 300, 'gain', 0.5],
       ['gain', 1],
     ]);
+  });
+
+  it('converts room size like played events do', async () => {
+    oscAftertouch(0, { roomsize: 4 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent[0].args.slice(1)).toEqual(['roomsize', 4, 'size', decayToDirtSize(4)]);
   });
 
   it('skips controls OSC cannot encode', async () => {

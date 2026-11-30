@@ -35,13 +35,13 @@ var pitched = { |freq|
 	var held = gate.(\holdTime.kr(1));
 	var pitchEnv = EnvGen.kr(envelope.(\pitchStart.kr(0), \pitchPeak.kr(0), \pitchSustain.kr(0),
 		[\pitchAttack.kr(0.2), \pitchDecay.kr(0.001), \pitchRelease.kr(0.001)], \lin), held);
-	var vibrato = SinOsc.kr(\vib.kr(0)) * \vibmod.kr(0.5);
+	var vibrato = SinOsc.kr(\vib.kr(0, smoothing)) * \vibmod.kr(0.5, smoothing);
 	var fmTimes = [\fmAttack.kr(0.001), \fmDecay.kr(0.001), \fmRelease.kr(0.01)];
 	var fmSustain = \fmSustain.kr(1);
 	var fmLin = EnvGen.kr(envelope.(0, 1, fmSustain, fmTimes, \lin), held);
 	var fmExp = EnvGen.kr(envelope.(0.001, 1, fmSustain.max(0.001), fmTimes, \exp), held);
 	var fmEnv = 1 + ((fmLin + ((fmExp - fmLin) * \fmExp.kr(1)) - 1) * \fmEnvOn.kr(0));
-	fm.(freq, \fmi.kr(0), \fmh.kr(1), \fmWave.kr(0), fmEnv) * (pitchEnv + vibrato).midiratio
+	fm.(freq, \fmi.kr(0, smoothing), \fmh.kr(1, smoothing), \fmWave.kr(0), fmEnv) * (pitchEnv + vibrato).midiratio
 };
 
 // envelope in ratios of a live cutoff, as EnvGen only reads levels at segment starts
@@ -52,7 +52,8 @@ var cutoff = {
 };
 
 var supersaw = { |voices, numChannels|
-	{ |out, freq = 440, pan = 0, spread = 0.6, detune = 0.18|
+	{ |out, freq = 440, pan = 0|
+		var spread = \spread.kr(0.6, smoothing), detune = \detune.kr(0.18, smoothing);
 		var spreading = (voices > 1).binaryValue;
 		var step = detune / (voices - 1).max(1);
 		var center = detune * 0.5 * spreading;
@@ -70,8 +71,8 @@ var supersaw = { |voices, numChannels|
 
 var addSynthDefs = { |numChannels|
 	oscillators.keysValuesDo { |name, oscillator|
-		var def = { |out, freq = 440, pan = 0, noise = 0|
-			var sig = oscillator.(pitched.(freq));
+		var def = { |out, freq = 440, pan = 0|
+			var sig = oscillator.(pitched.(freq)), noise = \noise.kr(0, smoothing);
 			sig = (sig * (2 - (2 * noise)).min(1)) + (PinkNoise.ar * (2 * noise).min(1));
 			Out.ar(out, DirtPan.ar(sig * 0.3, numChannels, pan))
 		};
@@ -85,7 +86,8 @@ var addSynthDefs = { |numChannels|
 		}).add;
 	};
 
-	SynthDef(\pulse, { |out, freq = 440, pan = 0, pw = 0.5, pwrate = 1, pwsweep = 0|
+	SynthDef(\pulse, { |out, freq = 440, pan = 0|
+		var pw = \pw.kr(0.5, smoothing), pwrate = \pwrate.kr(1, smoothing), pwsweep = \pwsweep.kr(0, smoothing);
 		var width = pw + (LFTri.kr(pwrate) * pwsweep * 0.5);
 		var sig = pulseWave.(pitched.(freq).max(0), (1 - width.clip(-0.99, 0.99)) / 2);
 		Out.ar(out, DirtPan.ar(LeakDC.ar(sig) * 0.3, numChannels, pan))
