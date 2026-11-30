@@ -117,7 +117,7 @@ function draw() {
     ? `vis-tty :${PORT} · eval ${current.evalId} · ${current.locations.length} locations · ${current.plots.length} plots · ${rates}`
     : `vis-tty :${PORT} · waiting for source · ${rates}`;
   const plotLines = current
-    ? current.plots.map((plot, index) => renderPlot(current.source, plot, scene.plotHistory(index, nowMs), columns))
+    ? current.plots.map((plot) => renderPlot(current.source, plot, scene.plotHistory(plot, nowMs), columns))
     : [];
   const sourceRows = Math.max(0, rows - 1 - plotLines.length);
   const body = current
