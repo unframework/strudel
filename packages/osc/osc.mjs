@@ -11,6 +11,11 @@ const DIRT_REVERB_MEAN_DEPTH_JITTER = 0.025;
 const DIRT_REVERB_MAX_SIZE = 0.95;
 // split on ':' by dirt-patches' duck
 const COLON_LIST_CONTROLS = ['duckorbit', 'duckonset', 'duckattack', 'duckdepth'];
+const TOUCH_INTERVAL_MS = 20;
+
+// REPLs sharing a SuperDirt all count touch ids from 0
+const touchSession = Math.random().toString(36).slice(2, 8);
+const touchKey = (touchid) => `${touchSession}:${touchid}`;
 
 // inverts dirt_reverb's `size.linexp(0, 1, 0.01, 0.98)` loop gain
 export function decayToDirtSize(seconds) {
@@ -94,6 +99,7 @@ export function parseControlsFromHap(hap, cps) {
   }
   const channels = controls.channels;
   channels != undefined && (controls.channels = JSON.stringify(channels));
+  controls.touchid != null && (controls.touchid = touchKey(controls.touchid));
   COLON_LIST_CONTROLS.forEach((key) => Array.isArray(controls[key]) && (controls[key] = controls[key].join(':')));
   return dropUnencodable(controls);
 }
@@ -141,6 +147,31 @@ export async function oscTrigger(hap, currentTime, cps = 1, targetTime) {
     msg['port'] = hap.value['oscport'];
   }
   await sendOscFrame(msg);
+}
+
+const pendingTouches = new Map();
+let touchFlush;
+let nextTouchFlush = 0;
+
+async function flushTouches() {
+  const touches = [...pendingTouches];
+  pendingTouches.clear();
+  touchFlush = undefined;
+  nextTouchFlush = performance.now() + TOUCH_INTERVAL_MS;
+  const ws = await connect();
+  for (const [touchid, changes] of touches) {
+    const args = Object.entries(changes).filter(([, value]) => isEncodable(value));
+    args.length && ws.send(JSON.stringify({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
+  }
+}
+
+// coalesces into at most one message per touch per interval, latest values winning
+export function oscAftertouch(touchid, changes) {
+  pendingTouches.set(touchid, { ...pendingTouches.get(touchid), ...changes });
+  touchFlush ??= setTimeout(
+    () => flushTouches().catch((err) => logger(`[osc] ${err.message}`, 'error')),
+    Math.max(0, nextTouchFlush - performance.now()),
+  );
 }
 
 /**
