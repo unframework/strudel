@@ -6,7 +6,7 @@ Branch: `nm/cues` (based on `nm/dirt-patches`). Status: implemented except the w
 
 While live editing I want a change to start when I evaluate it, or on the next bar boundary (1, 2 or 4 bars away), and optionally ramp in over a few bars instead of jumping. Strudel has no state that lasts across evaluations to support this.
 
-The building block is a signal that rises from 0 to 1 starting at evaluation time: `enter`. Its mirror image `exit` falls from 1 to 0. Everything else is ordinary pattern code on top: `range` to morph a parameter, `mul` or `mgain` to fade, `mask` for a hard switch, `x` to move a voice's controls towards a target, `late` to stagger. My main use is fading a voice out in a funky way, closing its filter before dropping its gain, and then removing the voice by hand later. Silent events in the meantime are fine.
+The building block is a signal that rises from 0 to 1 starting at evaluation time: `enter`. Its mirror image `exit` falls from 1 to 0. Everything else is ordinary pattern code on top: `range` to morph a parameter, `mul` or `mgain` to fade, `mask` for a hard switch, `x` to turn a voice into a target by degrees, `late` to stagger. My main use is fading a voice out in a funky way, closing its filter before dropping its gain, and then removing the voice by hand later. Silent events in the meantime are fine.
 
 The code holds only a stable identity for each ramp. On its first evaluation, an `enter` or `exit` call gets a random id written into it, and that id never changes after that. The timing state (which cycle the ramp starts on) is kept in memory by the current run of the sketch, under that id. It only matters for that uninterrupted run, and is dropped when the transport stops. Nothing is persisted, so reloads and other tabs can't see or disturb it. The code is therefore never rewritten while it plays, so undo and redo history only ever contains edits you made yourself, plus the one-time insertion of the id.
 
@@ -24,7 +24,7 @@ $lead: note("c4 g4").lpf(enter.rangex(800, 2000)) // rise over 1 cycle, starting
   .room(enter(4, 4).range(.2, .6))                 // next multiple of 4 cycles, then rise over 4
 
 $pad: note("c3 g3").s("sawtooth").lpf(1200)
-  .x(enter8, lp(0).gain(0))                        // filter closes on a log scale while the gain fades
+  .x(exit8, lp(0).gain(0))                         // filter closes on a log scale while the gain fades
 
 $drums: stack(
   s("bd*4, hh*8").mask(exit(0, 4)),                // hard switch on the next multiple of 4 cycles
