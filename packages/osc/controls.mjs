@@ -12,6 +12,10 @@ const DIRT_REVERB_MAX_SIZE = 0.95;
 // split on ':' by dirt-patches' duck
 const COLON_LIST_CONTROLS = ['duckorbit', 'duckonset', 'duckattack', 'duckdepth'];
 
+// REPLs sharing a SuperDirt all count touch ids from 0
+const touchSession = Math.random().toString(36).slice(2, 8);
+export const touchKey = (touchid) => `${touchSession}:${touchid}`;
+
 // inverts dirt_reverb's `size.linexp(0, 1, 0.01, 0.98)` loop gain
 export function decayToDirtSize(seconds) {
   const loopGain = Math.pow(10, (-3 * DIRT_REVERB_LOOP_SECONDS) / seconds);
@@ -48,11 +52,12 @@ export function parseControlsFromHap(hap, cps) {
   }
   const channels = controls.channels;
   channels != undefined && (controls.channels = JSON.stringify(channels));
+  controls.touchid != null && (controls.touchid = touchKey(controls.touchid));
   COLON_LIST_CONTROLS.forEach((key) => Array.isArray(controls[key]) && (controls[key] = controls[key].join(':')));
   return dropUnencodable(controls);
 }
 
-const isEncodable = (value) => Number.isFinite(value) || typeof value === 'string' || typeof value === 'boolean';
+export const isEncodable = (value) => Number.isFinite(value) || typeof value === 'string' || typeof value === 'boolean';
 
 function dropUnencodable(controls) {
   const [encodable, dropped] = [true, false].map((keep) =>
