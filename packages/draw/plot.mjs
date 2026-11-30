@@ -201,7 +201,7 @@ export function __plot({
 }
 
 /**
- * Plots the value of a pattern over time as a scrolling line graph, which is handy for seeing what continuous signals like `sine`, `saw` or `perlin` look like. To have the graph appear below the pattern instead of in the background, prefix with `_`, e.g. `sine._plot()`. Patterns stacked together are drawn as separate lines. For patterns with object values, e.g. `lpf(sine.range(200,2000))`, the first numeric field (or note name, as MIDI number) is plotted unless `key` is given. Booleans are plotted as 1 and 0. Faint vertical lines mark the start of each cycle, labelled with the cycle number.
+ * Plots the value of a pattern over time as a scrolling line graph, which is handy for seeing what continuous signals like `sine`, `saw` or `perlin` look like. To have a compact graph appear inline after the pattern instead of in the background, prefix with `_`, e.g. `sine._plot()`. Patterns stacked together are drawn as separate lines. For patterns with object values, e.g. `lpf(sine.range(200,2000))`, the first numeric field (or note name, as MIDI number) is plotted unless `key` is given. Booleans are plotted as 1 and 0. Faint vertical lines mark the start of each cycle, labelled with the cycle number.
  *
  * @name plot
  * @tags visualization
