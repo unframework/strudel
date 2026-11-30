@@ -30,7 +30,7 @@ $drums: stack(
 ```
 
 - Signature: `enter(len = 1, align = 0, id?)` and the same for `exit`, all positional, with the id after whichever numbers are written. `len` is the ramp length in cycles, 0 to jump. `align` is the boundary in cycles, 0 to start as soon as the scheduler can play it (about 0.1 s after evaluation).
-- Shorthands `enter2`, `enter4`, `enter8`, `enter16` and `exit2` … `exit16` fix `len`, taking only `align` and the id.
+- Shorthands `enter2`, `enter4`, `enter8`, `enter16`, `enter24`, `enter32` and `exit2` … `exit32` fix `len`, taking only `align` and the id.
 - They are continuous signals, sampled at the start of each queried span. Used as a control or a mask, they are read at each note's onset, so notes that start before the boundary hear the old value, and each note gets its own step of the ramp. `_plot()` shows a smooth ramp.
 - Without an id (outside the editor, in `@strudel/web` or scripts, or once the transport has restarted) `enter` stays at 1 and `exit` at 0, i.e. the ramp has already happened.
 - `.mul(lp(exit4))` only scales a cutoff the voice already sets: in control arithmetic, a field missing on the left is copied from the right, so it would set the cutoff to below 1 Hz instead.
