@@ -15,6 +15,7 @@ import {
   setTransportFuncs,
   setWakeFunc,
 } from './schedulerState.mjs';
+import { Aftertouch } from './aftertouch.mjs';
 
 /**
  * Creates a new Repl
@@ -85,7 +86,7 @@ export function repl({
   };
 
   const schedulerOptions = {
-    onSchedule: getSchedule({ onSchedule }),
+    onSchedule: getSchedule({ onSchedule, aftertouch: new Aftertouch(getTime) }),
     getTime,
     onToggle: (started) => {
       updateState({ started });
@@ -345,12 +346,17 @@ export function repl({
   return { scheduler, evaluate, start, stop, pause, setCps, setPattern, setCode, toggle, state };
 }
 
+const isTouchable = (hap, output) => output.aftertouch && hap.live && typeof hap.value === 'object';
+
 export const getSchedule =
-  ({ onSchedule }) =>
+  ({ onSchedule, aftertouch }) =>
   async (hap, t, cps) => {
     try {
       if (!hap.context.onSchedule || !hap.context.dominantSchedule) {
-        await onSchedule(hap, t, cps);
+        const touched = isTouchable(hap, onSchedule)
+          ? aftertouch.track(hap, t + hap.duration / cps + (hap.value.release ?? 0), onSchedule.aftertouch)
+          : hap;
+        await onSchedule(touched, t, cps);
       }
       if (hap.context.onSchedule) {
         await hap.context.onSchedule(hap, t, cps);

@@ -4,7 +4,7 @@ Copyright (C) 2026 Strudel contributors - see <https://codeberg.org/uzu/strudel/
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { Pattern } from './pattern.mjs';
+import { Pattern, isPattern } from './pattern.mjs';
 import { pure, reify } from './atoms.mjs';
 import { parray } from './composers.mjs';
 import { curry } from './util.mjs';
@@ -19,9 +19,11 @@ import { curry } from './util.mjs';
  * @tags internals
  */
 export const ref = (accessor) =>
-  pure(1)
-    .withValue(() => reify(accessor()))
-    .innerJoin();
+  new Pattern((state) => {
+    const value = accessor();
+    const haps = reify(value).query(state);
+    return isPattern(value) || typeof value === 'string' ? haps : haps.map((hap) => hap.withLive(accessor));
+  });
 
 const _ensureListPattern = (list) => {
   if (Array.isArray(list)) {
