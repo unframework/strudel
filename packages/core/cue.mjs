@@ -137,7 +137,7 @@ const falling = (progress) => 1 - progress;
  * multiple of `align` cycles after that. The editor writes an id into the call on first evaluation, and
  * a bare `enter` becomes a call, so the start is remembered across evaluations. Without an id it stays at 1.
  *
- * `enter2`, `enter4`, `enter8` and `enter16` are shorthands with `len` fixed, taking only `align`.
+ * `enter2`, `enter4`, `enter8`, `enter16`, `enter24` and `enter32` are shorthands with `len` fixed, taking only `align`.
  *
  * @name enter
  * @tags signals
@@ -160,7 +160,7 @@ export function enter(...args) {
 /**
  * Like `enter`, but falls from 1 to 0. Without an id it stays at 0.
  *
- * `exit2`, `exit4`, `exit8` and `exit16` are shorthands with `len` fixed, taking only `align`.
+ * `exit2`, `exit4`, `exit8`, `exit16`, `exit24` and `exit32` are shorthands with `len` fixed, taking only `align`.
  *
  * @name exit
  * @tags signals
@@ -181,10 +181,14 @@ export const enter2 = (...args) => cueSignal('enter2', rising, [2, ...args]);
 export const enter4 = (...args) => cueSignal('enter4', rising, [4, ...args]);
 export const enter8 = (...args) => cueSignal('enter8', rising, [8, ...args]);
 export const enter16 = (...args) => cueSignal('enter16', rising, [16, ...args]);
+export const enter24 = (...args) => cueSignal('enter24', rising, [24, ...args]);
+export const enter32 = (...args) => cueSignal('enter32', rising, [32, ...args]);
 export const exit2 = (...args) => cueSignal('exit2', falling, [2, ...args]);
 export const exit4 = (...args) => cueSignal('exit4', falling, [4, ...args]);
 export const exit8 = (...args) => cueSignal('exit8', falling, [8, ...args]);
 export const exit16 = (...args) => cueSignal('exit16', falling, [16, ...args]);
+export const exit24 = (...args) => cueSignal('exit24', falling, [24, ...args]);
+export const exit32 = (...args) => cueSignal('exit32', falling, [32, ...args]);
 
 export const CUE_FUNCTION_NAMES = [
   'enter',
@@ -192,9 +196,13 @@ export const CUE_FUNCTION_NAMES = [
   'enter4',
   'enter8',
   'enter16',
+  'enter24',
+  'enter32',
   'exit',
   'exit2',
   'exit4',
   'exit8',
   'exit16',
+  'exit24',
+  'exit32',
 ];
