@@ -1,6 +1,6 @@
 # Visualizer data feeds
 
-Branch: `nm/vis`. Status: the source and highlight feed, the signal plot feed, a terminal reference visualizer and a headless feed generator are built. Other feeds are not started.
+Branch: `nm/vis`. Status: the source and highlight feed, the signal plot feed, a terminal reference visualizer and a headless feed generator are built, and plots keep their history across evals. Other feeds are not started.
 
 ## Intent
 
@@ -83,14 +83,28 @@ The editor's `_plot` and `_plot1` widgets draw a pattern's value over a window o
 
 ### Messages
 
-1. **Plot table:** `/vis/plots evalId index count [end min max lookback] …`, chunked and sent with the source and locations, and needed before an eval counts as complete. `end` is the widget's `to` offset. `min` and `max` are NaN unless the plot sets them (`_plot1` sets 0 and 1), and then the visualizer fits the range itself. `lookback` is how many cycles to keep, `cycles × playhead`, which is 8 for the editor's defaults.
-2. **Per sample:** `/vis/plot evalId plotIndex cycle value value …` in a timetagged bundle, with one value per series and NaN for a gap. The cycle lets the visualizer draw cycle marks and spot dropped samples.
+1. **Plot table:** `/vis/plots evalId index count [key end min max lookback] …`, chunked and sent with the source and locations, and needed before an eval counts as complete. `key` identifies the plot across evals (below). `end` is the widget's `to` offset. `min` and `max` are NaN unless the plot sets them (`_plot1` sets 0 and 1), and then the visualizer fits the range itself. `lookback` is how many cycles to keep, `cycles × playhead`, which is 8 for the editor's defaults.
+2. **Per sample:** `/vis/plot key cycle value value …` in a timetagged bundle, with one value per series and NaN for a gap. The cycle lets the visualizer draw cycle marks and spot dropped samples.
 
 At 16 samples per cycle and 0.5 cps, a plot sends 8 messages/s, so even several plots add little to the highlight traffic. Samples could be batched per scheduler tick if needed.
 
+### History across evals
+
+A re-eval gives every plot a new `evalId` and index, so each plot gets a stable key that survives evals while it is recognisably the same plot, and the visualizer keeps history per key.
+
+- **Matching happens in the sender**, in `vis-plots.mjs` (`keyPlots`), shared by the REPL and `vis-feed`. Both have the previous and new source. Doing it in the visualizer would mean every receiver (TouchDesigner, Godot, `vis-tty`) reimplementing text diffing.
+- **Map positions through the edit.** The common prefix and suffix of the old and new source bound one changed region. Offsets before it stay, offsets after it shift by the length difference. A new plot inherits an old plot's key when the old `end` maps exactly onto the new `end`. Edits between evals are usually inside the plotted expression, before its `end`, so the anchor lands after the changed region and maps cleanly.
+- **Fall back to identical text.** An old `end` inside the changed region matches a new plot whose expression (the widget's `from`..`to` slice) is identical, which covers a stanza cut and pasted elsewhere. `inlinePlots` keeps `from` for this.
+- **Otherwise the plot is new**, with a fresh key and empty history. Matches are one-to-one, so duplicated code doesn't share a history.
+- **Keys are random short strings** like `evalId`, so a reloaded REPL can't reuse a key and inherit another plot's history.
+- **Table entries gain the key:** `[key end min max lookback]`.
+- **Samples address the key:** `/vis/plot key cycle value …`, without `evalId` or `plotIndex`. Samples from the old eval that are still in flight when the new table lands (sent ahead by the lookahead) then join the same history, which is right since they describe what was actually sounding. Samples for keys not in the current table are dropped.
+- **The visualizer keeps a history map by key.** On a new table it keeps the entries whose keys are still listed and drops the rest. Changed `min`, `max` or `lookback` just rescale or trim the kept history. The reset when the transport restarts (cycles going backwards) stays.
+
+This handles tweaking the plotted expression, adding or removing lines around it, changing its options, undo back to the same source, and `$:` block evals (which publish the full buffer). It loses history when a single edit region swallows the whole plot and its text also changed, which is about when it really is a different plot. The editor's own change mapping would be more precise across several separate edits, but `vis-feed` has no editor, and one implementation for both is worth it.
+
 ### Open problems
 
-- **History across evals:** a re-eval gives every plot a new `evalId` and index. The visualizer should carry a plot's history over when the new plot's expression (or its stanza) matches an old one, rather than emptying every graph on each edit.
 - **External input:** the editor resamples upcoming values when MIDI or other input changes them. Sampling only the present avoids that entirely.
 
 ## Visualizer host
