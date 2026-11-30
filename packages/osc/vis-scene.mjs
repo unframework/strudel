@@ -30,7 +30,8 @@ class PendingEval {
       evalId,
       source: this.source.payloads.map(([text]) => text).join(''),
       locations: groups(this.locations.payloads.flat(), 2),
-      plots: groups(this.plots.payloads.flat(), 4).map(([end, min, max, lookback]) => ({
+      plots: groups(this.plots.payloads.flat(), 5).map(([key, end, min, max, lookback]) => ({
+        key,
         end,
         min: finiteOrNull(min),
         max: finiteOrNull(max),
@@ -44,7 +45,7 @@ export class VisScene {
   current = null;
   #pending = new Map();
   #highlights = [];
-  #plotSamples = [];
+  #plotSamples = new Map();
 
   receive(address, args, timeMs) {
     if (address in EVAL_ADDRESSES) {
@@ -55,9 +56,8 @@ export class VisScene {
       if (evalId !== this.current?.evalId) return;
       this.#highlights.push({ begin: timeMs, end: timeMs + durationSeconds * 1000, indices });
     } else if (address === visAddress.plot) {
-      const [evalId, plotIndex, cycle, ...values] = args;
-      if (evalId !== this.current?.evalId) return;
-      this.#plotSamples[plotIndex]?.push({ timeMs, cycle, values: values.map(finiteOrNull) });
+      const [key, cycle, ...values] = args;
+      this.#plotSamples.get(key)?.push({ timeMs, cycle, values: values.map(finiteOrNull) });
     }
   }
 
@@ -71,7 +71,7 @@ export class VisScene {
     this.current = pending.build(evalId);
     this.#pending.clear();
     this.#highlights = [];
-    this.#plotSamples = this.current.plots.map(() => []);
+    this.#plotSamples = new Map(this.current.plots.map(({ key }) => [key, this.#plotSamples.get(key) ?? []]));
   }
 
   activeRanges(timeMs) {
@@ -80,14 +80,17 @@ export class VisScene {
     return [...active].map((index) => this.current.locations[index]).filter(Boolean);
   }
 
-  plotHistory(plotIndex, timeMs) {
-    const samples = this.#plotSamples[plotIndex];
+  plotHistory({ key, lookback }, timeMs) {
+    const samples = this.#plotSamples.get(key);
     const played = samples.filter((sample) => sample.timeMs <= timeMs);
     if (!played.length) return [];
     const latest = played.at(-1).cycle;
-    const oldest = latest - this.current.plots[plotIndex].lookback;
+    const oldest = latest - lookback;
     const isInWindow = ({ cycle }) => cycle >= oldest && cycle <= latest;
-    this.#plotSamples[plotIndex] = samples.filter((sample) => sample.timeMs > timeMs || isInWindow(sample));
+    this.#plotSamples.set(
+      key,
+      samples.filter((sample) => sample.timeMs > timeMs || isInWindow(sample)),
+    );
     return played.filter(isInWindow);
   }
 }

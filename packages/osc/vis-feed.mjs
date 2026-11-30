@@ -20,7 +20,7 @@ import {
   parseVisTarget,
   RESEND_SECONDS,
 } from './vis-protocol.mjs';
-import { inlinePlots, PLOT_TICK_MS, PlotClock, plotSampleMessages } from './vis-plots.mjs';
+import { inlinePlots, keyPlots, NO_KEYED_PLOTS, PLOT_TICK_MS, PlotClock, plotSampleMessages } from './vis-plots.mjs';
 
 const WATCH_MS = 500;
 const OUTPUT_ONLY_METHODS = [
@@ -90,7 +90,8 @@ const { evaluate, scheduler } = repl({
   transpiler,
   editPattern: (pattern) => pattern.onSchedule(schedule, false),
   afterEval: ({ code, meta }) => {
-    published = createVisEval(code, meta?.miniLocations ?? [], inlinePlots(meta?.widgets ?? []));
+    const keyedPlots = keyPlots(published ?? NO_KEYED_PLOTS, code, inlinePlots(meta?.widgets ?? []));
+    published = createVisEval(code, meta?.miniLocations ?? [], keyedPlots);
     const { evalId, locations, plots } = published;
     process.stderr.write(`vis-feed: eval ${evalId}, ${locations.length} locations, ${plots.length} plots\n`);
     sendPublished();
@@ -102,7 +103,7 @@ function sendPlotSamples() {
   const due = plotClock.dueSamples();
   if (!published?.plots.length) return;
   due.forEach(({ cycle, targetTime }) =>
-    send({ timeTag: timeTag(targetTime), packets: plotSampleMessages(published, cycle) }),
+    send({ timeTag: timeTag(targetTime), packets: plotSampleMessages(published.plots, cycle) }),
   );
 }
 

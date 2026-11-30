@@ -16,10 +16,12 @@ export function parseVisTarget(text) {
   return { host, port: Number(port) };
 }
 
+export const randomId = () => Math.random().toString(36).slice(2, 10);
+
 export function createVisEval(source, miniLocations, plots) {
   const locations = miniLocations.map(([start, end]) => [start, end]);
   return {
-    evalId: Math.random().toString(36).slice(2, 10),
+    evalId: randomId(),
     source,
     locations,
     plots,
@@ -61,7 +63,7 @@ export const evalMessages = ({ evalId, source, locations, plots }) => [
     visAddress.plots,
     evalId,
     slices(plots, PLOTS_PER_CHUNK).map((chunk) =>
-      chunk.flatMap(({ end, min, max, lookback }) => [end, min ?? NaN, max ?? NaN, lookback]),
+      chunk.flatMap(({ key, end, min, max, lookback }) => [key, end, min ?? NaN, max ?? NaN, lookback]),
     ),
   ),
 ];
@@ -71,9 +73,9 @@ export const highlightMessage = (evalId, durationSeconds, locationIndices) => ({
   args: [evalId, durationSeconds, ...locationIndices],
 });
 
-export const plotSampleMessage = (evalId, plotIndex, cycle, values) => ({
+export const plotSampleMessage = (key, cycle, values) => ({
   address: visAddress.plot,
-  args: [evalId, plotIndex, cycle, ...values],
+  args: [key, cycle, ...values],
 });
 
 export class ChunkAssembly {

@@ -1,6 +1,6 @@
 import { Cyclist, logger } from '@strudel/core';
 import { getOscTimestamp, sendOscFrame } from './osc.mjs';
-import { inlinePlots, PLOT_TICK_MS, PlotClock, plotSampleMessages } from './vis-plots.mjs';
+import { inlinePlots, keyPlots, NO_KEYED_PLOTS, PLOT_TICK_MS, PlotClock, plotSampleMessages } from './vis-plots.mjs';
 import {
   createVisEval,
   DEFAULT_VIS_TARGET,
@@ -39,7 +39,8 @@ export function setVisSourceFeed(isEnabled) {
 }
 
 export function publishVisEval(source, miniLocations, widgets, scheduler) {
-  published = createVisEval(source, miniLocations, inlinePlots(widgets));
+  const plots = keyPlots(published ?? NO_KEYED_PLOTS, source, inlinePlots(widgets));
+  published = createVisEval(source, miniLocations, plots);
   resendTimer ??= setInterval(sendPublished, RESEND_SECONDS * 1000);
   sendPublished();
   published.plots.length && startPlotFeed(scheduler);
@@ -62,7 +63,7 @@ async function sendPlotSamples() {
   for (const { cycle, targetTime } of due) {
     const timestamp = getOscTimestamp(targetTime);
     if (!timestamp) continue;
-    for (const message of plotSampleMessages(published, cycle)) {
+    for (const message of plotSampleMessages(published.plots, cycle)) {
       await sendOscFrame({ ...toTarget(message), timestamp });
     }
   }
