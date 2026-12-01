@@ -15,6 +15,7 @@ export * from './cue.mjs';
 export * from './cyclist.mjs';
 export * from './evaluate.mjs';
 export * from './hap.mjs';
+export * from './interpolate.mjs';
 export * from './impure.mjs';
 export * from './logger.mjs';
 export * from './pattern.mjs';
