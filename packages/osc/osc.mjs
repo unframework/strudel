@@ -70,7 +70,14 @@ export function setOscUrl(url) {
   );
 }
 
-function convertRoomSize(controls) {
+function convertToDirtUnits(controls) {
+  if (typeof controls.note !== 'undefined') {
+    if (isNote(controls.note)) {
+      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
+    } else {
+      controls.midinote = parseNumeral(controls.note);
+    }
+  }
   const roomDecay = controls.roomsize ?? controls.size;
   roomDecay != null && (controls.size = decayToDirtSize(parseNumeral(roomDecay)));
 }
@@ -83,15 +90,8 @@ export function parseControlsFromHap(hap, cps) {
   const controls = Object.assign({ cps, cycle, delta }, Object.fromEntries(valued));
   // make sure n and note are numbers
   controls.n && (controls.n = parseNumeral(controls.n));
-  if (typeof controls.note !== 'undefined') {
-    if (isNote(controls.note)) {
-      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
-    } else {
-      controls.midinote = parseNumeral(controls.note);
-    }
-  }
   controls.bank && (controls.s = controls.bank + controls.s);
-  convertRoomSize(controls);
+  convertToDirtUnits(controls);
   // speed adjustment for CPS is handled on the DSP side in superdirt and pattern side in Strudel,
   // so we need to undo the adjustment before sending the message to superdirt.
   controls.unit === 'c' && controls.speed != null && (controls.speed = controls.speed / cps);
@@ -164,7 +164,7 @@ async function flushTouches() {
   nextTouchFlush = performance.now() + TOUCH_INTERVAL_MS;
   const ws = await connect();
   for (const [touchid, changes] of touches) {
-    convertRoomSize(changes);
+    convertToDirtUnits(changes);
     const args = Object.entries(changes).filter(([, value]) => isEncodable(value));
     args.length && ws.send(JSON.stringify({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
   }
