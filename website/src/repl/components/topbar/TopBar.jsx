@@ -2,6 +2,7 @@ import cx from '@src/cx.mjs';
 import { StrudelIcon } from '@src/repl/components/icons/StrudelIcon';
 import { useSettings, setIsZen } from '../../../settings.mjs';
 import { MainMenu, PanelToggle } from '../panel/Panel';
+import { LevelMeter } from './LevelMeter.jsx';
 
 function LogoButton({ context, isEmbedded }) {
   const { started } = context;
@@ -74,6 +75,7 @@ function Brand({ context, isEmbedded, isZen }) {
 export function TopBar({ context, isEmbedded }) {
   const { isZen, isButtonRowHidden, fontFamily } = useSettings();
 
+  const hasMeters = !isEmbedded;
   const hasMenu = !isZen && !isButtonRowHidden;
 
   return (
@@ -90,6 +92,11 @@ export function TopBar({ context, isEmbedded }) {
       <div className="flex w-full justify-between">
         <div className="px-3 py-1 flex items-center space-x-2 select-none">
           <Brand context={context} isEmbedded={isEmbedded} isZen={isZen} />
+          {hasMeters && (
+            <div className="pl-4 flex items-center gap-3">
+              <LevelMeter started={context.started} />
+            </div>
+          )}
         </div>
         {!isZen && (
           <div className="flex grow justify-end items-center">
