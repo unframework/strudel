@@ -45,6 +45,40 @@ export const setViewingPatternData = (data) => {
   $viewingPatternData.set(JSON.stringify(data));
 };
 
+// Saved patterns are addressed in the URL as #:<id>; the colon can't start a legacy base64 code hash
+const patternHashPrefix = '#:';
+
+export function getPatternIDFromURL() {
+  const { hash } = window.location;
+  return hash.startsWith(patternHashPrefix) ? hash.slice(patternHashPrefix.length) : null;
+}
+
+/**
+ * Mirror the viewing pattern into the URL once it is saved, pushing a history entry when switching away from another
+ * saved pattern. Unsaved patterns leave legacy code hashes alone until their first save, but drop a stale id.
+ * @returns {function} unsubscribe
+ */
+export function syncPatternURL() {
+  return $viewingPatterns.subscribe(({ id }) => {
+    const urlID = getPatternIDFromURL();
+    if (id === urlID) {
+      return;
+    }
+    if (!userPattern.exists(id)) {
+      if (urlID != null) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      return;
+    }
+    const url = patternHashPrefix + id;
+    if (userPattern.exists(urlID)) {
+      history.pushState(null, '', url);
+    } else {
+      history.replaceState(null, '', url);
+    }
+  });
+}
+
 function parsePageNum(page) {
   return isNaN(page) ? 0 : page;
 }
