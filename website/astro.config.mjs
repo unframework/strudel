@@ -161,8 +161,15 @@ export default defineConfig({
   ],
   site,
   base,
+  server: {
+    // honour PORT (e.g. from portless); astro doesn't read it on its own
+    port: Number(process.env.PORT) || 4321,
+  },
   vite: {
     plugins: [bundleAudioWorkletPlugin()],
+    server: {
+      allowedHosts: ['sandy.tail3cc64b.ts.net', '.dev.unframework.net'],
+    },
     ssr: {
       // Example: Force a broken package to skip SSR processing, if needed
       // external: ['fraction.js'], // https://github.com/infusion/Fraction.js/issues/51
