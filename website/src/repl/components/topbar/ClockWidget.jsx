@@ -41,15 +41,24 @@ export function ClockWidget({ context }) {
     setIsRunning(s.isRunning);
   }, true);
 
+  const recue = () => {
+    const follower = scheduler().clockSource;
+    follower.recue(getAudioContext().currentTime);
+    scheduler().wake?.();
+  };
+
   const { dotColor, text } = chipFor(hasFollower, { deviceName, bpm, isRunning });
 
   return (
-    <span
-      className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-2 h-6 text-sm font-medium text-foreground"
-      title="MIDI clock"
+    <button
+      type="button"
+      disabled={!isRunning}
+      onClick={recue}
+      className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-2 h-6 rounded-sm text-sm font-medium text-foreground enabled:hover:bg-background focus:outline-none"
+      title="MIDI clock: click to re-cue the downbeat to now"
     >
       <span className={cx('w-2 h-2 rounded-full', dotColor)} />
       <span>{text}</span>
-    </span>
+    </button>
   );
 }
