@@ -1,0 +1,208 @@
+import { getCps, getIsStarted, getTime } from './schedulerState.mjs';
+import { signal } from './signal.mjs';
+
+const LOOKAHEAD_SECONDS = 0.1;
+const ID_LENGTH = 4;
+
+export const CUE_ID_SOURCE = `#[0-9a-z]{${ID_LENGTH}}`;
+const idRegex = new RegExp(`^${CUE_ID_SOURCE}$`);
+
+export const SETTLED = Object.freeze({ armedAt: -Infinity, at: -Infinity, len: 0 });
+
+export function isCueId(value) {
+  return typeof value === 'string' && idRegex.test(value);
+}
+
+/** With align 0 the change is due as soon as the scheduler can play it. */
+export function nextBoundary(cycle, align) {
+  return align > 0 ? Math.ceil(cycle / align) * align : cycle;
+}
+
+export function cueProgress(cue, cycle) {
+  if (cycle < cue.at) {
+    return 0;
+  }
+  return cue.len > 0 ? Math.min(1, (cycle - cue.at) / cue.len) : 1;
+}
+
+/**
+ * @returns {{ kind: 'waiting' | 'ramping', progress: number } | { kind: 'settled' }}
+ */
+export function cuePhase(cue, cycle) {
+  if (cycle < cue.at) {
+    return { kind: 'waiting', progress: Math.max(0, (cycle - cue.armedAt) / (cue.at - cue.armedAt)) };
+  }
+  if (cycle < cue.at + cue.len) {
+    return { kind: 'ramping', progress: cueProgress(cue, cycle) };
+  }
+  return { kind: 'settled' };
+}
+
+/**
+ * Timing of pending `enter`/`exit` ramps for the current uninterrupted transport run, keyed by the ids
+ * the editor writes into the code. Ids minted in this page session are never minted again.
+ */
+export class CueRun {
+  /**
+   * @param {Object} clock `now()` gives the cycle a change can safely start at, null while stopped
+   * @param {function(): number} random
+   */
+  constructor(clock, random) {
+    this.isMinting = false;
+    this._clock = clock;
+    this._random = random;
+    this._minted = new Set();
+    this._fresh = new Set();
+    this._cues = new Map();
+    this._wasStarted = false;
+  }
+
+  /** @param {Set<string>} taken ids already present in the code */
+  mint(taken) {
+    let id;
+    do {
+      id = `#${Math.floor(this._random() * 36 ** ID_LENGTH)
+        .toString(36)
+        .padStart(ID_LENGTH, '0')}`;
+    } while (this._minted.has(id) || taken.has(id));
+    this._minted.add(id);
+    this._fresh.add(id);
+    return id;
+  }
+
+  isClaimed(id) {
+    return this._minted.has(id) && !this._fresh.has(id);
+  }
+
+  arm(id, len, align) {
+    if (!this._fresh.delete(id)) {
+      return;
+    }
+    const now = this._syncTransport();
+    if (now !== null) {
+      this._cues.set(id, { armedAt: now, at: nextBoundary(now, align), len });
+    }
+  }
+
+  get(id) {
+    this._syncTransport();
+    return this._cues.get(id) ?? SETTLED;
+  }
+
+  // Cycle numbers restart with the transport, so pending changes settle on every start/stop
+  _syncTransport() {
+    const now = this._clock.now();
+    const isStarted = now !== null;
+    if (isStarted !== this._wasStarted) {
+      this._cues.clear();
+      this._wasStarted = isStarted;
+    }
+    return now;
+  }
+}
+
+const schedulerClock = {
+  now: () => (getIsStarted() ? getTime() + LOOKAHEAD_SECONDS * getCps() : null),
+};
+
+export const cueRun = new CueRun(schedulerClock, Math.random);
+
+function assertCycles(name, param, value) {
+  if (typeof value !== 'number' || !(value >= 0)) {
+    throw new Error(`${name}() expects ${param} as a number of cycles, got ${value}`);
+  }
+}
+
+function cueSignal(name, shape, args) {
+  const id = typeof args.at(-1) === 'string' ? args.at(-1) : undefined;
+  const [len = 1, align = 0, ...extra] = id === undefined ? args : args.slice(0, -1);
+  if (extra.length) {
+    throw new Error(`${name}() got too many arguments`);
+  }
+  assertCycles(name, 'len', len);
+  assertCycles(name, 'align', align);
+  if (id !== undefined && !isCueId(id)) {
+    throw new Error(`${name}() id must look like '#k3x9', got ${id}`);
+  }
+
+  cueRun.arm(id, len, align);
+  return signal((t) => shape(cueProgress(cueRun.get(id), Number(t))));
+}
+
+const rising = (progress) => progress;
+const falling = (progress) => 1 - progress;
+
+/**
+ * A signal that rises from 0 to 1 over `len` cycles, starting when the code is evaluated, or on the next
+ * multiple of `align` cycles after that. The editor writes an id into the call on first evaluation, and
+ * a bare `enter` becomes a call, so the start is remembered across evaluations. Without an id it stays at 1.
+ *
+ * `enter2`, `enter4`, `enter8`, `enter16`, `enter24` and `enter32` are shorthands with `len` fixed, taking only `align`.
+ *
+ * @name enter
+ * @tags signals
+ * @param {number} len cycles to rise over, 0 to jump
+ * @param {number} align cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
+ * @param {string} id written by the editor
+ * @returns Pattern
+ * @example
+ * note("c2 eb2").s("sawtooth").lpf(enter4.rangex(200, 4000))
+ * @example
+ * stack(
+ *   s("bd*4, hh*8").mask(exit(0, 4)),
+ *   s("bd*8, hh*16").mask(enter(0, 4)),
+ * )
+ */
+export function enter(...args) {
+  return cueSignal('enter', rising, args);
+}
+
+/**
+ * Like `enter`, but falls from 1 to 0. Without an id it stays at 0.
+ *
+ * `exit2`, `exit4`, `exit8`, `exit16`, `exit24` and `exit32` are shorthands with `len` fixed, taking only `align`.
+ *
+ * @name exit
+ * @tags signals
+ * @param {number} len cycles to fall over, 0 to jump
+ * @param {number} align cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
+ * @param {string} id written by the editor
+ * @returns Pattern
+ * @example
+ * // fade out by closing the filter over 4 cycles, with the gain following 2 cycles behind
+ * note("c2 eb2 g2 bb2").s("sawtooth").lpf(2000)
+ *   .mul(lp(exit4)).mul(gain(exit4.late(2)))
+ */
+export function exit(...args) {
+  return cueSignal('exit', falling, args);
+}
+
+export const enter2 = (...args) => cueSignal('enter2', rising, [2, ...args]);
+export const enter4 = (...args) => cueSignal('enter4', rising, [4, ...args]);
+export const enter8 = (...args) => cueSignal('enter8', rising, [8, ...args]);
+export const enter16 = (...args) => cueSignal('enter16', rising, [16, ...args]);
+export const enter24 = (...args) => cueSignal('enter24', rising, [24, ...args]);
+export const enter32 = (...args) => cueSignal('enter32', rising, [32, ...args]);
+export const exit2 = (...args) => cueSignal('exit2', falling, [2, ...args]);
+export const exit4 = (...args) => cueSignal('exit4', falling, [4, ...args]);
+export const exit8 = (...args) => cueSignal('exit8', falling, [8, ...args]);
+export const exit16 = (...args) => cueSignal('exit16', falling, [16, ...args]);
+export const exit24 = (...args) => cueSignal('exit24', falling, [24, ...args]);
+export const exit32 = (...args) => cueSignal('exit32', falling, [32, ...args]);
+
+export const CUE_FUNCTION_NAMES = [
+  'enter',
+  'enter2',
+  'enter4',
+  'enter8',
+  'enter16',
+  'enter24',
+  'enter32',
+  'exit',
+  'exit2',
+  'exit4',
+  'exit8',
+  'exit16',
+  'exit24',
+  'exit32',
+];
