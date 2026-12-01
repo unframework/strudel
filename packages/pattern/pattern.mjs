@@ -807,6 +807,12 @@ export class Pattern {
           hap.context.onSchedule?.(scheduleHap, t, cps);
           onSchedule(scheduleHap, t, cps);
         },
+        onTouch: onSchedule.aftertouch
+          ? (...args) => {
+              hap.context.onTouch?.(...args);
+              onSchedule.aftertouch(...args);
+            }
+          : hap.context.onTouch,
         // if dominantSchedule is set to true, the default output (webaudio) will be disabled
         // when using multiple triggers, you cannot flip this flag to false again!
         // example: x.csound('CooLSynth').log() as well as x.log().csound('CooLSynth') should work the same

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Aftertouch, refsChanged } from '../aftertouch.mjs';
 import { s } from '../controls.mjs';
 import { ref } from '@strudel/pattern';
+import { getSchedule } from '../repl.mjs';
 
 let knob, now, aftertouch, touches;
 const hapOf = (pat) => pat.queryArc(0, 1)[0];
@@ -68,5 +69,21 @@ describe('Aftertouch', () => {
     now = 1.5;
     track(hapOf(pat), 2);
     expect([...aftertouch.touches.keys()]).toEqual([1]);
+  });
+});
+
+describe('getSchedule', () => {
+  const pat = s('saw').lpf(ref(() => knob).range(200, 2000));
+  const touchLog = (log) => Object.assign(() => {}, { aftertouch: (touchid, changes) => log.push(changes) });
+
+  it('touches haps sent through a pattern-level schedule', async () => {
+    const sent = [];
+    const onSchedule = Object.assign((hap) => sent.push(hap.value), touchLog(touches));
+    const schedule = getSchedule({ onSchedule: touchLog([]), aftertouch });
+
+    await schedule(hapOf(pat.onSchedule(onSchedule)), 0, 1);
+    await turn(1);
+    expect(sent[0].touchid).toBe(0);
+    expect(touches).toEqual([{ cutoff: 2000 }]);
   });
 });
