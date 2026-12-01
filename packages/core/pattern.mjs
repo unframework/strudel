@@ -870,6 +870,12 @@ export class Pattern {
           hap.context.onTrigger?.(...args);
           onTrigger(...args);
         },
+        onTouch: onTrigger.aftertouch
+          ? (...args) => {
+              hap.context.onTouch?.(...args);
+              onTrigger.aftertouch(...args);
+            }
+          : hap.context.onTouch,
         // if dominantTrigger is set to true, the default output (webaudio) will be disabled
         // when using multiple triggers, you cannot flip this flag to false again!
         // example: x.csound('CooLSynth').log() as well as x.log().csound('CooLSynth') should work the same

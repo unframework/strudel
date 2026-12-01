@@ -178,6 +178,7 @@ export function oscAftertouch(touchid, changes) {
     Math.max(0, nextTouchFlush - performance.now()),
   );
 }
+oscTrigger.aftertouch = oscAftertouch;
 
 /**
  *
