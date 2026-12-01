@@ -52,6 +52,15 @@ REPLAY = [
     ("rebase", "nm/midi-clock-follow"),
     ("rebase", "nm/deploy-tweaks"),
     ("rebase", "nm/plot"),
+    ("rebase", "nm/osc-bridge"),
+    ("rebase", "nm/cues"),
+
+    # nm/dirt-patches needs osc-bridge's OSC encoding and the curves from cues.
+    ("forward",),
+    ("rebase", "nm/dirt-patches"),
+
+    ("forward",),
+    ("rebase", "nm/aftertouch"),
 
     # nm/restack (the restack.py tooling) always sits at the very top of the stack.
     ("forward",),
