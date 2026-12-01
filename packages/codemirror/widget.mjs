@@ -275,6 +275,26 @@ registerWidget('_scope', (id, options = {}, pat) => {
   return pat.tag(id).scope({ ...options, ctx, id });
 });
 
+function getInlineCanvasWidget(id, options) {
+  const canvas = getCanvasWidget(id, options);
+  canvas.style.display = 'inline-block';
+  canvas.style.verticalAlign = 'middle';
+  canvas.style.marginLeft = '0.5em';
+  return canvas;
+}
+
+registerWidget('_plot', (id, options = {}, pat) => {
+  options = { width: 128, height: 32, cycles: 8, ...options };
+  const ctx = getInlineCanvasWidget(id, options).getContext('2d');
+  return pat.plot({ ...options, ctx, id });
+});
+
+registerWidget('_plot1', (id, options = {}, pat) => {
+  options = { width: 128, height: 32, cycles: 8, ...options };
+  const ctx = getInlineCanvasWidget(id, options).getContext('2d');
+  return pat.plot1({ ...options, ctx, id });
+});
+
 registerWidget('_pitchwheel', (id, options = {}, pat) => {
   let _size = options.size || 200;
   options = { width: _size, height: _size, ...options, size: _size / 5 };
