@@ -129,15 +129,18 @@ export function getIsStarted() {
 }
 
 let clockSourceFunc;
+let clockSource = null;
 let wakeFunc;
 let transport = {};
 
 export function setClockSourceFunc(func) {
   clockSourceFunc = func;
+  func(clockSource);
 }
 
 export function setClockSource(source) {
-  return clockSourceFunc?.(source ?? null);
+  clockSource = source ?? null;
+  return clockSourceFunc?.(clockSource);
 }
 
 export function setWakeFunc(func) {
