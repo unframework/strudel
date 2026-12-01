@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { logger, register } from '@strudel/core';
 import { ensureMinimalOutput, getClockBridge } from '@strudel/webaudio';
-import { convertRoomSize, isEncodable, parseControlsFromHap, touchKey } from './controls.mjs';
+import { convertToDirtUnits, isEncodable, parseControlsFromHap, touchKey } from './controls.mjs';
 
 export { decayToDirtSize, parseControlsFromHap } from './controls.mjs';
 
@@ -160,7 +160,7 @@ async function flushTouches() {
   nextTouchFlush = performance.now() + TOUCH_INTERVAL_MS;
   const ws = await connect();
   for (const [touchid, changes] of touches) {
-    convertRoomSize(changes);
+    convertToDirtUnits(changes);
     const args = Object.entries(changes).filter(([, value]) => isEncodable(value));
     args.length && ws.send(JSON.stringify({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
   }

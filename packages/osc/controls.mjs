@@ -24,7 +24,14 @@ export function decayToDirtSize(seconds) {
   return clamp(Math.log(depth / 0.01) / Math.log(98), 0, DIRT_REVERB_MAX_SIZE);
 }
 
-export function convertRoomSize(controls) {
+export function convertToDirtUnits(controls) {
+  if (typeof controls.note !== 'undefined') {
+    if (isNote(controls.note)) {
+      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
+    } else {
+      controls.midinote = parseNumeral(controls.note);
+    }
+  }
   const roomDecay = controls.roomsize ?? controls.size;
   roomDecay != null && (controls.size = decayToDirtSize(parseNumeral(roomDecay)));
 }
@@ -37,14 +44,7 @@ export function parseControlsFromHap(hap, cps) {
   const controls = { cps, cycle, delta, ...Object.fromEntries(valued) };
   // make sure n and note are numbers
   controls.n && (controls.n = parseNumeral(controls.n));
-  if (typeof controls.note !== 'undefined') {
-    if (isNote(controls.note)) {
-      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
-    } else {
-      controls.midinote = parseNumeral(controls.note);
-    }
-  }
-  convertRoomSize(controls);
+  convertToDirtUnits(controls);
   // speed adjustment for CPS is handled on the DSP side in superdirt and pattern side in Strudel,
   // so we need to undo the adjustment before sending the message to superdirt.
   controls.unit === 'c' && controls.speed != null && (controls.speed = controls.speed / cps);

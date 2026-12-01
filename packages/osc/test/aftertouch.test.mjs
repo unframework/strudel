@@ -62,10 +62,10 @@ describe('oscAftertouch', () => {
     ]);
   });
 
-  it('converts room size like played events do', async () => {
-    oscAftertouch(0, { roomsize: 4 });
+  it('converts room size and notes like played events do', async () => {
+    oscAftertouch(0, { roomsize: 4, note: 'a3' });
     await vi.advanceTimersByTimeAsync(0);
-    expect(sent[0].args.slice(1)).toEqual(['roomsize', 4, 'size', decayToDirtSize(4)]);
+    expect(sent[0].args.slice(1)).toEqual(['roomsize', 4, 'note', 'a3', 'midinote', 57, 'size', decayToDirtSize(4)]);
   });
 
   it('skips controls OSC cannot encode', async () => {
