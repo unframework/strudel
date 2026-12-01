@@ -40,9 +40,11 @@ REPLAY = [
     ("rebase", "nm/supasync"),
     ("rebase", "nm/level"),
 
+    # nm/deploy-tweaks needs nm/deploy's deploy command; PLAN.md lives in nm/claude.
     ("forward",),
     ("rebase", "nm/record"),
     ("rebase", "nm/snippets"),
+    ("rebase", "nm/deploy-tweaks"),
 
     # nm/linectrl builds on the midi branches and wires itself into packages/render.
     ("forward",),
@@ -50,14 +52,14 @@ REPLAY = [
 
     ("forward",),
     ("rebase", "nm/midi-clock-follow"),
-    ("rebase", "nm/deploy-tweaks"),
     ("rebase", "nm/plot"),
     ("rebase", "nm/osc-bridge"),
     ("rebase", "nm/cues"),
 
-    # nm/dirt-patches needs osc-bridge's OSC encoding and the curves from cues.
+    # nm/dirt-patches needs osc-bridge's OSC encoding and the curves from cues; nm/vis needs osc-bridge and plot.
     ("forward",),
     ("rebase", "nm/dirt-patches"),
+    ("rebase", "nm/vis"),
 
     ("forward",),
     ("rebase", "nm/aftertouch"),
