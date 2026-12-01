@@ -2,6 +2,7 @@ import cx from '@src/cx.mjs';
 import { StrudelIcon } from '@src/repl/components/icons/StrudelIcon';
 import { useSettings, setIsZen } from '../../../settings.mjs';
 import { MainMenu, PanelToggle } from '../panel/Panel';
+import { BeatDisplay } from './BeatDisplay.jsx';
 import { LevelMeter } from './LevelMeter.jsx';
 
 function LogoButton({ context, isEmbedded }) {
@@ -95,6 +96,7 @@ export function TopBar({ context, isEmbedded }) {
           {hasMeters && (
             <div className="pl-4 flex items-center gap-3">
               <LevelMeter started={context.started} />
+              <BeatDisplay started={context.started} />
             </div>
           )}
         </div>
