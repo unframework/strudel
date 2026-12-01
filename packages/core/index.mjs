@@ -13,6 +13,7 @@ export * from './clocksource.mjs';
 export * from './controls.mjs';
 export * from './cue.mjs';
 export * from './cyclist.mjs';
+export * from './interpolate.mjs';
 export * from './repl.mjs';
 export * from './speak.mjs';
 export * from './schedulerState.mjs';
