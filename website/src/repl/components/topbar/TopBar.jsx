@@ -4,6 +4,7 @@ import { useSettings, setIsZen } from '../../../settings.mjs';
 import { MainMenu, PanelToggle } from '../panel/Panel';
 import { BeatDisplay } from './BeatDisplay.jsx';
 import { LevelMeter } from './LevelMeter.jsx';
+import { RecentOrbitChips } from './OrbitChips.jsx';
 
 function LogoButton({ context, isEmbedded }) {
   const { started } = context;
@@ -94,9 +95,12 @@ export function TopBar({ context, isEmbedded }) {
         <div className="px-3 py-1 flex items-center space-x-2 select-none">
           <Brand context={context} isEmbedded={isEmbedded} isZen={isZen} />
           {hasMeters && (
-            <div className="pl-4 flex items-center gap-3">
-              <LevelMeter started={context.started} />
-              <BeatDisplay started={context.started} />
+            <div className="pl-4 flex items-center gap-6">
+              <div className="flex items-center gap-3">
+                <LevelMeter started={context.started} />
+                <BeatDisplay started={context.started} />
+              </div>
+              <RecentOrbitChips />
             </div>
           )}
         </div>
