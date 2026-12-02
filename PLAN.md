@@ -16,6 +16,9 @@
 
 - MIDI controller bespoke surface
 - [cued ramps](plans/cued-changes.md): `enter`/`exit` signals that ramp 0→1 or 1→0 from evaluation time or the next aligned cycle, with shorthands like `exit4`, composed with `range`, `mgain`, `mask` or `xfade`; state is an id in code plus in-memory timing for the current run
+- [preview orbits](plans/preview.md): headphone-only preview for SuperDirt, with orbits 15–19 (`.orbit(-1)` to `-5`) on scsynth outputs 3–4; engine side done in drone-server, PipeWire routing to the headphone device next
 - Continuation mode: after a tab refresh or an accidental stop, resume evaluation at the right moment by preserving clock time instead of restarting from cycle 0
 
 ## TBD
+
+- `x` with a live presence (e.g. `x(cc(1), lpf(100))`) already retouches notes via aftertouch, but at presence 1 controls the source does not set stay unset, so no filter node is built and moving the knob later has nothing to retouch (gain always works); fix by having `x` write the neutral value for target controls, possibly only when presence is live, to avoid a filter on every note
