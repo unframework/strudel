@@ -100,10 +100,6 @@ function trImpl(preserveOriginal, chars, fn, pat) {
   if (isPattern(chars)) {
     chars = chars.queryArc(0, 0)[0]?.value ?? '';
   }
-  if (isPattern(fn)) {
-    fn = fn.queryArc(0, 0)[0]?.value ?? ((x) => x);
-  }
-
   const tagged = pat.withHap((hap) =>
     typeof hap.value === 'object' ? hap : hap.withValue(() => ({ t: String(hap.value) })),
   );
@@ -122,17 +118,18 @@ function trImpl(preserveOriginal, chars, fn, pat) {
     return tagged;
   }
 
-  let fns;
+  let targets;
   if (Array.isArray(fn)) {
     if (fn.length !== tags.length) {
       console.warn(`tr: ${fn.length} callbacks for ${tags.length} tags; using first for all.`);
-      fns = tags.map(() => fn[0] ?? ((x) => x));
+      targets = tags.map(() => fn[0] ?? ((x) => x));
     } else {
-      fns = fn;
+      targets = fn;
     }
   } else {
-    fns = tags.map(() => fn);
+    targets = tags.map(() => fn);
   }
+  const fns = targets.map((target) => (typeof target === 'function' ? target : (p) => p.set(target)));
 
   // Each hap is assigned to at most one tag (first match wins) — strict partition.
   const partitionIndex = (v) => {
@@ -168,7 +165,8 @@ function trImpl(preserveOriginal, chars, fn, pat) {
  *
  * `chars` accepts a string of single-char tags, a single RegExp, or an array of
  * RegExps. `fn` may be a single callback (applied to every tag, with the tag's
- * fraction as the 2nd arg) or an array of callbacks (one per tag).
+ * fraction as the 2nd arg) or an array of callbacks (one per tag). A control
+ * pattern in place of a callback is applied with `set`.
  *
  * @name tr
  * @memberof Pattern
@@ -182,6 +180,8 @@ function trImpl(preserveOriginal, chars, fn, pat) {
  * "o 1 2 3 4".tr("o1234", (p, frac) => p.gain(frac))
  * @example
  * "Bx S B S".tr("BS", [p => p.s("bd"), p => p.s("sd")])
+ * @example
+ * "B S B S".tr("BS", s("bd"), s("sd"))
  */
 Pattern.prototype.tr = function (chars, ...fns) {
   const fn = fns.length === 0 ? (x) => x : fns.length === 1 ? fns[0] : fns;
@@ -192,17 +192,18 @@ Pattern.prototype.tr = function (chars, ...fns) {
  * Layered variant of `tr`. The original pattern is always preserved; each tag's
  * callback contributes additional, decorative haps stacked on top.
  *
- * Use this when callbacks shift haps in time (`late`/`early`) or otherwise add
- * notes alongside the originals (ghost notes, echoes), so that decorations from
- * multiple tags don't compound on each other.
+ * Every tag matching a hap fires, each on the original haps, so a `Bge` hap
+ * gets both its ghost and its echo, and the echo never repeats the ghost. With
+ * `tr`, first match wins and `Bge` loses its echo; chaining two `tr` calls
+ * echoes the ghost too.
  *
  * @name trl
  * @memberof Pattern
  * @tags structure
  * @returns Pattern
  * @example
- * "Bxy".tr("B", p => p.s("bd"))
- *      .trl("xy", [p => p.late(-1/16).gain(0.5), p => p.late(1/8).gain(0.5)])
+ * "B ~ Bg Be ~ Bge ~ ~".tr("B", s("bd"))
+ *   .trl("ge", [p => p.late(-1/16).gain(0.4), p => p.late(1/8).gain(0.5)])
  */
 Pattern.prototype.trl = function (chars, ...fns) {
   const fn = fns.length === 0 ? (x) => x : fns.length === 1 ? fns[0] : fns;
