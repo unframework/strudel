@@ -16,6 +16,7 @@ import {
   initAudioOnFirstClick,
   resetDefaults,
   initAudio,
+  getDefaultValue,
 } from '@strudel/webaudio';
 import { setVersionDefaultsFrom } from './util.mjs';
 import { StrudelMirror, defaultSettings } from '@strudel/codemirror';
@@ -36,6 +37,7 @@ import { superdirtOutput } from '@strudel/osc/superdirtoutput';
 import { audioEngineTargets } from '../settings.mjs';
 import { useStore } from '@nanostores/react';
 import { prebake } from './prebake.mjs';
+import { withOrbitTracking } from './orbitUsage.mjs';
 import { getRandomTune, getCodeFromURL, loadModules, shareCode } from './util.mjs';
 import './Repl.css';
 import { setInterval, clearInterval } from 'worker-timers';
@@ -107,6 +109,7 @@ export function useReplContext() {
         setVersionDefaultsFrom(code);
         return audioReady;
       },
+      editPattern: (pattern) => withOrbitTracking(pattern, shouldUseWebaudio ? getDefaultValue('orbit') : 0),
       afterEval: (all) => {
         const { code } = all;
         //post to iframe parent (like Udels) if it exists...
