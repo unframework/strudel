@@ -154,10 +154,10 @@ var prepare = {
 		~strudelPrepared = true;
 		~envSustain = ~sustain;
 		~sustain = nil;
-		~legato = ~legato ? ~clip;
 		~olpf = ~olpf ? ~olp;
 		~ohpf = ~ohpf ? ~ohp;
-		if(~release.notNil and: { ~legato.isNil }) { ~legato = 1 };
+		// clip already scales delta
+		if(~legato.isNil and: { ~clip.notNil or: { ~release.notNil } }) { ~legato = 1 };
 		~gain = ~gain.max(0) ** 0.25;
 		if((~delay ? 0) > 0) {
 			~delaytime = ~delaytime ?? { (~delaysync ? (3/16)) / ~cps };
