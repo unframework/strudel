@@ -15,27 +15,33 @@ Caveats:
 
 - Wrapping continues past the range: `-6` lands on main orbit 14 and `20` on orbit 0, so a typo plays on the PA without any error.
 - Preview and main share one DSP thread.
+- SuperDirt logs `event falls out of existing orbits` for every negative-orbit event. The event still plays on `orbits @@ index`, but `warnOutOfOrbit` can't silence it because the `index < 0` test sits outside the flag (`SuperDirt.sc` around line 296).
 - Drones are keyed by the resolved orbit index, so `-1` and `19` share a drone voice.
 - After promotion, haps already queued in the lookahead still play in the headphones, and preview drones keep sounding until they release.
 
 ## Done
 
 - Engine (`~/drone-server/engine.scd`): 4 output channels, SuperDirt started with `(0 ! 15) ++ (2 ! 5)`, and `~dirtSetAmp` applies the voiceover duck only to main orbits so the headphones don't dip. Recording and the level meter already read only bus 0, 2 channels.
+- `memSize` doubled to `8192 * 64`: with 20 orbits the per-orbit global effects ran out of RT memory (`DelayC_Ctor: alloc failed`) and scsynth exited on `/dirt/start`.
 - daverb, grit, duck and ofilters already use `DirtPause`, so the extra idle orbits should cost little.
+- Routing (`~/drone-server/engine.sh`): scsynth's four outputs are wired explicitly via `SC_JACK_DEFAULT_OUTPUTS` (and `ENGINE_JACK_OUTPUTS`), 1-2 into `engine_bus` and 3-4 into a second loopback `preview_bus` → `preview_out`. `preview_out` starts on `preview_off`, a lingering null sink `engine.sh` creates if missing, with `node.dont-fallback=true node.linger=true`.
+- Controls (`dronectl`): `preview analog | usb | bt [mac] | <sink node.name>` retargets `preview_out` on the running engine via `pw-metadata <id> target.object <name>`, resolving sinks the same way as `out`; `preview off` goes back to `preview_off`; `preview` alone shows the target and what it is actually linked to; `vol preview` sets the `preview_out` volume. No casting (seconds of latency, and `cast_bus` would mix with main), and `cast_bus` is refused as a target. The choice is not stored and resets to off whenever the engine exits. The web panel hides `preview_bus` and `preview_off` from its sinks.
 
-## Routing (drone-server, TBD)
+## Routing findings
 
-Today scsynth runs under `pw-jack` and connects to `engine_bus`, a virtual sink from `pw-loopback` in `engine.sh`. Its `engine_out` stream follows the default sink that `dronectl out` sets. With 4 outputs, channels 3–4 are expected to stay unconnected until routing is added (check with `pw-link -l`).
+Verified by hand on PipeWire 1.4.2 / WirePlumber 0.5.8 (2026-12-02), against fake headphone sinks that could be unplugged and replugged, with the engine playing `sine` on orbit -1 and sink monitors recorded via `pw-record -P stream.capture.sink=true --target <sink>`.
 
-- Add a second loopback, `preview_bus` → `preview_out`, the same way as the first.
-- Connect all four outputs explicitly: `SC_JACK_DEFAULT_OUTPUTS` takes a comma-separated port list, e.g. `engine_bus:playback_FL,engine_bus:playback_FR,preview_bus:playback_FL,preview_bus:playback_FR`. Set `ENGINE_JACK_OUTPUTS` the same, since `engine.scd` restores the variable from it at startup.
-- Pin `preview_out` to the headphone device with `target.object=<sink name>`, in its playback props or at runtime via `pw-metadata <id> target.object <sink>`, which is the natural basis for a `dronectl preview <sink>` command.
-- Make it fail silent: by default WirePlumber moves an orphaned stream to the default sink, which is the PA. Set `node.dont-fallback=true` and `node.dont-reconnect=true` on `preview_out`, if the installed WirePlumber supports them.
+- Fail-silent works: with the target unplugged, `preview_out` sits unlinked while preview keeps playing into `preview_bus`, and the PA measured exact silence. It relinks by itself when the target reappears.
+- Both flags are needed. Without `node.dont-fallback`, an unplug moves `preview_out` straight to the default sink (the PA). Without `node.linger`, WirePlumber destroys the node and the whole `pw-loopback` exits, taking `preview_bus` with it. `node.dont-fallback` only applies when there is a target, so `preview_out` must always have one (hence `preview_off`). Don't add `node.dont-reconnect`, which (per `prepare-link.lua`, untested) stops relinking on replug.
+- Turning preview off must go through WirePlumber. A target of `-1` or a missing name only blocks the next autolink and leaves an existing link playing, and deleting the links with `pw-link -d` leaves WirePlumber believing the stream is still linked, so retargeting to the same sink later never relinks. Retargeting to the `preview_off` sink moves the links cleanly both ways.
+- Runtime targets aren't restored on restart (the startup node property wins), but `preview_out` volume is restored per stream name, so `vol preview` persists as a headphone level.
+- WirePlumber 0.5 lists loopback sinks under Filters, not Sinks, so `out`/`preview` can't pick them by name. Real ALSA and Bluetooth devices are unaffected.
 - Two devices on separate clocks are fine: one drives the graph and the loopback resamples the other, adding a few milliseconds.
 - A single 4-out interface could skip the second loopback by using the pro-audio profile and pinning channels 3–4, but the loopback handles any headphone device.
 - With two machines, the headphones must plug into the engine box. Streaming preview back over the network adds too much latency.
 
 ## Later
 
+- Web panel: a preview row in the output picker, driving `dronectl preview`.
 - `.preview()` sugar, and possibly a Strudel-side guard against orbits outside -5…19 (needs the engine's orbit count, hardcoded or as a setting).
 - Release or fade preview drones on promotion.
