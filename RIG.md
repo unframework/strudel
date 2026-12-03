@@ -57,7 +57,7 @@ Branches stack in this order: `main` ← `nm/plot` ← `nm/osc-bridge` ← `nm/c
 - USB audio interface, cables to the PA (TRS/XLR, DI box)
 - X-TOUCH COMPACT and its USB cable, plus a hub if needed
 - Headphones, for previewing
-- Network: a travel router, or a direct cable between laptop and engine box. Don't rely on venue Wi-Fi, since the OSC bridge and Tailscale need a link between the two machines.
+- Network: the travel router (GL.iNet Opal) and an Ethernet cable for the engine box. Don't rely on venue Wi-Fi alone, since the OSC bridge needs a fixed link between the laptop and the engine box; see Network below.
 - Offline copies: the `samples/` folder, all sketches exported to local files in case Supabase can't be reached
 
 ### Before leaving
@@ -66,15 +66,41 @@ Branches stack in this order: `main` ← `nm/plot` ← `nm/osc-bridge` ← `nm/c
 2. Run `pnpm parity` on the engine box to catch patch regressions.
 3. Play every scene of the set start to finish on the real engine.
 4. `dronectl rec start` during a full run-through, then listen back.
+5. Deploy the engine box if its last deploy is more than a month old, since its HTTPS cert only renews on deploy.
+6. Point the public name back at the travel LAN address if it was moved to a home address.
 
 ### At the venue
 
-1. Engine: `dronectl out usb`, `dronectl dirt start`, then wait for `dirt` 2 in `dronectl status`.
-2. Bridge: start it, then check the REPL's OSC URL setting.
-3. Controller: plug it in, pick it in the top bar, resync so the faders match the stored values.
-4. Clock: internal, or follow the house clock if there's other gear.
-5. Line check with a sine on each orbit, and set the PA gain with `dronectl vol`.
-6. `dronectl rec start` before doors.
+1. Network: power the router, plug the engine box into a LAN port, join the laptop to the router's Wi-Fi, and if the venue has Wi-Fi, join it as the router's repeater uplink in the router's admin page.
+2. Engine: `dronectl out usb`, `dronectl dirt start`, then wait for `dirt` 2 in `dronectl status`.
+3. Bridge: check the REPL's OSC URL setting is `wss://gary.live.linectrl.art:8791/osc`.
+4. Controller: plug it in, pick it in the top bar, resync so the faders match the stored values.
+5. Clock: internal, or follow the house clock if there's other gear.
+6. Line check with a sine on each orbit, and set the PA gain with `dronectl vol`.
+7. `dronectl rec start` before doors.
+
+### Network
+
+The travel router joins venue Wi-Fi in repeater (WISP) mode for internet and serves its own LAN, `10.11.222.0/24`, so the rig keeps the same addresses at every venue. The router is at `.1`, the engine box (gary) has a reserved lease at `.3`, and the laptop joins the router's Wi-Fi. The Opal has two LAN ports, enough for the engine box plus one more box (visuals or a DMX node); bring a small switch for more.
+
+A REPL served over HTTPS can only reach the bridge as `wss://`, since browsers block plain `ws://` to anything but localhost from a secure page. So the engine box serves drone-web over HTTPS on a public name that points at its private address:
+
+- bridge: `wss://gary.live.linectrl.art:8791/osc`
+- panel: `https://gary.live.linectrl.art:8791` (plain `http://gary.local:8790` keeps working)
+
+The cert is a Let's Encrypt DNS-01 cert, issued on the deploy machine and copied over on each deploy. The router answers the name itself with a local DNS entry, so it resolves with no internet, and has a rebind-protection exception for it, since OpenWrt drops public answers that point at private addresses. The public A record still matters for devices that bypass the router's DNS (Chrome secure DNS, Android Private DNS, iCloud Private Relay). It points at the travel LAN address, and has to be moved to the engine box's home address when it's on a home LAN, then back before a gig.
+
+### Engine box hardware
+
+gary is a Raspberry Pi 5 running Raspberry Pi OS Lite.
+
+- No analog out (the Pi 5 has no headphone jack), so sound goes through a USB DAC (`dronectl out usb`). It needs the official 27W USB-C supply for full USB power.
+- It rebooted in a loop while mounted on the back of an LCD panel (heat, or a short against the mount); mount it with standoffs and an Active Cooler.
+- Power loss is how a gig normally ends. The SD card once silently dropped writes until reseated, so plan on a High Endurance card or an NVMe HAT, a persistent journal capped around 100M (the default journal is RAM-only, so logs vanish with the power), and eventually a read-only root.
+
+### Lighting (Art-Net)
+
+To drive a venue's lighting network, give the sending box a USB Ethernet adapter with a static address in their range (often `2.0.0.0/8`) rather than routing through the travel router, which drops ArtPoll broadcasts. An own DMX node can just sit on the router's LAN.
 
 ## Multiple REPL instances
 
