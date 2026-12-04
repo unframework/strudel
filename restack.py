@@ -64,6 +64,10 @@ REPLAY = [
     ("forward",),
     ("rebase", "nm/aftertouch"),
 
+    # nm/linectrl-controls slims midi/input.mjs and wraps evaluation in useReplContext, so it sits above aftertouch and vis.
+    ("forward",),
+    ("rebase", "nm/linectrl-controls"),
+
     # nm/restack (the restack.py tooling) always sits at the very top of the stack.
     ("forward",),
     ("rebase", "nm/restack"),
