@@ -5626,6 +5626,10 @@ exports[`runs examples > example "getDur" example index 0 1`] = `
 ]
 `;
 
+exports[`runs examples > example "go" example index 0 1`] = `[]`;
+
+exports[`runs examples > example "go" example index 1 1`] = `[]`;
+
 exports[`runs examples > example "grow" example index 0 1`] = `
 [
   "[ 0/1 → 1/10 | s:tha bank:mridangam ]",
