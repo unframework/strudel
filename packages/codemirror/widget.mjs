@@ -2,6 +2,7 @@ import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import { getWidgetID, registerWidgetType } from '@strudel/transpiler';
 import { Pattern } from '@strudel/core';
+import { harmonyWidget } from './harmony.mjs';
 
 export const addWidget = StateEffect.define({
   map: ({ from, to }, change) => {
@@ -191,4 +192,10 @@ registerWidget('_print', (id, options = {}, pat) => {
   options = { width: 600, height: 100, maxLines: 500, ...options };
   const el = getListWidget(id, options);
   return pat.print({ ...options, el, id });
+});
+
+registerWidget('_harmony', (id, options = {}, pat) => {
+  const el = document.getElementById(id) || document.createElement('div');
+  setWidget(id, el);
+  return harmonyWidget(el, pat, id, options);
 });
