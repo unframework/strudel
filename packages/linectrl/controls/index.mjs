@@ -1,4 +1,4 @@
-import { signal } from '@strudel/core';
+import { Hap, Pattern } from '@strudel/core';
 import { deck } from './rig.mjs';
 
 function controlPattern(kind, num, align) {
@@ -9,7 +9,11 @@ function controlPattern(kind, num, align) {
     throw new Error(`[linectrl] expected alignment in cycles >= 0, got ${align}`);
   }
   const read = deck.reader(kind, num, align);
-  return signal((t) => read(Number(t)));
+  return new Pattern((state) => {
+    const cycle = Number(state.span.begin);
+    const hap = new Hap(undefined, state.span, read(cycle));
+    return [hap.withLive(() => read(Math.max(cycle, deck.now() ?? cycle)))];
+  });
 }
 
 /**

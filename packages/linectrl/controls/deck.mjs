@@ -66,6 +66,14 @@ export class Deck {
   }
 
   /**
+   * Current transport cycle
+   * @returns {number | null} current cycle, null while the transport is stopped
+   */
+  now() {
+    return this._syncTransport();
+  }
+
+  /**
    * Numbers of the known controls of a kind
    * @param {'cc' | 'note'} kind
    * @returns {number[]} every CC or note number seen or stored

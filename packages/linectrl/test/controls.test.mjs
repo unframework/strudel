@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ControlLog, alignStamp } from '../controls/log.mjs';
 import { Deck } from '../controls/deck.mjs';
 import { Surface, lightFor } from '../controls/surface.mjs';
+import { deck } from '../controls/rig.mjs';
+import { BIN, IN } from '../controls/index.mjs';
+import { s } from '@strudel/core';
 
 function createDeck(stored = {}) {
   const clock = { cycle: 0, now: () => clock.cycle };
@@ -239,5 +242,21 @@ describe('Surface', () => {
       ['note', 4, 127],
     ]);
     surface.detach();
+  });
+});
+
+describe('IN and BIN', () => {
+  it('rereads the knob on triggered haps for aftertouch', () => {
+    deck.receive('cc', 12, 0);
+    const [hap] = s('bd').lpf(IN(12).range(100, 1100)).queryArc(0, 1);
+    deck.receive('cc', 12, 127);
+    expect(hap.value.cutoff).toBe(100);
+    expect(hap.live.read()).toEqual({ s: 'bd', cutoff: 1100 });
+  });
+
+  it('rereads the toggle on triggered haps for aftertouch', () => {
+    const [hap] = s('bd').gain(BIN(36)).queryArc(0, 1);
+    deck.receive('noteon', 36, 127);
+    expect(hap.live.read().gain).toBe(1 - hap.value.gain);
   });
 });
