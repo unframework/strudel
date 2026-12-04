@@ -1,5 +1,5 @@
 import { getCps, getIsStarted, getTime } from './schedulerState.mjs';
-import { signal } from '@strudel/pattern';
+import { Pattern, pure, reify, signal } from '@strudel/pattern';
 
 const LOOKAHEAD_SECONDS = 0.1;
 const ID_LENGTH = 4;
@@ -190,7 +190,42 @@ export const exit16 = (...args) => cueSignal('exit16', falling, [16, ...args]);
 export const exit24 = (...args) => cueSignal('exit24', falling, [24, ...args]);
 export const exit32 = (...args) => cueSignal('exit32', falling, [32, ...args]);
 
+/**
+ * Plays the first cycle of a pattern once, starting when the code is evaluated, or on the next multiple
+ * of `align` cycles after that. The pattern's own cycle 0 lands on that start, so `slow`, `fast` and the
+ * like work inside `go`, but not after it. Without a pattern it plays a single empty event, to chain
+ * controls on. The editor writes an id into the call on first evaluation, and a bare `go` becomes a call,
+ * so it fires only once across evaluations. Without an id it plays nothing.
+ *
+ * @name go
+ * @tags signals
+ * @param {number} align cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
+ * @param {Pattern} pat what to play, defaults to a single empty event
+ * @param {string} id written by the editor
+ * @returns Pattern
+ * @example
+ * go(4, s("bd sd [bd bd] cp"))
+ * @example
+ * go.s("crash")
+ */
+export function go(...args) {
+  const id = isCueId(args.at(-1)) ? args.at(-1) : undefined;
+  const [align = 0, pat = pure({}), ...extra] = id === undefined ? args : args.slice(0, -1);
+  if (extra.length) {
+    throw new Error('go() got too many arguments');
+  }
+  assertCycles('go', 'align', align);
+
+  cueRun.arm(id, 0, align);
+  const firstCycle = reify(pat).filterHaps((hap) => hap.whole?.begin.gte(0) && hap.whole.begin.lt(1));
+  return new Pattern((state) => {
+    const { at } = cueRun.get(id);
+    return at === -Infinity ? [] : firstCycle.late(at).query(state);
+  });
+}
+
 export const CUE_FUNCTION_NAMES = [
+  'go',
   'enter',
   'enter2',
   'enter4',

@@ -38,6 +38,10 @@ $drums: stack(
 - Without an id (outside the editor, in `@strudel/web` or scripts, or once the transport has restarted) `enter` stays at 1 and `exit` at 0, i.e. the ramp has already happened.
 - `.mul(lp(exit4))` only scales a cutoff the voice already sets: in control arithmetic, a field missing on the left is copied from the right, so it would set the cutoff to below 1 Hz instead.
 
+### One-shots: `go`
+
+`go(align = 0, pat?, id?)` plays the first cycle of `pat` once, with the pattern's cycle 0 moved to the aligned start, e.g. `go(4, s("vox:3").slow(2))`. Time transforms belong inside the call. After it they would scale around cycle 0 and move the event far from the boundary, so only value methods, `late` and `early` are safe there. Without a pattern it is a single empty event one cycle long, for chaining controls (`go(4).s("crash")`, or a bare `go.s("crash")`) or for use as a mask. It shares ids, minting and run state with the ramps (stored with `len` 0), so it fires once per id and plays nothing without an entry. The widget shows the waiting arc, then the check once it has fired.
+
 ### Id token
 
 - The first evaluation of an `enter` or `exit` call without an id appends one without filling in defaults: `enter(4,'#k3x9')`. A bare reference becomes a call: `exit4.late(2)` turns into `exit4('#k3x9').late(2)`. Ids are `#` plus 4 random base-36 characters (about 1.7 million possible), with no meaning of their own and not meant to be edited by hand. The `#` makes them easy for the editor to find.
@@ -69,7 +73,7 @@ $drums: stack(
 
 ### Code
 
-- `packages/core/cue.mjs`: `CueRun`, `enter`, `exit` and the shorthands.
+- `packages/core/cue.mjs`: `CueRun`, `enter`, `exit`, the shorthands and `go`.
 - `packages/transpiler/plugin-cues.mjs`: mints ids into calls and turns bare references into calls.
 - `packages/codemirror/cues.mjs`: writes minted ids after evaluation, and the arc widget.
 

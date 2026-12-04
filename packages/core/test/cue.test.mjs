@@ -10,6 +10,7 @@ import {
   exit2,
   exit4,
   gain,
+  go,
   nextBoundary,
   s,
   sequence,
@@ -154,5 +155,65 @@ describe('enter and exit', () => {
     expect(() => exit(1, -1)).toThrow(/exit\(\) expects align/);
     expect(() => enter4(1, 2)).toThrow(/enter4\(\) got too many/);
     expect(() => enter(1, 'nope')).toThrow(/id/);
+  });
+});
+
+const onsets = (pat, begin, end) =>
+  pat
+    .queryArc(begin, end)
+    .filter((hap) => hap.hasOnset())
+    .map((hap) => [hap.whole.begin.valueOf(), hap.value]);
+
+describe('go', () => {
+  beforeEach(() => {
+    setCpsFunc(() => 0);
+    setTime(() => transport.cycle);
+    setIsStarted(true);
+  });
+  afterEach(() => setIsStarted(false));
+
+  it('plays the first cycle of the pattern once, from the aligned start', () => {
+    const pat = armAt(5.5, (id) => go(4, sequence('a', 'b'), id));
+    expect(onsets(pat, 0, 16)).toEqual([
+      [8, 'a'],
+      [8.5, 'b'],
+    ]);
+  });
+
+  it('runs time transforms of the pattern in its own time', () => {
+    const pat = armAt(5.5, (id) => go(4, sequence('a', 'b', 'c', 'd').slow(2), id));
+    expect(onsets(pat, 0, 16)).toEqual([
+      [8, 'a'],
+      [8.5, 'b'],
+    ]);
+  });
+
+  it('plays a single empty event to chain controls on', () => {
+    const pat = armAt(0.25, (id) => go(id).s('crash'));
+    expect(onsets(pat, 0, 4)).toEqual([[0.25, { s: 'crash' }]]);
+    expect(pat.queryArc(0.5, 0.5)[0].whole.end.valueOf()).toBe(1.25);
+  });
+
+  it('works as a mask', () => {
+    const pat = sequence('a', 'b').mask(armAt(1.5, (id) => go(2, id)));
+    expect(onsets(pat, 0, 4)).toEqual([
+      [2, 'a'],
+      [2.5, 'b'],
+    ]);
+  });
+
+  it('plays nothing without an id', () => {
+    expect(go(0, sequence('a')).queryArc(0, 4)).toEqual([]);
+  });
+
+  it('settles once it starts', () => {
+    const id = armAt(1, (id) => go(2, id) && id);
+    expect(cuePhase(cueRun.get(id), 1.5).kind).toBe('waiting');
+    expect(cuePhase(cueRun.get(id), 2).kind).toBe('settled');
+  });
+
+  it('rejects malformed arguments', () => {
+    expect(() => go(-1)).toThrow(/go\(\) expects align/);
+    expect(() => go(1, sequence('a'), 2)).toThrow(/go\(\) got too many/);
   });
 });
