@@ -1,0 +1,24 @@
+# Strudel (linectrl fork) Plan
+
+## Goals
+
+- Personal live-coding rig on top of upstream Strudel
+- SuperCollider/SuperDirt as an alternative engine
+- Hardware-friendly performance: MIDI clock follow, MIDI widgets and buttons, level and measure displays
+- Recording, rendering and snippet tooling for turning sessions into finished pieces
+- See [RIG.md](RIG.md) for how the pieces fit together in a live setup
+
+## Context
+
+- Pattern-level features are preferred over engine-level ones so that they work for superdough and OSC/SuperDirt alike
+
+## Tasks
+
+- MIDI controller bespoke surface
+- [cued ramps](plans/cued-changes.md): `enter`/`exit` signals that ramp 0→1 or 1→0 from evaluation time or the next aligned cycle, with shorthands like `exit4`, composed with `range`, `mgain`, `mask` or `xfade`; state is an id in code plus in-memory timing for the current run
+- [preview orbits](plans/preview.md): headphone-only preview for SuperDirt, with orbits 15–19 (`.orbit(-1)` to `-5`) on scsynth outputs 3–4; engine side done in drone-server, PipeWire routing to the headphone device next
+- Continuation mode: after a tab refresh or an accidental stop, resume evaluation at the right moment by preserving clock time instead of restarting from cycle 0
+
+## TBD
+
+- `x` with a live presence (e.g. `x(cc(1), lpf(100))`) already retouches notes via aftertouch, but at presence 1 controls the source does not set stay unset, so no filter node is built and moving the knob later has nothing to retouch (gain always works); fix by having `x` write the neutral value for target controls, possibly only when presence is live, to avoid a filter on every note
