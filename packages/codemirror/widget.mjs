@@ -2,6 +2,7 @@ import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, ViewPlugin } from '@codemirror/view';
 import { getWidgetID, registerWidgetType } from '@strudel/transpiler';
 import { Pattern } from '@strudel/core';
+import { harmonyWidget } from './harmony.mjs';
 
 export const setWidgets = StateEffect.define();
 
@@ -307,4 +308,10 @@ registerWidget('_spectrum', (id, options = {}, pat) => {
   options = { width: _size, height: _size, ...options, size: _size / 5 };
   const ctx = getCanvasWidget(id, options).getContext('2d');
   return pat.spectrum({ ...options, ctx, id });
+});
+
+registerWidget('_harmony', (id, options = {}, pat) => {
+  const el = document.getElementById(id) || document.createElement('div');
+  setWidget(id, el);
+  return harmonyWidget(el, pat, id, options);
 });

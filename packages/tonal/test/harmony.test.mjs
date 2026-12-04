@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest';
+import { note, s } from '@strudel/core';
+import { mini } from '../../mini/mini.mjs';
+import { basePitchClasses, sampleShift, harmonyAt, scaleCandidates } from '../harmony.mjs';
+
+describe('basePitchClasses', () => {
+  it('reads a chord symbol root first', () => {
+    expect(basePitchClasses('Dm')).toEqual([2, 5, 9]);
+  });
+  it('reads a single note with octave as a note, not a chord', () => {
+    expect(basePitchClasses('d4')).toEqual([2]);
+  });
+  it('reads a note list', () => {
+    expect(basePitchClasses('d4 f a')).toEqual([2, 5, 9]);
+  });
+  it('reads a mini-notation pattern', () => {
+    expect(basePitchClasses(mini('d4 f4 a4'))).toEqual([2, 5, 9]);
+    expect(basePitchClasses(mini('Dm'))).toEqual([2, 5, 9]);
+  });
+  it('rejects nonsense', () => {
+    expect(() => basePitchClasses('Xyz')).toThrow();
+  });
+});
+
+describe('sampleShift', () => {
+  it('plays c4 untransposed like SuperDirt', () => {
+    expect(sampleShift({ note: 'c4' })).toBe(0);
+    expect(sampleShift({ s: 'pad' })).toBe(0);
+  });
+  it('defaults note names to octave 3', () => {
+    expect(sampleShift({ note: 'f' })).toBe(-7);
+  });
+  it('reads numeric notes as midinotes', () => {
+    expect(sampleShift({ note: 65 })).toBe(5);
+  });
+  it('adds speed as a pitch ratio', () => {
+    expect(sampleShift({ note: 'c4', speed: 2 })).toBe(12);
+    expect(sampleShift({ note: 'c4', speed: -0.5 })).toBe(-12);
+  });
+});
+
+describe('harmonyAt', () => {
+  const dm = basePitchClasses('Dm');
+  it('collects the window and the event sounding at time', () => {
+    const pat = note(mini('<c4 f4 g4 bb3>')).s('pad');
+    const { used, sounding } = harmonyAt(pat, 1.5, { base: dm, cycles: 2 });
+    expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 7, 9, 10]);
+    expect([...sounding].sort((a, b) => a - b)).toEqual([2, 7, 10]);
+  });
+  it('aligns the window to multiples of cycles', () => {
+    const pat = note(mini('<c4 f4 g4 bb3>')).s('pad');
+    const { used } = harmonyAt(pat, 2.5, { base: dm, cycles: 2 });
+    expect([...used].sort((a, b) => a - b)).toEqual([0, 3, 4, 7, 9]);
+  });
+  it('treats a pattern without note as untransposed', () => {
+    const { used } = harmonyAt(s('pad'), 0, { base: dm, cycles: 1 });
+    expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 9]);
+  });
+});
+
+describe('scaleCandidates', () => {
+  it('lists full fits on the base root first, with zero-based degrees', () => {
+    const [first] = scaleCandidates(new Set([2, 5, 7, 9, 10]), new Set([2, 7, 10]), 2);
+    expect(first).toEqual({
+      name: 'D:minor',
+      degrees: [
+        { degree: 0, sounding: true },
+        { degree: 2, sounding: false },
+        { degree: 3, sounding: true },
+        { degree: 4, sounding: false },
+        { degree: 5, sounding: true },
+      ],
+      missing: [],
+    });
+  });
+  it('writes multi-word scale types in colon notation', () => {
+    const names = scaleCandidates(new Set([2, 5, 9]), new Set(), 2).map((c) => c.name);
+    expect(names).toContain('D:harmonic:minor');
+  });
+  it('ranks near misses after full fits and names the missing pitch classes', () => {
+    const candidates = scaleCandidates(new Set([0, 2, 3, 4, 5, 7, 9, 10]), new Set(), 2);
+    expect(candidates[0].missing).toEqual([]);
+    expect(candidates.find((c) => c.name === 'D:minor').missing).toEqual([3]);
+  });
+  it('is empty when nothing plays', () => {
+    expect(scaleCandidates(new Set(), new Set(), 2)).toEqual([]);
+  });
+});
