@@ -1,4 +1,4 @@
-import { logger } from '@strudel/core';
+import { logger, refsChanged } from '@strudel/core';
 
 const IDLE = { phase: 'idle' };
 const RECENT_MESSAGE_COUNT = 50;
@@ -128,6 +128,7 @@ export class ControllerSession {
     this._input = input;
     input.onMessage((type, channel, num, value) => {
       this._deck.receive(type, num, value);
+      refsChanged();
       this._surface.receive(type, num);
       this._recordMessage({ type, channel, num, value });
       if (this._learner?.type === type) {
