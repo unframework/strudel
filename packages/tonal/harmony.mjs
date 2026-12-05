@@ -1,5 +1,5 @@
 import { Chord, Note, Scale } from '@tonaljs/tonal';
-import { isNote, isPattern, noteToMidi, parseNumeral } from '@strudel/core';
+import { freqToMidi, isNote, isPattern, noteToMidi, parseNumeral } from '@strudel/core';
 
 export const pitchClassNames = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -44,21 +44,38 @@ export function basePitchClasses(base) {
   return chord.notes.map(Note.chroma);
 }
 
+const valueObject = (value) => (typeof value === 'object' ? value : { note: value });
+
+// freq wins over note, as in superdough and SuperDirt; undefined when the event carries no pitch
+export function eventMidi(value) {
+  const { freq, note, octave = 3 } = valueObject(value);
+  if (freq !== undefined) {
+    return freqToMidi(freq);
+  }
+  if (note === undefined) {
+    return undefined;
+  }
+  return isNote(note) ? noteToMidi(note, octave) : parseNumeral(note);
+}
+
 export function sampleShift(value) {
-  const { note, octave = 3, speed = 1 } = typeof value === 'object' ? value : { note: value };
-  const midinote = note === undefined ? SAMPLE_ROOT : isNote(note) ? noteToMidi(note, octave) : parseNumeral(note);
+  const { speed = 1 } = valueObject(value);
+  const midinote = eventMidi(value) ?? SAMPLE_ROOT;
   return Math.round(midinote - SAMPLE_ROOT + 12 * Math.log2(Math.abs(speed)));
 }
 
+// without a base, each event is its own pitch: a c4 sample of a single note, skipping unpitched events
 export function harmonyAt(pat, time, { base, cycles }) {
   const begin = Math.floor(time / cycles) * cycles;
-  const haps = pat.queryArc(begin, begin + cycles).filter((hap) => hap.hasOnset());
+  const haps = pat
+    .queryArc(begin, begin + cycles)
+    .filter((hap) => hap.hasOnset() && (base || eventMidi(hap.value) !== undefined));
   const used = new Set();
   const sounding = new Set();
   haps.forEach((hap) => {
     const isSounding = hap.whole.begin <= time && time < hap.whole.end;
     const shift = sampleShift(hap.value);
-    base.forEach((pc) => {
+    (base ?? [0]).forEach((pc) => {
       used.add(pitchClass(pc + shift));
       isSounding && sounding.add(pitchClass(pc + shift));
     });
