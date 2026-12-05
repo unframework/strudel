@@ -40,7 +40,7 @@ function getVersion() {
     return pr ? { ver: `hot: ${pr}`, prUrl: `https://codeberg.org/uzu/strudel/pulls/${pr}` } : { ver, prUrl: null };
   }
   // match both versions of localhost
-  return { ver: /(localhost)|(127.0.0.1)/.test(loc.hostname) ? 'dev' : 'unofficial', prUrl: null };
+  return { ver: /(localhost)|(127.0.0.1)/.test(loc.hostname) ? 'dev' : 'linectrl', prUrl: null };
 }
 
 function Brand({ context, isEmbedded, isZen }) {
