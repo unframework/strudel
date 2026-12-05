@@ -5,5 +5,6 @@ import './ireal.mjs';
 export * from './tonal.mjs';
 export * from './voicings.mjs';
 export * from './ireal.mjs';
+export * from './harmony.mjs';
 
 export const packageName = '@strudel/tonal';
