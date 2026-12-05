@@ -36,6 +36,13 @@ describe('parseControlsFromHap reverb size', () => {
   });
 });
 
+describe('parseControlsFromHap duck lists', () => {
+  it('joins per-orbit lists with colons', () => {
+    const controls = controlsOf({ s: 'bd', duckorbit: [2, 3], duckattack: [0.4, 0.1], duckdepth: 1 });
+    expect(controls).toMatchObject({ duckorbit: '2:3', duckattack: '0.4:0.1', duckdepth: 1 });
+  });
+});
+
 describe('parseControlsFromHap reverse slices', () => {
   it('mirrors begin and end for negative speed', () => {
     expect(controlsOf({ s: 'bd', speed: -1, begin: 0.25 })).toMatchObject({ begin: 0, end: 0.75 });
