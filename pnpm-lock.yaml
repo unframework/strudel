@@ -382,6 +382,16 @@ importers:
         specifier: ^6.0.11
         version: 6.0.11(@types/node@22.10.10)(jiti@2.4.2)(lightningcss@1.29.1)(terser@5.37.0)(yaml@2.7.0)
 
+  packages/linectrl:
+    dependencies:
+      '@strudel/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      vitest:
+        specifier: ^3.0.4
+        version: 3.0.4(@types/debug@4.1.12)(@types/node@22.10.10)(@vitest/ui@3.0.4)(jiti@2.4.2)(lightningcss@1.29.1)(supports-color@7.2.0)(terser@5.37.0)(yaml@2.7.0)
+
   packages/midi:
     dependencies:
       '@strudel/core':
@@ -507,6 +517,9 @@ importers:
       '@strudel/codemirror':
         specifier: workspace:*
         version: link:../codemirror
+      '@strudel/linectrl':
+        specifier: workspace:*
+        version: link:../linectrl
       '@strudel/soundfonts':
         specifier: workspace:*
         version: link:../soundfonts
@@ -854,6 +867,9 @@ importers:
       '@strudel/hydra':
         specifier: workspace:*
         version: link:../packages/hydra
+      '@strudel/linectrl':
+        specifier: workspace:*
+        version: link:../packages/linectrl
       '@strudel/midi':
         specifier: workspace:*
         version: link:../packages/midi
