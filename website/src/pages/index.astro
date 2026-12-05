@@ -11,5 +11,13 @@ import { Repl } from '../repl/Repl';
   <body class="h-app-height bg-background m-0">
     <Repl client:only="react" />
     <a rel="me" href="https://social.toplap.org/@strudel" target="_blank" class="hidden">mastodon</a>
+    <script>
+      import { isIframe } from '../repl/util.mjs';
+      import { connectMidiInputs } from '../repl/midiInputs.mjs';
+
+      if (!isIframe()) {
+        connectMidiInputs();
+      }
+    </script>
   </body>
 </html>

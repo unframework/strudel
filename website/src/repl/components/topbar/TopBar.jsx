@@ -3,6 +3,7 @@ import { StrudelIcon } from '@src/repl/components/icons/StrudelIcon';
 import { useSettings, setIsZen } from '../../../settings.mjs';
 import { MainMenu, PanelToggle } from '../panel/Panel';
 import { BeatDisplay } from './BeatDisplay.jsx';
+import { ClockWidget } from './ClockWidget.jsx';
 import { LevelMeter } from './LevelMeter.jsx';
 import { RecentOrbitChips } from './OrbitChips.jsx';
 
@@ -78,6 +79,7 @@ export function TopBar({ context, isEmbedded }) {
   const { isZen, isButtonRowHidden, fontFamily } = useSettings();
 
   const hasMeters = !isEmbedded;
+  const hasWidgets = !isEmbedded && !isZen;
   const hasMenu = !isZen && !isButtonRowHidden;
 
   return (
@@ -106,6 +108,11 @@ export function TopBar({ context, isEmbedded }) {
         </div>
         {!isZen && (
           <div className="flex grow justify-end items-center">
+            {hasWidgets && (
+              <div className="flex items-center gap-1">
+                <ClockWidget context={context} />
+              </div>
+            )}
             {hasMenu && <MainMenu isEmbedded={isEmbedded} context={context} />}
             <PanelToggle isEmbedded={isEmbedded} isZen={isZen} />
           </div>

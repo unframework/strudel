@@ -51,3 +51,38 @@ export function setIsStarted(val) {
 export function getIsStarted() {
   return isStarted;
 }
+
+let clockSourceFunc;
+let clockSource = null;
+let wakeFunc;
+let transport = {};
+
+export function setClockSourceFunc(func) {
+  clockSourceFunc = func;
+  func(clockSource);
+}
+
+export function setClockSource(source) {
+  clockSource = source ?? null;
+  return clockSourceFunc?.(clockSource);
+}
+
+export function setWakeFunc(func) {
+  wakeFunc = func;
+}
+
+export function wakeScheduler() {
+  return wakeFunc?.();
+}
+
+export function setTransportFuncs(funcs) {
+  transport = funcs;
+}
+
+export function startScheduler() {
+  return transport.start?.();
+}
+
+export function pauseScheduler() {
+  return transport.pause?.();
+}
