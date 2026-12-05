@@ -83,7 +83,31 @@ export class Hap {
 
   withValue(func) {
     // Returns a new hap with the function f applies to the hap value.
-    return new Hap(this.whole, this.part, func(this.value), this.context);
+    const value = func(this.value);
+    const live = this.live;
+    const context = live ? { ...this.context, live: { value, read: () => func(live.read()) } } : this.context;
+    return new Hap(this.whole, this.part, value, context);
+  }
+
+  static app(whole, part, hapFunc, hapVal) {
+    const value = hapFunc.value(hapVal.value);
+    const context = hapVal.combineContext(hapFunc);
+    const [liveFunc, liveVal] = [hapFunc.live, hapVal.live];
+    context.live =
+      liveFunc || liveVal
+        ? { value, read: () => (liveFunc ? liveFunc.read() : hapFunc.value)(liveVal ? liveVal.read() : hapVal.value) }
+        : undefined;
+    return new Hap(whole, part, value, context);
+  }
+
+  // stale once the value is replaced outside withValue/app
+  get live() {
+    const { live } = this.context;
+    return live?.value === this.value ? live : undefined;
+  }
+
+  withLive(read) {
+    return this.setContext({ ...this.context, live: { value: this.value, read } });
   }
 
   hasOnset() {

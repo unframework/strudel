@@ -30,6 +30,7 @@ import { getSampleBufferSource, loadBuffer } from './sampler.mjs';
 import { getAudioContext } from './audioContext.mjs';
 import { SuperdoughAudioController } from './superdoughoutput.mjs';
 import { resetSeenKeys } from './wavetable.mjs';
+import { openTouch } from './aftertouch.mjs';
 
 export const DEFAULT_MAX_POLYPHONY = 128;
 const DEFAULT_AUDIO_DEVICE_NAME = 'System Standard';
@@ -580,6 +581,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
   const fullRelease = Math.max(release, FXrelease ?? 0);
   const endWithRelease = end + fullRelease;
   const chainID = Math.round(Math.random() * 1000000);
+  const touch = openTouch(value, endWithRelease);
 
   // oldest audio nodes will be destroyed if maximum polyphony is exceeded
   for (let i = 0; i <= activeSoundSources.size - maxPolyphony; i++) {
@@ -1092,6 +1094,7 @@ export const superdough = async (value, t, hapDuration, cps = 0.5, cycle = 0.5) 
       }
     }
   });
+  touch.attach(nodes.main);
 };
 
 export const superdoughTrigger = (t, hap, ct, cps) => {

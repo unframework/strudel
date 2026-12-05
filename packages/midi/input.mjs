@@ -5,7 +5,19 @@ This program is free software: you can redistribute it and/or modify it under th
 */
 
 import { WebMidi } from 'webmidi';
-import { Fraction, Hap, Pattern, TimeSpan, getCps, getTime, logger, pure, ref, reify } from '@strudel/core';
+import {
+  Fraction,
+  Hap,
+  Pattern,
+  TimeSpan,
+  getCps,
+  getTime,
+  logger,
+  pure,
+  ref,
+  refsChanged,
+  reify,
+} from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { scheduleAtTime } from '../superdough/helpers.mjs';
 import { getDevice } from './util.mjs';
@@ -271,6 +283,7 @@ export class MidiInput {
         this._saveState(chan, '', ccNum, val);
         this._sendCC(ccNum, raw, chan);
       }
+      refsChanged();
     });
   }
 
@@ -488,6 +501,7 @@ export class MidiInput {
 
     this._saveState(undefined, '', ccNum, scaled);
     this._saveState(chan, '', ccNum, scaled);
+    refsChanged();
   }
 
   _loadAllStates() {

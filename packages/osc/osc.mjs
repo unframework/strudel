@@ -11,6 +11,11 @@ const DIRT_REVERB_MEAN_DEPTH_JITTER = 0.025;
 const DIRT_REVERB_MAX_SIZE = 0.95;
 // split on ':' by dirt-patches' duck
 const COLON_LIST_CONTROLS = ['duckorbit', 'duckonset', 'duckattack', 'duckdepth'];
+const TOUCH_INTERVAL_MS = 20;
+
+// REPLs sharing a SuperDirt all count touch ids from 0
+const touchSession = Math.random().toString(36).slice(2, 8);
+const touchKey = (touchid) => `${touchSession}:${touchid}`;
 
 // inverts dirt_reverb's `size.linexp(0, 1, 0.01, 0.98)` loop gain
 export function decayToDirtSize(seconds) {
@@ -65,6 +70,18 @@ export function setOscUrl(url) {
   );
 }
 
+function convertToDirtUnits(controls) {
+  if (typeof controls.note !== 'undefined') {
+    if (isNote(controls.note)) {
+      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
+    } else {
+      controls.midinote = parseNumeral(controls.note);
+    }
+  }
+  const roomDecay = controls.roomsize ?? controls.size;
+  roomDecay != null && (controls.size = decayToDirtSize(parseNumeral(roomDecay)));
+}
+
 export function parseControlsFromHap(hap, cps) {
   hap.ensureObjectValue();
   const cycle = hap.wholeOrPart().begin.valueOf();
@@ -73,16 +90,8 @@ export function parseControlsFromHap(hap, cps) {
   const controls = Object.assign({ cps, cycle, delta }, Object.fromEntries(valued));
   // make sure n and note are numbers
   controls.n && (controls.n = parseNumeral(controls.n));
-  if (typeof controls.note !== 'undefined') {
-    if (isNote(controls.note)) {
-      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
-    } else {
-      controls.midinote = parseNumeral(controls.note);
-    }
-  }
   controls.bank && (controls.s = controls.bank + controls.s);
-  const roomDecay = controls.roomsize ?? controls.size;
-  roomDecay != null && (controls.size = decayToDirtSize(parseNumeral(roomDecay)));
+  convertToDirtUnits(controls);
   // speed adjustment for CPS is handled on the DSP side in superdirt and pattern side in Strudel,
   // so we need to undo the adjustment before sending the message to superdirt.
   controls.unit === 'c' && controls.speed != null && (controls.speed = controls.speed / cps);
@@ -94,6 +103,7 @@ export function parseControlsFromHap(hap, cps) {
   }
   const channels = controls.channels;
   channels != undefined && (controls.channels = JSON.stringify(channels));
+  controls.touchid != null && (controls.touchid = touchKey(controls.touchid));
   COLON_LIST_CONTROLS.forEach((key) => Array.isArray(controls[key]) && (controls[key] = controls[key].join(':')));
   return dropUnencodable(controls);
 }
@@ -142,6 +152,33 @@ export async function oscTrigger(hap, currentTime, cps = 1, targetTime) {
   }
   await sendOscFrame(msg);
 }
+
+const pendingTouches = new Map();
+let touchFlush;
+let nextTouchFlush = 0;
+
+async function flushTouches() {
+  const touches = [...pendingTouches];
+  pendingTouches.clear();
+  touchFlush = undefined;
+  nextTouchFlush = performance.now() + TOUCH_INTERVAL_MS;
+  const ws = await connect();
+  for (const [touchid, changes] of touches) {
+    convertToDirtUnits(changes);
+    const args = Object.entries(changes).filter(([, value]) => isEncodable(value));
+    args.length && ws.send(JSON.stringify({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
+  }
+}
+
+// coalesces into at most one message per touch per interval, latest values winning
+export function oscAftertouch(touchid, changes) {
+  pendingTouches.set(touchid, { ...pendingTouches.get(touchid), ...changes });
+  touchFlush ??= setTimeout(
+    () => flushTouches().catch((err) => logger(`[osc] ${err.message}`, 'error')),
+    Math.max(0, nextTouchFlush - performance.now()),
+  );
+}
+oscTrigger.aftertouch = oscAftertouch;
 
 /**
  *
