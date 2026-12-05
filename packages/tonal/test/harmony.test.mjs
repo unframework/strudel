@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { note, s } from '@strudel/core';
 import { mini } from '../../mini/mini.mjs';
-import { basePitchClasses, sampleShift, harmonyAt, scaleCandidates } from '../harmony.mjs';
+import { basePitchClasses, eventMidi, sampleShift, harmonyAt, scaleCandidates } from '../harmony.mjs';
 
 describe('basePitchClasses', () => {
   it('reads a chord symbol root first', () => {
@@ -22,6 +22,20 @@ describe('basePitchClasses', () => {
   });
 });
 
+describe('eventMidi', () => {
+  it('reads bare values as notes', () => {
+    expect(eventMidi('e4')).toBe(64);
+    expect(eventMidi(67)).toBe(67);
+  });
+  it('reads freq ahead of note', () => {
+    expect(eventMidi({ freq: 440 })).toBe(69);
+    expect(eventMidi({ freq: 220, note: 'c4' })).toBe(57);
+  });
+  it('is undefined without a pitch', () => {
+    expect(eventMidi({ s: 'bd' })).toBeUndefined();
+  });
+});
+
 describe('sampleShift', () => {
   it('plays c4 untransposed like SuperDirt', () => {
     expect(sampleShift({ note: 'c4' })).toBe(0);
@@ -36,6 +50,9 @@ describe('sampleShift', () => {
   it('adds speed as a pitch ratio', () => {
     expect(sampleShift({ note: 'c4', speed: 2 })).toBe(12);
     expect(sampleShift({ note: 'c4', speed: -0.5 })).toBe(-12);
+  });
+  it('reads freq, rounded to the nearest semitone', () => {
+    expect(sampleShift({ freq: 445 })).toBe(9);
   });
 });
 
@@ -55,6 +72,11 @@ describe('harmonyAt', () => {
   it('treats a pattern without note as untransposed', () => {
     const { used } = harmonyAt(s('pad'), 0, { base: dm, cycles: 1 });
     expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 9]);
+  });
+  it('without a base, reads each event as its own pitch and skips unpitched ones', () => {
+    const pat = mini('d4 f4 a4').stack(s('bd'), note(mini('<c4>')).freq(392));
+    const { used } = harmonyAt(pat, 0, { cycles: 1 });
+    expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 7, 9]);
   });
 });
 

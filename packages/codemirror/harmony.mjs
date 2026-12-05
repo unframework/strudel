@@ -30,7 +30,7 @@ function scaleHtml({ name, degrees, missing }, { foreground }) {
 }
 
 export function harmonyWidget(el, pat, id, { base, cycles = 1 }) {
-  const basePcs = basePitchClasses(base);
+  const basePcs = base === undefined ? undefined : basePitchClasses(base);
   el.style.cssText =
     'display:flex;gap:18px;align-items:center;overflow:hidden;white-space:nowrap;max-width:100%;font-size:11px;padding:6px 8px;margin-top:4px';
   let shown;
@@ -40,7 +40,7 @@ export function harmonyWidget(el, pat, id, { base, cycles = 1 }) {
       const theme = getTheme();
       const html =
         keysHtml(used, sounding, theme) +
-        scaleCandidates(used, sounding, basePcs[0])
+        scaleCandidates(used, sounding, basePcs?.[0])
           .map((scale) => scaleHtml(scale, theme))
           .join('');
       if (html !== shown) {
