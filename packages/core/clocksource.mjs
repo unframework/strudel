@@ -9,6 +9,12 @@ import { logger } from '@strudel/pattern';
 // a clock source exposes: cycleAt(time), timeAt(cycle), isRunning(now), optional isStopped(),
 // and fields cps, generation (bumped on every jump), jumpCycle, catchup (seconds)
 
+/**
+ * Pick the cycle to (re)anchor the scheduler at: the source's recent jump target if it is still within its catchup window, else the source's current cycle
+ * @param {object} source clock source
+ * @param {number} now current time in seconds
+ * @returns {number}
+ */
 export function anchorCycle(source, now) {
   const here = source.cycleAt(now);
   const jump = source.jumpCycle;
@@ -25,6 +31,13 @@ export function anchorCycle(source, now) {
   return jump;
 }
 
+/**
+ * Schedule time for an onset: as-is when far enough ahead, nudged to the minimum latency when slightly late, or undefined when already past
+ * @param {number} targetTime onset time in seconds
+ * @param {number} now current time in seconds
+ * @param {number} minLatency minimum scheduling latency in seconds
+ * @returns {number|undefined}
+ */
 export function catchUpTime(targetTime, now, minLatency) {
   if (targetTime - now > minLatency) {
     return targetTime;

@@ -133,32 +133,61 @@ let clockSource = null;
 let wakeFunc;
 let transport = {};
 
+/**
+ * Register how the scheduler adopts a clock source, handing it any source set before it registered
+ * @param {function(object|null)} func
+ */
 export function setClockSourceFunc(func) {
   clockSourceFunc = func;
   func(clockSource);
 }
 
+/**
+ * Follow an external clock source, or pass null to return to the internal clock
+ * @param {object|null} source
+ * @returns {*}
+ */
 export function setClockSource(source) {
   clockSource = source ?? null;
   return clockSourceFunc?.(clockSource);
 }
 
+/**
+ * Register how the scheduler is woken for an immediate tick
+ * @param {function()} func
+ */
 export function setWakeFunc(func) {
   wakeFunc = func;
 }
 
+/**
+ * Ask the scheduler to tick now, e.g. after an external clock jumped
+ * @returns {*}
+ */
 export function wakeScheduler() {
   return wakeFunc?.();
 }
 
+/**
+ * Register the scheduler's start and pause functions for external transport control
+ * @param {{start: function(), pause: function()}} funcs
+ */
 export function setTransportFuncs(funcs) {
   transport = funcs;
 }
 
+/**
+ * Start the scheduler from an external transport
+ * @returns {*}
+ */
 export function startScheduler() {
   return transport.start?.();
 }
 
+/**
+ * Pause the scheduler from an external transport
+ * @returns {*}
+ */
 export function pauseScheduler() {
   return transport.pause?.();
 }
