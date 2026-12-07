@@ -35,7 +35,6 @@ REPLAY = [
     ("forward",),
     ("rebase", "nm/deploy"),
     ("rebase", "nm/midi-widget"),
-    ("rebase", "nm/cm-remote"),
     ("rebase", "nm/dattorro"),
     ("rebase", "nm/supasync"),
     ("rebase", "nm/level"),
