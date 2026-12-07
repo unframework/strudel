@@ -6136,6 +6136,7 @@ exports[`runs examples > example "getFrequency" example index 0 1`] = `
   "[ 15/4 → 23/6 | freq:{i:11} clip:0.5 room:1 ]",
 ]
 `;
+
 exports[`runs examples > example "go" example index 0 1`] = `[]`;
 
 exports[`runs examples > example "go" example index 1 1`] = `[]`;

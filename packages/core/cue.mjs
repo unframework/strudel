@@ -9,15 +9,31 @@ const idRegex = new RegExp(`^${CUE_ID_SOURCE}$`);
 
 export const SETTLED = Object.freeze({ armedAt: -Infinity, at: -Infinity, len: 0 });
 
+/**
+ * Whether a value looks like a cue id the editor writes into the code, e.g. '#k3x9'
+ * @param {*} value
+ * @returns {boolean}
+ */
 export function isCueId(value) {
   return typeof value === 'string' && idRegex.test(value);
 }
 
-/** With align 0 the change is due as soon as the scheduler can play it. */
+/**
+ * The cycle a change armed at `cycle` is due at. With align 0 the change is due as soon as the scheduler can play it.
+ * @param {number} cycle
+ * @param {number} align
+ * @returns {number}
+ */
 export function nextBoundary(cycle, align) {
   return align > 0 ? Math.ceil(cycle / align) * align : cycle;
 }
 
+/**
+ * How far a cue's ramp has come at `cycle`, from 0 before it starts to 1 once it settles
+ * @param {{ at: number, len: number }} cue
+ * @param {number} cycle
+ * @returns {number}
+ */
 export function cueProgress(cue, cycle) {
   if (cycle < cue.at) {
     return 0;
@@ -26,6 +42,9 @@ export function cueProgress(cue, cycle) {
 }
 
 /**
+ * Where a cue stands at `cycle`, for the editor widget
+ * @param {{ armedAt: number, at: number, len: number }} cue
+ * @param {number} cycle
  * @returns {{ kind: 'waiting' | 'ramping', progress: number } | { kind: 'settled' }}
  */
 export function cuePhase(cue, cycle) {
@@ -44,7 +63,8 @@ export function cuePhase(cue, cycle) {
  */
 export class CueRun {
   /**
-   * @param {Object} clock `now()` gives the cycle a change can safely start at, null while stopped
+   * Creates a run with no cues pending
+   * @param {object} clock `now()` gives the cycle a change can safely start at, null while stopped
    * @param {function(): number} random
    */
   constructor(clock, random) {
@@ -57,7 +77,11 @@ export class CueRun {
     this._wasStarted = false;
   }
 
-  /** @param {Set<string>} taken ids already present in the code */
+  /**
+   * Mints an id not used before in this page session nor present in the code
+   * @param {Set<string>} taken ids already present in the code
+   * @returns {string}
+   */
   mint(taken) {
     let id;
     do {
@@ -70,10 +94,21 @@ export class CueRun {
     return id;
   }
 
+  /**
+   * Whether an id minted in this session has already been armed
+   * @param {string} id
+   * @returns {boolean}
+   */
   isClaimed(id) {
     return this._minted.has(id) && !this._fresh.has(id);
   }
 
+  /**
+   * Starts timing a freshly minted id on its first evaluation; later evaluations keep the original timing
+   * @param {string} id
+   * @param {number} len
+   * @param {number} align
+   */
   arm(id, len, align) {
     if (!this._fresh.delete(id)) {
       return;
@@ -84,12 +119,20 @@ export class CueRun {
     }
   }
 
+  /**
+   * The timing of an id, settled when it is unknown or the transport restarted
+   * @param {string} id
+   * @returns {{ armedAt: number, at: number, len: number }}
+   */
   get(id) {
     this._syncTransport();
     return this._cues.get(id) ?? SETTLED;
   }
 
-  // Cycle numbers restart with the transport, so pending changes settle on every start/stop
+  /**
+   * Cycle numbers restart with the transport, so pending changes settle on every start/stop
+   * @returns {number | null} the cycle a change can safely start at, null while stopped
+   */
   _syncTransport() {
     const now = this._clock.now();
     const isStarted = now !== null;
@@ -113,6 +156,7 @@ function assertCycles(name, param, value) {
   }
 }
 
+// the editor appends the id after whichever arguments are written, so the arguments are parsed by count, not position
 function cueSignal(name, shape, args) {
   const id = typeof args.at(-1) === 'string' ? args.at(-1) : undefined;
   const [len = 1, align = 0, ...extra] = id === undefined ? args : args.slice(0, -1);
@@ -141,10 +185,10 @@ const falling = (progress) => 1 - progress;
  *
  * @name enter
  * @tags signals
- * @param {number} len cycles to rise over, 0 to jump
- * @param {number} align cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
- * @param {string} id written by the editor
- * @returns Pattern
+ * @param {number} [len] cycles to rise over, 0 to jump
+ * @param {number} [align] cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
+ * @param {string} [id] written by the editor
+ * @returns {Pattern}
  * @example
  * note("c2 eb2").s("sawtooth").lpf(enter4.rangex(200, 4000))
  * @example
@@ -153,8 +197,8 @@ const falling = (progress) => 1 - progress;
  *   s("bd*8, hh*16").mask(enter(0, 4)),
  * )
  */
-export function enter(...args) {
-  return cueSignal('enter', rising, args);
+export function enter(len, align, id) {
+  return cueSignal('enter', rising, [...arguments]);
 }
 
 /**
@@ -164,31 +208,36 @@ export function enter(...args) {
  *
  * @name exit
  * @tags signals
- * @param {number} len cycles to fall over, 0 to jump
- * @param {number} align cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
- * @param {string} id written by the editor
- * @returns Pattern
+ * @param {number} [len] cycles to fall over, 0 to jump
+ * @param {number} [align] cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
+ * @param {string} [id] written by the editor
+ * @returns {Pattern}
  * @example
  * // fade out by closing the filter over 4 cycles, with the gain following 2 cycles behind
  * note("c2 eb2 g2 bb2").s("sawtooth").lpf(2000)
  *   .mul(lp(exit4)).mul(gain(exit4.late(2)))
  */
-export function exit(...args) {
-  return cueSignal('exit', falling, args);
+export function exit(len, align, id) {
+  return cueSignal('exit', falling, [...arguments]);
 }
 
-export const enter2 = (...args) => cueSignal('enter2', rising, [2, ...args]);
-export const enter4 = (...args) => cueSignal('enter4', rising, [4, ...args]);
-export const enter8 = (...args) => cueSignal('enter8', rising, [8, ...args]);
-export const enter16 = (...args) => cueSignal('enter16', rising, [16, ...args]);
-export const enter24 = (...args) => cueSignal('enter24', rising, [24, ...args]);
-export const enter32 = (...args) => cueSignal('enter32', rising, [32, ...args]);
-export const exit2 = (...args) => cueSignal('exit2', falling, [2, ...args]);
-export const exit4 = (...args) => cueSignal('exit4', falling, [4, ...args]);
-export const exit8 = (...args) => cueSignal('exit8', falling, [8, ...args]);
-export const exit16 = (...args) => cueSignal('exit16', falling, [16, ...args]);
-export const exit24 = (...args) => cueSignal('exit24', falling, [24, ...args]);
-export const exit32 = (...args) => cueSignal('exit32', falling, [32, ...args]);
+const shorthand =
+  (name, shape, len) =>
+  (...args) =>
+    cueSignal(name, shape, [len, ...args]);
+
+export const enter2 = shorthand('enter2', rising, 2);
+export const enter4 = shorthand('enter4', rising, 4);
+export const enter8 = shorthand('enter8', rising, 8);
+export const enter16 = shorthand('enter16', rising, 16);
+export const enter24 = shorthand('enter24', rising, 24);
+export const enter32 = shorthand('enter32', rising, 32);
+export const exit2 = shorthand('exit2', falling, 2);
+export const exit4 = shorthand('exit4', falling, 4);
+export const exit8 = shorthand('exit8', falling, 8);
+export const exit16 = shorthand('exit16', falling, 16);
+export const exit24 = shorthand('exit24', falling, 24);
+export const exit32 = shorthand('exit32', falling, 32);
 
 /**
  * Plays the first cycle of a pattern once, starting when the code is evaluated, or on the next multiple
@@ -199,16 +248,20 @@ export const exit32 = (...args) => cueSignal('exit32', falling, [32, ...args]);
  *
  * @name go
  * @tags signals
- * @param {number} align cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
- * @param {Pattern} pat what to play, defaults to a single empty event
- * @param {string} id written by the editor
- * @returns Pattern
+ * @param {number} [align] cycles to align the start to, e.g. 4 for the next 4-cycle boundary, 0 to start right away
+ * @param {Pattern} [pat] what to play, defaults to a single empty event
+ * @param {string} [id] written by the editor
+ * @returns {Pattern}
  * @example
  * go(4, s("bd sd [bd bd] cp"))
  * @example
  * go.s("crash")
  */
-export function go(...args) {
+export function go(align, pat, id) {
+  return playOnce([...arguments]);
+}
+
+function playOnce(args) {
   const id = isCueId(args.at(-1)) ? args.at(-1) : undefined;
   const [align = 0, pat = pure({}), ...extra] = id === undefined ? args : args.slice(0, -1);
   if (extra.length) {

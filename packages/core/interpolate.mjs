@@ -4,7 +4,7 @@ const SOURCE = Symbol('x source');
 const FREQUENCY_FLOOR = 20;
 
 /**
- * @typedef {Object} Curve
+ * @typedef {object} Curve
  * @property {number} [neutral] value of a control the event doesn't set
  * @property {number} [floor] marks the curve exponential, clamping both ends to this
  */
@@ -12,7 +12,10 @@ const FREQUENCY_FLOOR = 20;
 /** @type {Map<string, Curve>} */
 const curves = new Map();
 
-/** @param {Record<string, Curve>} entries keyed by canonical control name */
+/**
+ * Registers how `x` moves controls, e.g. on a log scale for frequencies, and their neutral starting values
+ * @param {Record<string, Curve>} entries keyed by canonical control name
+ */
 export function registerCurves(entries) {
   for (const [name, curve] of Object.entries(entries)) {
     curves.set(name, curve);
@@ -62,6 +65,13 @@ function interpolateField(a, b, x, curve) {
   return interpolateNumber(a, b, x, curve?.floor);
 }
 
+/**
+ * Moves each control of `target` from its value in `source` by `x`, 0 keeping the source and 1 landing on the target
+ * @param {object} source
+ * @param {object} target
+ * @param {number} x
+ * @returns {object}
+ */
 export function interpolateControls(source, target, x) {
   const result = { ...source };
   for (const [name, value] of Object.entries(target)) {
@@ -100,7 +110,7 @@ function settle(value, x) {
  * @tags signals
  * @param {Pattern | number} presence from 1 (own values) to 0 (target), clamped
  * @param {Pattern | function(Pattern): Pattern} target
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * note("c2 eb2 g2 bb2").s("sawtooth").x(isaw.slow(4), lpf(100).gain(0))
  * @example
