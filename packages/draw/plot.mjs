@@ -205,17 +205,18 @@ export function __plot({
  *
  * @name plot
  * @tags visualization
- * @param {Object} options Object containing all the optional following parameters as key value pairs:
- * @param {number} cycles number of cycles visible at the same time - defaults to 16
- * @param {number} playhead location of the current time on the time axis - 0 to 1, defaults to 0.5
- * @param {integer} samples number of points sampled across the visible window - defaults to 1024
- * @param {number} min lower bound of the value axis - defaults to the minimum of the visible values
- * @param {number} max upper bound of the value axis - defaults to the maximum of the visible values
- * @param {string} key name of the control to plot when values are objects
- * @param {string} color hexadecimal or CSS color of the line - defaults to the theme foreground
- * @param {number} thickness line thickness in pixels - defaults to 2
- * @param {string} background hexadecimal or CSS color of the background - defaults to transparent
- * @param {string} playheadColor hexadecimal or CSS color of the playhead line - defaults to the theme foreground
+ * @param {object} [options] Object containing all the optional following parameters as key value pairs:
+ * @param {number} [options.cycles=16] number of cycles visible at the same time - defaults to 16
+ * @param {number} [options.playhead=0.5] location of the current time on the time axis - 0 to 1, defaults to 0.5
+ * @param {number} [options.samples=1024] number of points sampled across the visible window - defaults to 1024
+ * @param {number} [options.min] lower bound of the value axis - defaults to the minimum of the visible values
+ * @param {number} [options.max] upper bound of the value axis - defaults to the maximum of the visible values
+ * @param {string} [options.key] name of the control to plot when values are objects
+ * @param {string} [options.color] hexadecimal or CSS color of the line - defaults to the theme foreground
+ * @param {number} [options.thickness=2] line thickness in pixels - defaults to 2
+ * @param {string} [options.background] hexadecimal or CSS color of the background - defaults to transparent
+ * @param {string} [options.playheadColor] hexadecimal or CSS color of the playhead line - defaults to the theme foreground
+ * @returns {Pattern}
  * @example
  * n(sine.range(0,7).segment(16)).scale("C:minor")
  * ._plot()
@@ -242,7 +243,8 @@ export function plot(arg) {
  *
  * @name plot1
  * @tags visualization
- * @param {Object} options same options as `plot`
+ * @param {object} [options] same options as `plot`
+ * @returns {Pattern}
  * @example
  * s("hh*16").gain(perlin)
  * ._plot1()
