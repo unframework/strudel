@@ -25,6 +25,7 @@ import '../website/src/repl/piano';
 //import * as motionHelpers from '../packages/motion/index.mjs';
 //import * as geolocationHelpers from '../packages/geolocation/index.mjs';
 import * as gamepadHelpers from '../packages/gamepad/index.mjs';
+import * as linectrlHelpers from '../packages/linectrl/index.mjs';
 
 class MockedNode {
   chain() {
@@ -151,6 +152,7 @@ evalScope(
   edoHelpers,
   tonalHelpers,
   gamepadHelpers,
+  linectrlHelpers,
   /*
   toneHelpers,
   voicingHelpers,
@@ -176,6 +178,7 @@ evalScope(
     getDuration,
     setcps: id,
     setcpm: id,
+    setCpm: id,
     initDough: id,
     Clock: {}, // whatever
   },
