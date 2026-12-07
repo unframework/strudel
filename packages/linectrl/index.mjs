@@ -7,6 +7,7 @@ import { Pattern, gain, isPattern, register, stack } from '@strudel/core';
  * @name setBpm
  * @tags temporal
  * @param {number} bpm beats per minute
+ * @returns {Pattern}
  * @example
  * setBpm(120)
  * $: s("bd*4")
@@ -22,10 +23,10 @@ export function setBpm(bpm) {
  * entirely (no silent event left behind).
  *
  * @name at
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags random
  * @param {number} prob probability of keeping each hap, 0..1
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * s("hh*8").at(0.5)
  */
@@ -36,9 +37,9 @@ export const at = register('at', (prob, pat) => pat._degradeBy(1 - prob));
  * Useful for gating continuous signals into binary triggers.
  *
  * @name above
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags math
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * s("hh*8").gain(sine.above(0))
  */
@@ -49,9 +50,9 @@ export const above = register('above', (num, pat) => pat.asNumber().fmap((v) => 
  * Inverse of `above`.
  *
  * @name below
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags math
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * s("hh*8").gain(sine.below(0))
  */
@@ -62,9 +63,9 @@ export const below = register('below', (num, pat) => pat.asNumber().fmap((v) => 
  * clamped to that interval. Like a one-sided ramp / smoothstep without the curve.
  *
  * @name lstep
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags math
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * s("hh*8").gain(sine.lstep(-0.5, 0.5))
  */
@@ -77,9 +78,9 @@ export const lstep = register('lstep', (from, to, pat) =>
  * Equivalent to `mul(gain(x))`.
  *
  * @name mgain
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags math
- * @returns Pattern
+ * @returns {Pattern}
  * @example
  * s("hh*8").mgain(sine)
  */
@@ -169,9 +170,11 @@ function trImpl(preserveOriginal, chars, fn, pat) {
  * pattern in place of a callback is applied with `set`.
  *
  * @name tr
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags structure
- * @returns Pattern
+ * @param {string | RegExp | RegExp[]} chars tags to match against each hap's original token
+ * @param {...(Function | Function[] | object)} fns callback(s) or control pattern(s) to apply per tag
+ * @returns {Pattern}
  * @example
  * "a b a b".tr("a", p => p.gain(0.2))
  * @example
@@ -198,9 +201,11 @@ Pattern.prototype.tr = function (chars, ...fns) {
  * echoes the ghost too.
  *
  * @name trl
- * @memberof Pattern
+ * @memberof Pattern.prototype
  * @tags structure
- * @returns Pattern
+ * @param {string | RegExp | RegExp[]} chars tags to match against each hap's original token
+ * @param {...(Function | Function[] | object)} fns callback(s) or control pattern(s) to apply per tag
+ * @returns {Pattern}
  * @example
  * "B ~ Bg Be ~ Bge ~ ~".tr("B", s("bd"))
  *   .trl("ge", [p => p.late(-1/16).gain(0.4), p => p.late(1/8).gain(0.5)])
