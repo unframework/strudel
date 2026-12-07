@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 export default function useWakeLock(active) {
   useEffect(() => {
     if (!active || !('wakeLock' in navigator)) {
-      return;
+      return undefined;
     }
 
     let sentinel;
