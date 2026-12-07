@@ -83,6 +83,8 @@ export class MidiInput {
   }
 
   /**
+   * Creates a pattern reporting the on/off state of a note-toggle button, switching at cycle-aligned boundaries.
+   *
    * @param {number} noteNum MIDI note number for the toggle button
    * @param {number | undefined} chan MIDI channel (1-16) or undefined for all channels
    * @param {Pattern | string | undefined} boundaryPat Optional pattern whose hap onsets
@@ -90,6 +92,7 @@ export class MidiInput {
    *   after `getTime()` becomes the transition boundary (and the LED blinks until then).
    *   If omitted, defaults to the next integer cycle (`floor(getTime()) + 1`). Re-evaluating
    *   without `boundaryPat` clears any prior boundary pat for this (chan, noteNum).
+   * @returns {Pattern} pattern of 0/1 toggle values
    */
   createNoteToggle(noteNum, chan, boundaryPat) {
     const lookupMap = chan === undefined ? this._toggles : this._togglesByChan[chan];
@@ -215,6 +218,11 @@ export class MidiInput {
    * Gaps in `overridePat` (and pat haps whose onset is already audibly past) read
    * the live `lookupMap` so live MIDI input continues to take effect everywhere
    * the override doesn't.
+   *
+   * @param {number} cc MIDI CC number
+   * @param {number | undefined} chan MIDI channel (1-16) or undefined for all channels
+   * @param {Pattern | string | number} overridePat pattern of values to drop onto the CC
+   * @returns {Pattern} the live CC value with the override applied
    */
   _makeCuePattern(cc, chan, overridePat) {
     const lookupMap = chan === undefined ? this._refs : (this._refsByChan[chan] ??= {});
@@ -435,13 +443,11 @@ export class MidiInput {
         this._renderNoteLED(chan, noteNum, finalVal ? 1 : 0);
       });
       this._renderNoteLED(chan, noteNum, perChanEntry ? 'blink' : newState ? 1 : 0);
-    } else {
+    } else if (this._ledState[`${chan}:${noteNum}`] !== 'blink') {
       // Note off — resend current state to keep the LED lit. Skip if a blink is active
       // (the blink owns the LED until the boundary).
-      if (this._ledState[`${chan}:${noteNum}`] !== 'blink') {
-        const curValue = this._togglesByChan[chan][noteNum];
-        this._renderNoteLED(chan, noteNum, curValue ? 1 : 0);
-      }
+      const curValue = this._togglesByChan[chan][noteNum];
+      this._renderNoteLED(chan, noteNum, curValue ? 1 : 0);
     }
   }
 
