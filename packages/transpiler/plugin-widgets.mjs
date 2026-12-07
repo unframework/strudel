@@ -36,7 +36,7 @@ const widgetTranspilerPlugin = {
 const deviceTranspilerPlugin = {
   walk: (context) => ({
     enter: function (node, parent, prop, index) {
-      if (!isDeviceFunction(node)) return;
+      if (!isDeviceFunction(node)) return undefined;
       context.widgets ??= [];
       const { widgets, options } = context;
       const { emitWidgets } = options;

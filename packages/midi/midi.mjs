@@ -554,11 +554,7 @@ export async function midin(input) {
   return cc;
 }
 
-/**
- *
- * @param {string} id
- * @param {MidiInput} instance
- */
+// Show a connection status box for the midi input as the widget with the given id
 function createMidiInputWidget(id, instance) {
   const rootNode = document.createElement('div');
   rootNode.style.border = '1px solid #888';
