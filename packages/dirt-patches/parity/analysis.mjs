@@ -4,11 +4,21 @@ const AUDIBLE_RANGE_DB = 40;
 const ENVELOPE_WINDOWS = 12;
 const PEAK_COUNT = 8;
 
+/**
+ * Power in decibels, floored so silence stays finite
+ * @param {number} power
+ * @returns {number}
+ */
 export const toDb = (power) => Math.max(FLOOR_DB, 10 * Math.log10(power));
 
+/**
+ * Decodes a PCM or float WAV file to mono by averaging its channels
+ * @param {Buffer} buffer
+ * @returns {{ sampleRate: number, samples: Float32Array }}
+ */
 export function readWav(buffer) {
   let format;
-  for (let offset = 12; offset < buffer.length; ) {
+  for (let offset = 12; offset < buffer.length;) {
     const id = buffer.toString('ascii', offset, offset + 4);
     const size = buffer.readUInt32LE(offset + 4);
     const body = offset + 8;
@@ -68,6 +78,11 @@ function fftMagnitudes(frame) {
   return Float64Array.from({ length: n / 2 }, (_, k) => re[k] ** 2 + im[k] ** 2);
 }
 
+/**
+ * Averaged Hann-windowed power spectrum over half-overlapping frames
+ * @param {{ sampleRate: number, samples: Float32Array }} render
+ * @returns {{ binHz: number, power: Float64Array }}
+ */
 export function powerSpectrum({ sampleRate, samples }) {
   const window = Float64Array.from({ length: FFT_SIZE }, (_, k) => 0.5 - 0.5 * Math.cos((2 * Math.PI * k) / FFT_SIZE));
   const windowPower = window.reduce((sum, w) => sum + w * w, 0);
@@ -83,6 +98,11 @@ export function powerSpectrum({ sampleRate, samples }) {
   return { binHz: sampleRate / FFT_SIZE, power: power.map((p) => (2 * p) / frames / windowPower / FFT_SIZE) };
 }
 
+/**
+ * Spectrum power summed into octave bands from 31.25 Hz up
+ * @param {{ binHz: number, power: Float64Array }} spectrum
+ * @returns {Array<{ low: number, high: number, db: number }>}
+ */
 export function octaveBands({ binHz, power }) {
   const bands = [];
   for (let low = 31.25; low < (power.length * binHz) / 2; low *= 2) {
@@ -93,6 +113,12 @@ export function octaveBands({ binHz, power }) {
   return bands;
 }
 
+/**
+ * The loudest spectral peaks, with frequencies refined by parabolic interpolation
+ * @param {{ binHz: number, power: Float64Array }} spectrum
+ * @param {number} count
+ * @returns {Array<{ hz: number, db: number }>}
+ */
 export function peaks({ binHz, power }, count) {
   const found = [];
   for (let k = 1; k < power.length - 1; k++) {
@@ -105,6 +131,12 @@ export function peaks({ binHz, power }, count) {
   return found.sort((x, y) => y.db - x.db).slice(0, count);
 }
 
+/**
+ * RMS level in decibels over consecutive windows
+ * @param {{ sampleRate: number, samples: Float32Array }} render
+ * @param {number} windowSeconds
+ * @returns {Array<{ seconds: number, db: number }>}
+ */
 export function rmsEnvelope({ sampleRate, samples }, windowSeconds) {
   const size = Math.round(windowSeconds * sampleRate);
   return Array.from({ length: Math.floor(samples.length / size) }, (_, i) => {
@@ -127,6 +159,12 @@ function flooredDiffs(strudelRows, superdirtRows) {
 
 const largestDiff = (rows) => rows.reduce((worst, row) => (Math.abs(row.diff) > Math.abs(worst.diff) ? row : worst));
 
+/**
+ * Compares a superdough render against a SuperDirt render of the same pattern by level, octave bands, envelope and spectral peaks, with diffs as SuperDirt minus Strudel in decibels
+ * @param {{ sampleRate: number, samples: Float32Array }} strudel
+ * @param {{ sampleRate: number, samples: Float32Array }} superdirt
+ * @returns {object}
+ */
 export function compareRenders(strudel, superdirt) {
   if (strudel.sampleRate !== superdirt.sampleRate) {
     throw new Error(`sample rates differ: ${strudel.sampleRate} vs ${superdirt.sampleRate}`);
