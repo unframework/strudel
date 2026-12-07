@@ -6,7 +6,7 @@ export function useFrame(callback, isActive) {
 
   useEffect(() => {
     if (!isActive) {
-      return;
+      return undefined;
     }
     let frame;
     const tick = () => {
