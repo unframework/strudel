@@ -135,7 +135,7 @@ let transport = {};
 
 /**
  * Register how the scheduler adopts a clock source, handing it any source set before it registered
- * @param {function(object|null)} func
+ * @param {function(?object)} func
  */
 export function setClockSourceFunc(func) {
   clockSourceFunc = func;
