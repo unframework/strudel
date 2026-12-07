@@ -58,6 +58,10 @@ pnpm jsdoc-json     # Generate JSDoc JSON (required before build/test)
 - Or use `pnpm add -w <package>` for root workspace dependencies
 - Workspace packages reference each other with `workspace:*` in package.json
 
+### Branch Workflow
+
+New feature and fix commits go onto the `dev` branch by default. Every so often the user re-sorts those commits into the existing `nm/*` feature branches and restacks, which rebuilds `dev` on top of them.
+
 ## Architecture & Patterns
 
 Based on TidalCycles' approach:

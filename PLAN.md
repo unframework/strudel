@@ -25,6 +25,7 @@
 - [aftertouch](plans/aftertouch.md): knobs and sliders update the controls of queued and sounding notes without waiting for the lookahead, via recompute closures carried on haps; superdough and SuperDirt done with push-on-change, superdough filter envelopes next
 - [visualizer data feeds](plans/vis.md): push source, highlight activations and other live data to a separate visualizer (TouchDesigner or custom Godot) as timetagged OSC through the stock bridge; highlights measured at a few KB/s; source and highlight feed plus `pnpm vis-tty` terminal reference visualizer built on `nm/vis`; the visualizer may also drive stage lights over sACN/Art-Net
 - Continuation mode: after a tab refresh or an accidental stop, resume evaluation at the right moment by preserving clock time instead of restarting from cycle 0
+- Clean up [RIG.md](RIG.md): it has grown section by section from separate notes, so tighten it into one coherent guide
 
 ## TBD
 
