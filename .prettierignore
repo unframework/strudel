@@ -9,6 +9,8 @@ packages/xen/tunejs.js
 paper
 pnpm-lock.yaml
 pnpm-workspace.yaml
+# SuperCollider, which prettier would parse as markdown
+*.scd
 **/dev-dist
 website/.astro
 !tidal-drum-machines.json
