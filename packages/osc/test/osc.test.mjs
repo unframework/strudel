@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Hap, TimeSpan } from '@strudel/core';
-import { decayToDirtSize, parseControlsFromHap } from '../osc.mjs';
+import { decayToDirtSize, parseControlsFromHap } from '../controls.mjs';
 
 const controlsOf = (value) => parseControlsFromHap(new Hap(new TimeSpan(0, 1), new TimeSpan(0, 1), value), 1);
 
