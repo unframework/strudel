@@ -14,6 +14,9 @@ export const updateWidgets = (view, widgets) => {
   view.dispatch({ effects: addWidget.of(widgets) });
 };
 
+// widget types drawn inline at the end of their call, on the pattern's line, instead of in a block below it
+const inlineWidgetTypes = new Set(['_plot', '_plot1']);
+
 function getWidgets(widgetConfigs) {
   return (
     widgetConfigs
@@ -23,7 +26,7 @@ function getWidgets(widgetConfigs) {
         return Decoration.widget({
           widget: new BlockWidget(widgetConfig),
           side: 0,
-          block: true,
+          block: !inlineWidgetTypes.has(widgetConfig.type),
         }).range(widgetConfig.to);
       })
   );
