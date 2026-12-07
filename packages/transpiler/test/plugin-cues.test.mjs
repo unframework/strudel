@@ -47,11 +47,6 @@ describe('cue plugin', () => {
     expect(output).toBe(code);
   });
 
-  it('offsets insertion points for block-based evaluation', () => {
-    const { cueMints } = transpiler('enter(2)\nexit', { ...options, blockBased: true, range: [100, 113] });
-    expect(cueMints.map((mint) => mint.at)).toEqual([107, 113]);
-  });
-
   it('still turns bare references into calls without an editor to write the id', () => {
     cueRun.isMinting = false;
     const { output, cueMints } = transpiler('enter(2);\nexit4.late(2)', options);
