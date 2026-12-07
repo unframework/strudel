@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { Hap, TimeSpan } from '@strudel/core';
-import { parseControlsFromHap } from '@strudel/osc';
+import { parseControlsFromHap } from '@strudel/osc/controls.mjs';
 import { compareRenders, readWav } from './analysis.mjs';
 import { cases } from './cases.mjs';
 
