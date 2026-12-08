@@ -1,5 +1,8 @@
 import { logger } from '@strudel/core';
 
+/** @import { Deck } from './deck.mjs' */
+/** @import { Surface } from './surface.mjs' */
+
 const IDLE = { phase: 'idle' };
 const RECENT_MESSAGE_COUNT = 50;
 
@@ -11,9 +14,10 @@ const RECENT_MESSAGE_COUNT = 50;
  */
 export class ControllerSession {
   /**
+   * Starts idle, with no device
    * @param {Deck} deck
    * @param {Surface} surface
-   * @param {function(string): Promise<Object>} openInput device name → single-use input handle with
+   * @param {function(string): Promise<object>} openInput device name → single-use input handle with
    *   `onMessage`, `onConnectionChange`, `isConnected`, `close`, and the surface's output methods
    */
   constructor(deck, surface, openInput) {
@@ -32,11 +36,16 @@ export class ControllerSession {
     this._learner = null;
   }
 
+  /**
+   * Current status, see the class description
+   * @returns {object}
+   */
   getStatus() {
     return this._status;
   }
 
   /**
+   * Listens for status changes
    * @param {function(): void} listener called after every status change
    * @returns {function(): void} unsubscribe
    */
@@ -46,6 +55,7 @@ export class ControllerSession {
   }
 
   /**
+   * Recent incoming messages, for the controller popover
    * @returns {Array<{ seq: number, type: 'cc' | 'noteon' | 'noteoff', channel: number, num: number, value: number }>}
    *   the latest messages from the current device, newest first
    */
@@ -54,6 +64,7 @@ export class ControllerSession {
   }
 
   /**
+   * Listens for incoming messages
    * @param {function(): void} listener called after every incoming message
    * @returns {function(): void} unsubscribe
    */
@@ -81,10 +92,18 @@ export class ControllerSession {
     return learner;
   }
 
+  /**
+   * Whether a learner is armed
+   * @returns {boolean}
+   */
   isLearning() {
     return this._learner !== null;
   }
 
+  /**
+   * Disarms the current learner, if any
+   * @returns {void}
+   */
   stopLearning() {
     this._disarm();
   }
@@ -92,6 +111,7 @@ export class ControllerSession {
   /**
    * Switch to another device, closing the current one.
    * @param {string} device MIDI input name, or '' for none
+   * @returns {Promise<void>}
    */
   async setDevice(device) {
     const attempt = (this._attempt = {});
@@ -120,6 +140,11 @@ export class ControllerSession {
       return;
     }
 
+    /**
+     * Follows the device as it connects and disconnects
+     * @param {boolean} isConnected
+     * @returns {void}
+     */
     const onConnectionChange = (isConnected) => {
       isConnected ? this._surface.attach(input) : this._surface.detach();
       this._setStatus({ phase: isConnected ? 'connected' : 'waiting', device });
@@ -144,6 +169,7 @@ export class ControllerSession {
 
   /**
    * Push stored knob and fader positions to the device and repaint every light.
+   * @returns {void}
    */
   resync() {
     if (this._status.phase !== 'connected') {
@@ -152,6 +178,10 @@ export class ControllerSession {
     this._surface.attach(this._input);
   }
 
+  /**
+   * Closes the current input and detaches the surface from it
+   * @returns {void}
+   */
   _closeInput() {
     if (this._input) {
       this._input.close();
@@ -160,6 +190,10 @@ export class ControllerSession {
     }
   }
 
+  /**
+   * Marks the current learner as no longer armed and drops it
+   * @returns {void}
+   */
   _disarm() {
     if (this._learner) {
       this._learner.isArmed = false;
@@ -167,16 +201,31 @@ export class ControllerSession {
     }
   }
 
+  /**
+   * Prepends a message to the recent list, keeping the latest few
+   * @param {object} message
+   * @returns {void}
+   */
   _recordMessage(message) {
     const recent = [{ seq: this._messageSeq++, ...message }, ...this._recentMessages];
     this._setRecentMessages(recent.slice(0, RECENT_MESSAGE_COUNT));
   }
 
+  /**
+   * Replaces the recent messages and notifies message listeners
+   * @param {object[]} messages
+   * @returns {void}
+   */
   _setRecentMessages(messages) {
     this._recentMessages = messages;
     this._messageListeners.forEach((listener) => listener());
   }
 
+  /**
+   * Replaces the status and notifies status listeners
+   * @param {object} status
+   * @returns {void}
+   */
   _setStatus(status) {
     this._status = status;
     this._listeners.forEach((listener) => listener());

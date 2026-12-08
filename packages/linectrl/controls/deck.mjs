@@ -6,8 +6,9 @@ import { ControlLog } from './log.mjs';
  */
 export class Deck {
   /**
-   * @param {Object} storage `load()` and `save(values)` of the control key → value map
-   * @param {Object} clock `now()` returns the current cycle, null while the transport is stopped
+   * Loads stored control values
+   * @param {object} storage `load()` and `save(values)` of the control key → value map
+   * @param {object} clock `now()` returns the current cycle, null while the transport is stopped
    */
   constructor(storage, clock) {
     this._storage = storage;
@@ -46,6 +47,7 @@ export class Deck {
   }
 
   /**
+   * A reader for one control, declaring its alignment when called during an evaluation
    * @param {'cc' | 'note'} kind
    * @param {number} num CC or note number
    * @param {number} align cycles to align changes to, 0 for immediate
@@ -64,6 +66,7 @@ export class Deck {
   }
 
   /**
+   * Numbers of the known controls of a kind
    * @param {'cc' | 'note'} kind
    * @returns {number[]} every CC or note number seen or stored
    */
@@ -72,6 +75,7 @@ export class Deck {
   }
 
   /**
+   * Latest value of a control, ignoring alignment
    * @param {'cc' | 'note'} kind
    * @param {number} num
    * @returns {number} latest value, 0 for an untouched control
@@ -81,6 +85,7 @@ export class Deck {
   }
 
   /**
+   * Whether a control has a change that some reader has not heard yet
    * @param {'cc' | 'note'} kind
    * @param {number} num
    * @returns {boolean} whether a declared alignment has yet to hear the latest change
@@ -96,9 +101,11 @@ export class Deck {
   }
 
   /**
+   * Records an incoming message: a CC sets its value, a note-on flips its toggle
    * @param {'cc' | 'noteon' | 'noteoff'} type
    * @param {number} num CC or note number
    * @param {number} value raw 0-127
+   * @returns {void}
    */
   receive(type, num, value) {
     const now = this._syncTransport();
@@ -120,6 +127,12 @@ export class Deck {
     this._save();
   }
 
+  /**
+   * The control's entry, created at 0 on first use
+   * @param {'cc' | 'note'} kind
+   * @param {number} num
+   * @returns {{ kind: string, num: number, log: ControlLog, alignments: Set<number> }}
+   */
   _ensureControl(kind, num) {
     const key = controlKey(kind, num);
     if (!this._controls.has(key)) {
@@ -128,7 +141,10 @@ export class Deck {
     return this._controls.get(key);
   }
 
-  // Cycle position restarts with the transport, so pending changes settle on every start/stop
+  /**
+   * Cycle position restarts with the transport, so pending changes settle on every start/stop
+   * @returns {number | null} the current cycle
+   */
   _syncTransport() {
     const now = this._clock.now();
     const isStarted = now !== null;
@@ -139,6 +155,10 @@ export class Deck {
     return now;
   }
 
+  /**
+   * Persists every control's latest value
+   * @returns {void}
+   */
   _save() {
     const values = {};
     for (const [key, { log }] of this._controls) {

@@ -19,7 +19,7 @@ function controlPattern(kind, num, align) {
  * @tags external_io, midi
  * @param {number} cc MIDI CC number
  * @param {number} align cycles to align changes to, e.g. 0.5 for the next half-bar; 0 for immediate
- * @returns Pattern
+ * @returns {Pattern}
  */
 export const IN = (cc, align = 0) => controlPattern('cc', cc, align);
 
@@ -30,6 +30,6 @@ export const IN = (cc, align = 0) => controlPattern('cc', cc, align);
  * @tags external_io, midi
  * @param {number} note MIDI note number of the button
  * @param {number} align cycles to align changes to, e.g. 1 for the next bar; 0 for immediate
- * @returns Pattern
+ * @returns {Pattern}
  */
 export const BIN = (note, align = 0) => controlPattern('note', note, align);

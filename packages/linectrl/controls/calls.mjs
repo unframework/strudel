@@ -1,5 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 
+/** @import { EditorState } from '@codemirror/state' */
+
 const KINDS = { IN: 'cc', BIN: 'note' };
 
 export const LEARN_TYPES = { cc: 'cc', note: 'noteon' };
@@ -8,14 +10,15 @@ const PUNCTUATION = new Set(['(', ')', ',', 'LineComment', 'BlockComment']);
 
 /**
  * A control call in the code whose number is a literal or not written yet, e.g. `IN(12)`, `BIN()`.
- * @typedef {Object} ControlCall
- * @property {'cc' | 'note'} kind
+ * @typedef {object} ControlCall
+ * @property {'cc' | 'note'} kind `IN` reads a CC, `BIN` a note
  * @property {number | null} num CC or note number, null for `IN()`
  * @property {number} to end of the call
- * @property {function(number): Object} edit learned number → change that writes it
+ * @property {function(number): object} edit learned number → change that writes it
  */
 
 /**
+ * Control calls whose syntax nodes overlap a document range
  * @param {EditorState} state
  * @param {number} from
  * @param {number} to
@@ -35,6 +38,7 @@ export function findControlCalls(state, from, to) {
 }
 
 /**
+ * The control call that ends exactly at a position, e.g. where the editor puts its widget
  * @param {EditorState} state
  * @param {number} pos
  * @returns {ControlCall | null}

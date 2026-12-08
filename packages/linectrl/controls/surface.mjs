@@ -1,3 +1,5 @@
+/** @import { Deck } from './deck.mjs' */
+
 const BEATS_PER_CYCLE = 4;
 const LIT_VELOCITY = 127;
 const REFRESH_MS = 20;
@@ -20,8 +22,9 @@ export function lightFor(isLit, isPending, cycle) {
  */
 export class Surface {
   /**
+   * Starts detached from any device
    * @param {Deck} deck
-   * @param {Object} clock `now()` returns the current cycle, null while the transport is stopped
+   * @param {object} clock `now()` returns the current cycle, null while the transport is stopped
    * @param {number} channel MIDI channel for outgoing messages
    */
   constructor(deck, clock, channel) {
@@ -35,7 +38,9 @@ export class Surface {
   }
 
   /**
-   * @param {Object} output with `sendCC(cc, value, chan)` and `sendNote(note, velocity, chan)`
+   * Starts rendering onto a device, sending it the stored knob and fader positions first
+   * @param {object} output with `sendCC(cc, value, chan)` and `sendNote(note, velocity, chan)`
+   * @returns {void}
    */
   attach(output) {
     this.detach();
@@ -48,6 +53,10 @@ export class Surface {
     this._refreshTimer = setInterval(() => this.refresh(), REFRESH_MS);
   }
 
+  /**
+   * Stops rendering and forgets which lights were sent
+   * @returns {void}
+   */
   detach() {
     clearInterval(this._refreshTimer);
     this._refreshTimer = null;
@@ -56,8 +65,10 @@ export class Surface {
   }
 
   /**
+   * Notes what the hardware does to its own lights on an incoming message
    * @param {'cc' | 'noteon' | 'noteoff'} type
    * @param {number} num CC or note number
+   * @returns {void}
    */
   receive(type, num) {
     // Hardware darkens the button on release
@@ -66,6 +77,10 @@ export class Surface {
     }
   }
 
+  /**
+   * Sends every button light that differs from what the device shows
+   * @returns {void}
+   */
   refresh() {
     const now = this._clock.now();
     for (const num of this._deck.nums('note')) {
@@ -75,6 +90,12 @@ export class Surface {
     }
   }
 
+  /**
+   * Sends a button light unless the device already shows it
+   * @param {number} note
+   * @param {number} velocity
+   * @returns {void}
+   */
   _sendLight(note, velocity) {
     if (this._sentVelocities.get(note) !== velocity) {
       this._output?.sendNote(note, velocity, this._channel);
