@@ -8,7 +8,10 @@ const changedControls = (sent, value) => {
 const touching = new Set();
 let nudged = false;
 
-// Writers of ref() state call this after a write; bursts coalesce into one push per microtask
+/**
+ * Writers of ref() state call this after a write; bursts coalesce into one push per microtask
+ * @returns {void}
+ */
 export const refsChanged = () => {
   if (nudged) {
     return;
@@ -20,14 +23,27 @@ export const refsChanged = () => {
   });
 };
 
-// Keeps triggered haps with live values subscribed to their inputs until they stop sounding
+/**
+ * Keeps triggered haps with live values subscribed to their inputs until they stop sounding
+ */
 export class Aftertouch {
+  /**
+   * Creates an empty touch table
+   * @param {function(): number} getTime current time on the clock that `until` in track() is measured on
+   */
   constructor(getTime) {
     this.getTime = getTime;
     this.touches = new Map();
     this.nextId = 0;
   }
 
+  /**
+   * Subscribes a hap with a live value until it stops sounding
+   * @param {Hap} hap
+   * @param {number} until time after which the hap no longer sounds
+   * @param {function(number, object): void} onTouch receives the touch id and the controls that changed
+   * @returns {Hap} the hap with its touch id added to the value
+   */
   track(hap, until, onTouch) {
     this.expire();
     const touchid = this.nextId++;
@@ -36,6 +52,10 @@ export class Aftertouch {
     return hap.withValue((value) => ({ ...value, touchid }));
   }
 
+  /**
+   * Rereads every live value and sends the controls that changed
+   * @returns {void}
+   */
   push() {
     this.expire();
     for (const [touchid, touch] of this.touches) {
@@ -53,6 +73,10 @@ export class Aftertouch {
     }
   }
 
+  /**
+   * Drops haps that have stopped sounding
+   * @returns {void}
+   */
   expire() {
     const now = this.getTime();
     this.touches.forEach((touch, touchid) => now > touch.until && this.touches.delete(touchid));
