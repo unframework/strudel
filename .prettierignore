@@ -12,6 +12,7 @@ pnpm-workspace.yaml
 # SuperCollider, which prettier would parse as markdown
 *.scd
 **/dev-dist
+cdk-infra/cdk.out
 website/.astro
 !tidal-drum-machines.json
 !tidal-drum-machines-alias.json
