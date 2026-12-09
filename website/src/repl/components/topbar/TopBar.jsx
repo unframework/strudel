@@ -4,6 +4,7 @@ import { useSettings, setIsZen } from '../../../settings.mjs';
 import { MainMenu, PanelToggle } from '../panel/Panel';
 import { BeatDisplay } from './BeatDisplay.jsx';
 import { ClockWidget } from './ClockWidget.jsx';
+import { ControllerWidget } from './ControllerWidget.jsx';
 import { LevelMeter } from './LevelMeter.jsx';
 import { RecentOrbitChips } from './OrbitChips.jsx';
 
@@ -111,6 +112,7 @@ export function TopBar({ context, isEmbedded }) {
             {hasWidgets && (
               <div className="flex items-center gap-1">
                 <ClockWidget context={context} />
+                <ControllerWidget />
               </div>
             )}
             {hasMenu && <MainMenu isEmbedded={isEmbedded} context={context} />}
