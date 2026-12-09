@@ -9,7 +9,7 @@ A personal guide to performing with this fork: what the pieces are, how they con
  external MIDI clock ────┤
                          ▼
                browser REPL (linectrl fork)
-               sketches, snippets, .c() cues, IN/BTN, plot
+               sketches, snippets, cues, IN/BIN, plot
                   │                      │
           superdough (WebAudio)    OSC over websocket
           headphones / preview           │
@@ -25,7 +25,7 @@ A personal guide to performing with this fork: what the pieces are, how they con
 - **REPL**: this repo's website, deployed as the linectrl build. Settings, the controller deck and snippets live in the browser's localStorage, keyed by origin.
 - **Sound engine**: [drone-server](https://github.com/unframework/drone-server) (`~/drone-server`) runs one sclang engine with SuperDirt as a layer: `dronectl dirt start`. It loads `packages/dirt-patches/scd` (`DIRT_PATCHES`), so drone voices, daverb, corpus, grit, orbit filters, tremolo and duck sound like superdough. After editing a patch, run `dronectl dirt reload`. After changing the DaVerb UGen, restart the engine.
 - **OSC bridge**: turns the REPL's websocket messages into OSC for SuperDirt (`pnpm osc`). Its URL is a REPL setting, so the bridge can run on the engine box instead of the laptop.
-- **Controller**: Behringer X-TOUCH COMPACT, picked in the top bar. Sketches only use `IN(cc)` / `BTN(note)` and never name the device, so they still play without it, using the stored values.
+- **Controller**: Behringer X-TOUCH COMPACT, picked in the top bar. Sketches only use `IN(cc)` / `BIN(note)` and never name the device, so they still play without it, using the stored values.
 - **Clock**: either the REPL's own clock or an external MIDI clock, picked in the top bar.
 - **Samples**: `pnpm sampler` serves `samples/` along with beat-warped renders for `beatsync`/`beatwarp`/`cue`.
 - **Recording/rendering**: `dronectl rec start` records the engine output, and `packages/render` renders sketches offline (audio, and keyframed code video) to turn sessions into finished pieces.
@@ -33,19 +33,22 @@ A personal guide to performing with this fork: what the pieces are, how they con
 
 ## Feature map
 
-Branches stack in this order: `main` ← `nm/plot` ← `nm/osc-bridge` ← `nm/cues` ← `nm/dirt-patches` ← (`nm/linectrl-controls`, `nm/sample-cues`). A show build needs the tips of both leaf branches merged together.
+Feature branches are replayed onto upstream in layers by `restack.py` (its `REPLAY` list is the authoritative order), and the fork's `main` and `dev` sit on the merged head of all of them, so a show build is just `dev`. Roughly: helpers and repo tooling first, then the top bar and MIDI basics, then the SuperDirt foundation, then features that each carry their own superdough, OSC and SuperDirt pieces, with the controller controls on top. `nm/sample-cues` sits outside the stack for now and has to be merged in by hand.
 
 | Feature | Where | Used live for |
 | --- | --- | --- |
-| Snippets tab | `main` | searchable library of patterns to copy into the stage sketch |
-| MIDI clock follow, beat/measure display, level meter | `main` (moved to top bar in `nm/linectrl-controls`) | locking to other gear, knowing where the bar is |
-| Supabase private pattern sync | `main` | same sketches on every device |
+| `at`, `above`, `below`, `lstep`, `mgain`, `tr`/`trl`, `setBpm` helpers | `nm/linectrl` | everyday pattern shorthand in sketches |
+| Supabase private pattern sync | `nm/supasync` | same sketches on every device |
+| Offline audio and keyframed code video renders | `nm/record` | turning sessions into finished pieces |
+| Top bar: level meter, beat display, orbit chips, MIDI clock follow | `nm/midi` | locking to other gear, knowing where the bar is |
+| Snippets tab | `nm/snippets` | searchable library of patterns to copy into the stage sketch |
+| Screen wake lock while playing | `nm/deploy-tweaks` | OSC-only sessions where the browser makes no sound |
+| OSC bridge URL setting, safe control encoding, dirt-patches, parity harness | `nm/superdirt` | pointing the REPL at the engine box, SuperDirt sounding like the browser, drone voices, orbit FX |
 | `plot` / `plot1` | `nm/plot` | checking slow modulators before letting them loose |
-| OSC bridge URL setting, safe control encoding | `nm/osc-bridge` | pointing the REPL at the engine box |
-| `OLD.c(NEW, ease, align)` cued changes | `nm/cues` | edits that land on the bar and ease in instead of jumping |
-| dirt-patches + parity harness | `nm/dirt-patches` | SuperDirt sounding like the browser, drone voices, orbit FX |
-| Screen wake lock while playing | `nm/dirt-patches` | OSC-only sessions where the browser makes no sound |
-| `IN`/`BTN`/`PUSH`/`RADIO`, MIDI learn, controller widget | `nm/linectrl-controls` | hands-on mixing and bar-cued toggles |
+| `enter`/`exit` cued ramps, `x`, `go` | `nm/cues` | edits that land on the bar and ease in instead of jumping |
+| Visualizer feed (source, highlights, plots over OSC) | `nm/vis` | driving visuals from the playing sketch |
+| Aftertouch: knob moves reshape sounding notes | `nm/aftertouch` | drones and long notes that follow the controller |
+| `IN`/`BIN`, MIDI learn, controller widget | `nm/linectrl-controls` | hands-on mixing and bar-cued toggles |
 | `markers`, `beatsync`, `beatwarp`, `cue`, `fitbpm` | `nm/sample-cues` | voice and recorded material locked to the grid |
 
 ## Traveling rig
@@ -111,7 +114,7 @@ A browser keeps localStorage per origin, so deploying the same build under two d
 
 Things to work out:
 
-- Timing between tabs. Each tab runs its own clock, so a prep tab won't share a downbeat with the stage tab. To align them, both tabs could follow one MIDI clock source (the clock follower is already on `main`), or the prep tab could stay loose since it's only for headphones.
+- Timing between tabs. Each tab runs its own clock, so a prep tab won't share a downbeat with the stage tab. To align them, both tabs could follow one MIDI clock source (the clock follower is in `nm/midi`), or the prep tab could stay loose since it's only for headphones.
 - Two tabs on one origin share the controller deck and settings. That's another reason to use separate domains rather than two tabs of the same deploy.
 - If both tabs ever send OSC, keep them on separate orbits so their orbit FX (daverb, duck, grit) don't overwrite each other.
 
@@ -121,7 +124,7 @@ Sets are mostly ambient, so the job is to keep a slow arc going and avoid fast s
 
 - **Scenes as sketches.** Each scene is a sketch (like `raingrains.js`) with a few named layers on their own orbits. For each scene, write down where it starts (its key, tempo and the layer that comes in first), where it ends, and which layers can carry over into the next scene.
 - **Transitions.** Bring the next scene's layers into the stage sketch one at a time with `.c()`, at a long `ease` and `align` set to the phrase length, then drop the old scene's layers the same way. Use duck and daverb tails to cover any seams.
-- **Hands.** Map one fader to each layer's `mgain` and a few knobs to slow macros (filter sweep, verb size, drone pitch). Use `BTN(note, 4)` toggles to bring layers in and out on the phrase. Keep the mapping the same in every scene so I can play by muscle memory.
+- **Hands.** Map one fader to each layer's `mgain` and a few knobs to slow macros (filter sweep, verb size, drone pitch). Use `BIN(note, 4)` toggles to bring layers in and out on the phrase. Keep the mapping the same in every scene so I can play by muscle memory.
 - **Setlist file.** TBD: one file listing scene order, key/tempo, carry-over layers and fallback notes, open in a third tab or printed out.
 - **Safety nets.** Have a drone that can hold by itself (`dronectl drone start` plays without the browser) to cover a browser crash or reload. Keep a panic action that fades everything out (TBD: decide between a controller button and `dronectl vol`).
 
