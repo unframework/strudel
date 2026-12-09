@@ -13,26 +13,29 @@ export { decayToDirtSize, parseControlsFromHap } from './controls.mjs';
 export const DEFAULT_OSC_URL = 'ws://localhost:8080';
 let oscUrl = DEFAULT_OSC_URL;
 
-let connection; // Promise<OSC>
+const RETRY_MS = 1000;
+
+let connection; // Promise<WebSocket>
+let retryAt = 0;
+let isOutageLogged = false;
+
 function connect() {
   if (!connection) {
     const url = oscUrl;
     const pending = new Promise((resolve, reject) => {
       const ws = new WebSocket(url);
-      ws.addEventListener('open', (event) => {
+      let isOpen = false;
+      ws.addEventListener('open', () => {
+        isOpen = true;
+        isOutageLogged = false;
         logger(`[osc] websocket connected to ${url}`);
         resolve(ws);
       });
-      ws.addEventListener('close', (event) => {
-        logger(`[osc] websocket closed`);
-        connection === pending && (connection = undefined); // allows new connection afterwards
-        console.log('[osc] disconnected');
-        reject('OSC connection closed');
+      ws.addEventListener('close', () => {
+        connection === pending && (connection = undefined);
+        isOpen && logger(`[osc] websocket closed`);
+        reject(new Error(`Could not connect to OSC server at ${url}. Is it running?`));
       });
-      ws.addEventListener('error', (err) => reject(err));
-    }).catch((err) => {
-      connection === pending && (connection = undefined);
-      throw new Error(`Could not connect to OSC server at ${url}. Is it running?`);
     });
     connection = pending;
   }
@@ -42,6 +45,8 @@ function connect() {
 export function setOscUrl(url) {
   if (url === oscUrl) return;
   oscUrl = url;
+  retryAt = 0;
+  isOutageLogged = false;
   const stale = connection;
   connection = undefined;
   stale?.then(
@@ -52,7 +57,7 @@ export function setOscUrl(url) {
 
 let timeOrigin = performance.timeOrigin;
 
-function getOscTimestamp(targetTime) {
+export function getOscTimestamp(targetTime) {
   const timeMs = getClockBridge().getPerformanceTime(targetTime);
   if (!timeMs) {
     logger('[osc] clockbridge not ready');
@@ -69,8 +74,20 @@ function getOscTimestamp(targetTime) {
   return timeOrigin + timeMs;
 }
 
+export async function sendOscFrame(frame) {
+  if (performance.now() < retryAt) return;
+  try {
+    const ws = await connect();
+    ws.send(JSON.stringify(frame));
+  } catch (err) {
+    retryAt = performance.now() + RETRY_MS;
+    if (isOutageLogged) return;
+    isOutageLogged = true;
+    logger(`${err.message} Dropping OSC messages until it connects.`, 'error');
+  }
+}
+
 export async function oscOutput(hap, targetTime, cps = 1) {
-  const ws = await connect();
   const ts = getOscTimestamp(targetTime);
   if (!ts) {
     return;
@@ -87,11 +104,10 @@ export async function oscOutput(hap, targetTime, cps = 1) {
     msg.oscport = hap.value.oscport;
   }
 
-  ws.send(JSON.stringify(msg));
+  await sendOscFrame(msg);
 }
 
 export async function superdirtOutput(hap, targetTime, cps = 1) {
-  const ws = await connect();
   const ts = getOscTimestamp(targetTime);
   if (!ts) {
     return;
@@ -107,15 +123,13 @@ export async function superdirtOutput(hap, targetTime, cps = 1) {
   // send SuperDirt bus/control messages first
   for (const [key, busIdVal] of Object.entries(controls)) {
     if (key.startsWith('^')) {
-      ws.send(
-        JSON.stringify({
-          oschost: bushost,
-          oscport: busport,
-          address: '/c_set',
-          args: busIdVal,
-          timestamp: ts,
-        }),
-      );
+      await sendOscFrame({
+        oschost: bushost,
+        oscport: busport,
+        address: '/c_set',
+        args: busIdVal,
+        timestamp: ts,
+      });
       // so they aren't sent with trigger messages
       delete controls[key];
     }
@@ -124,15 +138,13 @@ export async function superdirtOutput(hap, targetTime, cps = 1) {
   // only trigger samples on haps that actually begin here
   if (hap.hasOnset()) {
     const keyvals = Object.entries(controls).flat();
-    ws.send(
-      JSON.stringify({
-        oschost,
-        oscport,
-        address: '/dirt/play',
-        args: keyvals,
-        timestamp: ts,
-      }),
-    );
+    await sendOscFrame({
+      oschost,
+      oscport,
+      address: '/dirt/play',
+      args: keyvals,
+      timestamp: ts,
+    });
   }
 }
 
