@@ -4,61 +4,60 @@ Copyright (C) 2022 Strudel contributors - see <https://codeberg.org/uzu/strudel/
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details. You should have received a copy of the GNU Affero General Public License along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { logger, parseNumeral, register, isNote, noteToMidi } from '@strudel/core';
+import { logger, register } from '@strudel/core';
 import { ensureMinimalOutput, getClockBridge } from '@strudel/webaudio';
+import { parseControlsFromHap } from './controls.mjs';
 
-let connection; // Promise<OSC>
+export { decayToDirtSize, parseControlsFromHap } from './controls.mjs';
+
+export const DEFAULT_OSC_URL = 'ws://localhost:8080';
+let oscUrl = DEFAULT_OSC_URL;
+
+const RETRY_MS = 1000;
+
+let connection; // Promise<WebSocket>
+let retryAt = 0;
+let isOutageLogged = false;
+
 function connect() {
   if (!connection) {
-    // make sure this runs only once
-    connection = new Promise((resolve, reject) => {
-      const ws = new WebSocket('ws://localhost:8080');
-      ws.addEventListener('open', (event) => {
-        logger(`[osc] websocket connected`);
+    const url = oscUrl;
+    const pending = new Promise((resolve, reject) => {
+      const ws = new WebSocket(url);
+      let isOpen = false;
+      ws.addEventListener('open', () => {
+        isOpen = true;
+        isOutageLogged = false;
+        logger(`[osc] websocket connected to ${url}`);
         resolve(ws);
       });
-      ws.addEventListener('close', (event) => {
-        logger(`[osc] websocket closed`);
-        connection = undefined; // allows new connection afterwards
-        console.log('[osc] disconnected');
-        reject('OSC connection closed');
+      ws.addEventListener('close', () => {
+        connection === pending && (connection = undefined);
+        isOpen && logger(`[osc] websocket closed`);
+        reject(new Error(`Could not connect to OSC server at ${url}. Is it running?`));
       });
-      ws.addEventListener('error', (err) => reject(err));
-    }).catch((err) => {
-      connection = undefined;
-      throw new Error('Could not connect to OSC server. Is it running?');
     });
+    connection = pending;
   }
   return connection;
 }
 
-export function parseControlsFromHap(hap, cps) {
-  hap.ensureObjectValue();
-  const cycle = hap.wholeOrPart().begin.valueOf();
-  const delta = hap.duration.valueOf() / cps;
-  const controls = { cps, cycle, delta, ...hap.value };
-  // make sure n and note are numbers
-  controls.n && (controls.n = parseNumeral(controls.n));
-  if (typeof controls.note !== 'undefined') {
-    if (isNote(controls.note)) {
-      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
-    } else {
-      controls.midinote = parseNumeral(controls.note);
-    }
-  }
-  controls.roomsize && (controls.size = parseNumeral(controls.roomsize));
-  // speed adjustment for CPS is handled on the DSP side in superdirt and pattern side in Strudel,
-  // so we need to undo the adjustment before sending the message to superdirt.
-  controls.unit === 'c' && controls.speed != null && (controls.speed = controls.speed / cps);
-  const channels = controls.channels;
-  channels != undefined && (controls.channels = JSON.stringify(channels));
-
-  return controls;
+export function setOscUrl(url) {
+  if (url === oscUrl) return;
+  oscUrl = url;
+  retryAt = 0;
+  isOutageLogged = false;
+  const stale = connection;
+  connection = undefined;
+  stale?.then(
+    (ws) => ws.close(),
+    () => {},
+  );
 }
 
 let timeOrigin = performance.timeOrigin;
 
-function getOscTimestamp(targetTime) {
+export function getOscTimestamp(targetTime) {
   const timeMs = getClockBridge().getPerformanceTime(targetTime);
   if (!timeMs) {
     logger('[osc] clockbridge not ready');
@@ -75,8 +74,20 @@ function getOscTimestamp(targetTime) {
   return timeOrigin + timeMs;
 }
 
+export async function sendOscFrame(frame) {
+  if (performance.now() < retryAt) return;
+  try {
+    const ws = await connect();
+    ws.send(JSON.stringify(frame));
+  } catch (err) {
+    retryAt = performance.now() + RETRY_MS;
+    if (isOutageLogged) return;
+    isOutageLogged = true;
+    logger(`${err.message} Dropping OSC messages until it connects.`, 'error');
+  }
+}
+
 export async function oscOutput(hap, targetTime, cps = 1) {
-  const ws = await connect();
   const ts = getOscTimestamp(targetTime);
   if (!ts) {
     return;
@@ -93,11 +104,10 @@ export async function oscOutput(hap, targetTime, cps = 1) {
     msg.oscport = hap.value.oscport;
   }
 
-  ws.send(JSON.stringify(msg));
+  await sendOscFrame(msg);
 }
 
 export async function superdirtOutput(hap, targetTime, cps = 1) {
-  const ws = await connect();
   const ts = getOscTimestamp(targetTime);
   if (!ts) {
     return;
@@ -113,15 +123,13 @@ export async function superdirtOutput(hap, targetTime, cps = 1) {
   // send SuperDirt bus/control messages first
   for (const [key, busIdVal] of Object.entries(controls)) {
     if (key.startsWith('^')) {
-      ws.send(
-        JSON.stringify({
-          oschost: bushost,
-          oscport: busport,
-          address: '/c_set',
-          args: busIdVal,
-          timestamp: ts,
-        }),
-      );
+      await sendOscFrame({
+        oschost: bushost,
+        oscport: busport,
+        address: '/c_set',
+        args: busIdVal,
+        timestamp: ts,
+      });
       // so they aren't sent with trigger messages
       delete controls[key];
     }
@@ -130,15 +138,13 @@ export async function superdirtOutput(hap, targetTime, cps = 1) {
   // only trigger samples on haps that actually begin here
   if (hap.hasOnset()) {
     const keyvals = Object.entries(controls).flat();
-    ws.send(
-      JSON.stringify({
-        oschost,
-        oscport,
-        address: '/dirt/play',
-        args: keyvals,
-        timestamp: ts,
-      }),
-    );
+    await sendOscFrame({
+      oschost,
+      oscport,
+      address: '/dirt/play',
+      args: keyvals,
+      timestamp: ts,
+    });
   }
 }
 
