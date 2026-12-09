@@ -27,43 +27,38 @@ UPSTREAM_BRANCH = "main"
 
 REPLAY = [
     ("rebase", "nm/viewing-id-init"),
-    ("rebase", "nm/midi-buttons"),
     ("rebase", "nm/claude"),
     ("rebase", "nm/pwa"),
     ("rebase", "nm/bank-fix"),
+    ("rebase", "nm/linectrl"),
 
+    # nm/midi holds the top bar (level meter, beat display, orbit chips), the MIDI status widget and MIDI clock follow.
     ("forward",),
     ("rebase", "nm/deploy"),
-    ("rebase", "nm/midi-widget"),
     ("rebase", "nm/dattorro"),
     ("rebase", "nm/supasync"),
-    ("rebase", "nm/level"),
-
-    # nm/deploy-tweaks needs nm/deploy's deploy command; PLAN.md lives in nm/claude.
-    ("forward",),
     ("rebase", "nm/record"),
+    ("rebase", "nm/midi"),
+
+    # nm/superdirt (OSC bridge, dirt-patches, parity harness) needs dattorro's daverb controls and render for parity; nm/deploy-tweaks needs the top bar from nm/midi.
+    ("forward",),
+    ("rebase", "nm/superdirt"),
     ("rebase", "nm/snippets"),
     ("rebase", "nm/deploy-tweaks"),
 
-    # nm/linectrl builds on the midi branches and wires itself into packages/render.
+    # Features above nm/superdirt carry their own superdough, OSC and SuperDirt pieces; cues registers curves for the dirt-patches orbit filters.
     ("forward",),
-    ("rebase", "nm/linectrl"),
-
-    ("forward",),
-    ("rebase", "nm/midi-clock-follow"),
     ("rebase", "nm/plot"),
-    ("rebase", "nm/osc-bridge"),
     ("rebase", "nm/cues"),
 
-    # nm/dirt-patches needs osc-bridge's OSC encoding and the curves from cues; nm/vis needs osc-bridge and plot.
+    # nm/vis needs the OSC bridge and plot.
     ("forward",),
-    ("rebase", "nm/dirt-patches"),
     ("rebase", "nm/vis"),
 
     ("forward",),
     ("rebase", "nm/aftertouch"),
 
-    # nm/linectrl-controls slims midi/input.mjs and wraps evaluation in useReplContext, so it sits above aftertouch and vis.
+    # nm/linectrl-controls carries the MIDI controller input line (note toggles, cc().cue(), then IN/BIN, deck, session and MIDI learn) and keeps aftertouch's refsChanged calls.
     ("forward",),
     ("rebase", "nm/linectrl-controls"),
 
