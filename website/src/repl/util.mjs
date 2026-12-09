@@ -36,7 +36,8 @@ export async function getCodeFromURL() {
     const initialUrl = window.location.href;
     const hash = initialUrl.split('?')[1]?.split('#')?.[0]?.split('&')[0];
     const codeParam = window.location.href.split('#')[1] || '';
-    if (codeParam) {
+    // #:<id> pattern ids are resolved against stored patterns by the REPL instead
+    if (codeParam && !codeParam.startsWith(':')) {
       // looking like https://strudel.cc/#ImMzIGUzIg%3D%3D (hash length depends on code length)
       return hash2code(codeParam);
     } else if (hash) {

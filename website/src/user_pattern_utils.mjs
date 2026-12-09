@@ -4,6 +4,7 @@ import { logger } from '@strudel/core';
 import { nanoid } from 'nanoid';
 import { settingsMap } from './settings.mjs';
 import { confirmDialog, parseJSON, supabase } from './repl/util.mjs';
+import { loadSupasyncData, saveSupasyncPattern } from './supasync.mjs';
 
 export let $publicPatterns = atom([]);
 export let $featuredPatterns = atom([]);
@@ -43,6 +44,40 @@ export const getViewingPatternData = () => $viewingPatterns.get();
 export const setViewingPatternData = (data) => {
   $viewingPatternData.set(JSON.stringify(data));
 };
+
+// Saved patterns are addressed in the URL as #:<id>; the colon can't start a legacy base64 code hash
+const patternHashPrefix = '#:';
+
+export function getPatternIDFromURL() {
+  const { hash } = window.location;
+  return hash.startsWith(patternHashPrefix) ? hash.slice(patternHashPrefix.length) : null;
+}
+
+/**
+ * Mirror the viewing pattern into the URL once it is saved, pushing a history entry when switching away from another
+ * saved pattern. Unsaved patterns leave legacy code hashes alone until their first save, but drop a stale id.
+ * @returns {function} unsubscribe
+ */
+export function syncPatternURL() {
+  return $viewingPatterns.subscribe(({ id }) => {
+    const urlID = getPatternIDFromURL();
+    if (id === urlID) {
+      return;
+    }
+    if (!userPattern.exists(id)) {
+      if (urlID != null) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      return;
+    }
+    const url = patternHashPrefix + id;
+    if (userPattern.exists(urlID)) {
+      history.pushState(null, '', url);
+    } else {
+      history.replaceState(null, '', url);
+    }
+  });
+}
 
 function parsePageNum(page) {
   return isNaN(page) ? 0 : page;
@@ -106,6 +141,25 @@ export function useActivePattern() {
   return useStore($activePattern);
 }
 
+export async function loadAllPatterns() {
+  const codeUpdates = await loadSupasyncData();
+
+  const userPatterns = userPattern.getAll();
+  const updatedPatterns = {};
+  Object.entries(codeUpdates).forEach(([id, code]) => {
+    updatedPatterns[id] = {
+      ...(userPatterns[id] || {
+        id,
+        created_at: Date.now(),
+        collection: patternFilterName.user,
+      }),
+      code,
+    };
+  });
+
+  setUserPatterns({ ...userPatterns, ...updatedPatterns });
+}
+
 export const setLatestCode = (code) => settingsMap.setKey('latestCode', code);
 
 export const defaultCode = '';
@@ -141,6 +195,9 @@ export const userPattern = {
     const userPatterns = this.getAll();
     data = { ...data, id, collection: this.collection };
     setUserPatterns({ ...userPatterns, [id]: data });
+
+    saveSupasyncPattern(id, data);
+
     return { id, data };
   },
   duplicate(data) {
@@ -169,6 +226,8 @@ export const userPattern = {
       setActivePattern(null);
     }
     setUserPatterns(userPatterns);
+    saveSupasyncPattern(id, null);
+
     const viewingPatternData = getViewingPatternData();
     const viewingID = viewingPatternData?.id;
     if (viewingID === id) {
