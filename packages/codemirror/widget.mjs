@@ -2,6 +2,7 @@ import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import { getWidgetID, registerWidgetType } from '@strudel/transpiler';
 import { Pattern } from '@strudel/core';
+import { harmonyWidget } from './harmony.mjs';
 
 export const addWidget = StateEffect.define({
   map: ({ from, to }, change) => {
@@ -13,6 +14,9 @@ export const updateWidgets = (view, widgets) => {
   view.dispatch({ effects: addWidget.of(widgets) });
 };
 
+// widget types drawn inline at the end of their call, on the pattern's line, instead of in a block below it
+const inlineWidgetTypes = new Set(['_plot', '_plot1']);
+
 function getWidgets(widgetConfigs) {
   return (
     widgetConfigs
@@ -22,7 +26,7 @@ function getWidgets(widgetConfigs) {
         return Decoration.widget({
           widget: new BlockWidget(widgetConfig),
           side: 0,
-          block: true,
+          block: !inlineWidgetTypes.has(widgetConfig.type),
         }).range(widgetConfig.to);
       })
   );
@@ -153,6 +157,26 @@ registerWidget('_scope', (id, options = {}, pat) => {
   return pat.tag(id).scope({ ...options, ctx, id });
 });
 
+function getInlineCanvasWidget(id, options) {
+  const canvas = getCanvasWidget(id, options);
+  canvas.style.display = 'inline-block';
+  canvas.style.verticalAlign = 'middle';
+  canvas.style.marginLeft = '0.5em';
+  return canvas;
+}
+
+registerWidget('_plot', (id, options = {}, pat) => {
+  options = { width: 128, height: 32, cycles: 8, ...options };
+  const ctx = getInlineCanvasWidget(id, options).getContext('2d');
+  return pat.plot({ ...options, ctx, id });
+});
+
+registerWidget('_plot1', (id, options = {}, pat) => {
+  options = { width: 128, height: 32, cycles: 8, ...options };
+  const ctx = getInlineCanvasWidget(id, options).getContext('2d');
+  return pat.plot1({ ...options, ctx, id });
+});
+
 registerWidget('_pitchwheel', (id, options = {}, pat) => {
   let _size = options.size || 200;
   options = { width: _size, height: _size, ...options, size: _size / 5 };
@@ -171,4 +195,10 @@ registerWidget('_print', (id, options = {}, pat) => {
   options = { width: 600, height: 100, maxLines: 500, ...options };
   const el = getListWidget(id, options);
   return pat.print({ ...options, el, id });
+});
+
+registerWidget('_harmony', (id, options = {}, pat) => {
+  const el = document.getElementById(id) || document.createElement('div');
+  setWidget(id, el);
+  return harmonyWidget(el, pat, id, options);
 });
