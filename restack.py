@@ -46,23 +46,21 @@ REPLAY = [
     ("rebase", "nm/snippets"),
     ("rebase", "nm/deploy-tweaks"),
 
-    # Features above nm/superdirt carry their own superdough, OSC and SuperDirt pieces; cues registers curves for the dirt-patches orbit filters.
+    # Features above nm/superdirt carry their own superdough, OSC and SuperDirt pieces; cues registers curves for the dirt-patches orbit filters, and aftertouch's touch sender shares the bridge's sendOscFrame.
     ("forward",),
     ("rebase", "nm/plot"),
     ("rebase", "nm/cues"),
+    ("rebase", "nm/aftertouch"),
 
     # nm/vis needs the OSC bridge and plot.
     ("forward",),
     ("rebase", "nm/vis"),
 
-    ("forward",),
-    ("rebase", "nm/aftertouch"),
-
     # nm/linectrl-controls carries the MIDI controller input line (note toggles, cc().cue(), then IN/BIN, deck, session and MIDI learn) and keeps aftertouch's refsChanged calls.
     ("forward",),
     ("rebase", "nm/linectrl-controls"),
 
-    # nm/restack (the restack.py tooling) always sits at the very top of the stack.
+    # nm/restack (the restack.py tooling, plus PLAN.md task list edits so feature branches don't collide on it) always sits at the very top of the stack.
     ("forward",),
     ("rebase", "nm/restack"),
 ]
