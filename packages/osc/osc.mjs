@@ -158,21 +158,17 @@ async function flushTouches() {
   pendingTouches.clear();
   touchFlush = undefined;
   nextTouchFlush = performance.now() + TOUCH_INTERVAL_MS;
-  const ws = await connect();
   for (const [touchid, changes] of touches) {
     convertToDirtUnits(changes);
     const args = Object.entries(changes).filter(([, value]) => isEncodable(value));
-    args.length && ws.send(JSON.stringify({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
+    args.length && (await sendOscFrame({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
   }
 }
 
 // coalesces into at most one message per touch per interval, latest values winning
 export function oscAftertouch(touchid, changes) {
   pendingTouches.set(touchid, { ...pendingTouches.get(touchid), ...changes });
-  touchFlush ??= setTimeout(
-    () => flushTouches().catch((err) => logger(`[osc] ${err.message}`, 'error')),
-    Math.max(0, nextTouchFlush - performance.now()),
-  );
+  touchFlush ??= setTimeout(flushTouches, Math.max(0, nextTouchFlush - performance.now()));
 }
 oscOutput.aftertouch = oscAftertouch;
 superdirtOutput.aftertouch = oscAftertouch;
