@@ -562,6 +562,9 @@ importers:
       '@strudel/codemirror':
         specifier: workspace:*
         version: link:../codemirror
+      '@strudel/linectrl':
+        specifier: workspace:*
+        version: link:../linectrl
       '@strudel/soundfonts':
         specifier: workspace:*
         version: link:../soundfonts
