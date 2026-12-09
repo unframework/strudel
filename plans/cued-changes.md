@@ -81,6 +81,7 @@ $drums: stack(
 
 - A keyboard shortcut that wraps the expression under the cursor in a common fade, such as appending `.mgain(exit4)`.
 - Show `exit` ramps as an emptying arc rather than a filling one.
+- Aftertouch for ramps: a long note (e.g. a 16-bar sample) reads `enter`/`exit` once at its onset, so a fade never progresses while it sounds. Ramps should opt into live rereads (`hap.withLive`, like `IN`) so sounding notes follow the ramp, as a deliberate exception: `sine`, `perlin` and other signals stay frozen at onset. Ramps change without any input, so instead of `refsChanged()` on a message they need a periodic push tick while a ramp is in progress (see [aftertouch](aftertouch.md)).
 
 ## Known limitations
 
