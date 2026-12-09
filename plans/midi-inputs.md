@@ -124,6 +124,34 @@ Blinking used to depend on which alignments the playing sketch queried within th
 - Block-based evaluation (`evaluateBlock`) re-runs only some blocks, so replacing the whole set would drop the others' alignments. Not used for now; a per-label set fixes it later.
 - RADIO could return later as another evaluation-declared kind, replaced the same way: a rule that turns the group's other toggles off at the press stamp, so aligned readers hear the swap on one boundary, and conflicting groups only ever clear toggles.
 
+## Driven controls (idea)
+
+A control can start out automated and be taken over by hand. A signal such as `sine` or `perlin` feeds the control, the hardware follows it (encoder LED rings, motorized faders), and moving the control by hand overrides the signal from then on.
+
+```js
+sine.slow(8).range(.2, .8).drive(XT.ch3.fader)     // name undecided
+$: s("pad").lpf(IN(XT.ch3.fader).rangex(200, 4000))
+```
+
+- The control stays the source of truth and the signal is a second writer next to the hardware. Use sites read a plain `IN`, so it stays visibly a MIDI control that happens to be fed by automation. Signals themselves stay pure.
+- Declared by evaluation like alignments: `drive` registers with the deck between `beginEvaluation()` and `commitEvaluation()`, and a commit replaces the set. Switching to view another sketch without evaluating keeps the automation running; evaluating a sketch that no longer declares it stops it, leaving the control at its last value.
+- Lazy: while automated the control reads `auto(t)`, and only real hardware moves are recorded in the log, so history and alignment work unchanged and the value is defined while stopped.
+- Override belongs to the control and survives re-evaluation, so editing code while holding a fader doesn't snap it back. It ends on an explicit release (button, gesture or idle timeout, undecided) or when no source is declared any more.
+- Returning to automation glides from the held value to `auto(t)` over a few cycles instead of jumping: an `exit`-style crossfade stamped at the release, reusing cue timing.
+- Feedback: `Surface` only sends CC positions on attach today, so following needs CC output from its refresh loop. Motorized faders want throttling (about 10/s and a minimum step), encoders less so.
+- Takeover detection must ignore the device echoing back what was just sent. Faders without motors need soft takeover (ignore the fader until it crosses the automation value) to avoid a jump; the X-TOUCH COMPACT's faders are motorized, so they can follow.
+- Per-control hardware traits (motorized, encoder, button) come from a layout table like [`XT`](xtouch.md).
+
+### Session controls and a shared runtime
+
+`IN`/`BIN` and `enter`/`exit` are the same kind of thing: values over time owned by the page rather than the sketch, with the editor managing their lifecycle (ids, start stamps, widgets) and evaluation declaring what is in use. `Deck` and `CueRun` each carry their own clock, `_syncTransport()` and evaluation hooks, and live rereads of both ramps and driven controls need a periodic tick (see aftertouch for ramps in [cued-changes.md](cued-changes.md#later)). Extract a page-level runtime first, as a refactor with no behaviour change, so those features build on it:
+
+- Transport epoch: one start/stop signal both subscribe to, replacing the two identical `_syncTransport()` checks.
+- Evaluation boundaries: the runtime owns begin/commit, replacing `Deck.beginEvaluation()`/`commitEvaluation()` and `CueRun`'s `arm()` plus `isMinting`. `drive` registers here later.
+- Clock: both readings are offered, since the difference is deliberate. `CueRun` stamps about 0.1 s ahead of the scheduler so a boundary never lands inside already scheduled notes, while `Deck` reads plain `getTime()`.
+- Tick: added with aftertouch for ramps, its first user, rather than designed up front, since rate and when it runs depend on its consumers.
+- Lives in `@strudel/core` beside `cue.mjs` on `nm/cues`, which sits below `nm/linectrl-controls` in the stack, so the deck moves onto it there without reordering branches.
+
 ## Later
 
 - A live list of controls in the controller popover (`cc:12 = 0.43`, a pending BIN change and when it lands), from a `Deck.getControls()` snapshot.
