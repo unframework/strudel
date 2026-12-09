@@ -136,6 +136,9 @@ const midin = () => {
   return (ccNum) => strudel.ref(() => 0); // returns ref with default value 0
 };
 
+// the transpiler rewrites midin(input) into midinWithID(widgetId, input)
+const midinWithID = (id, input) => midin(input);
+
 const midikeys = async () => {
   return () => strudel.silence;
 };
@@ -161,6 +164,7 @@ evalScope(
   */
   {
     midin,
+    midinWithID,
     midikeys,
     sysex,
     // gist,
