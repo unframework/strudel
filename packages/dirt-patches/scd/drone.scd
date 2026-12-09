@@ -23,7 +23,20 @@ var addSynthDef = { |name, wave, numChannels|
 	}).add;
 };
 
-var steer = { |name, voices|
+// knob changes land within smoothing rather than gliding over the event
+var voiceRetouchers = { |synth, touches|
+	var amp = ~amp, overgain = ~overgain;
+	var set = { |args| [synth.nodeID, args ++ [glide: touches[\smoothing]]] };
+	var retouchers = (
+		freq: { |value| set.([freq: value]) },
+		midinote: { |value| set.([freq: value.midicps]) },
+		gain: { |value| set.([level: amp * touches[\gateLevel].(value.max(0) ** 0.25, overgain)]) }
+	);
+	[\fmi, \fmh, \pw, \pan].do { |control| retouchers[control] = { |value| set.([control, value]) } };
+	retouchers
+};
+
+var steer = { |name, voices, touches|
 	var defName = "strudel_%".format(name).asSymbol;
 
 	{ |event|
@@ -32,7 +45,7 @@ var steer = { |name, voices|
 		var args = [
 			freq: ~freq, pw: ~pw ? 0.5, pan: ~pan,
 			fmi: ~fmi ? 0, fmh: ~fmh ? 1, fmWave: fmWaves.indexOf(~fmwave ? \sine) ? 0,
-			level: ~amp * ((~gain.min(2) + ~overgain) ** 4), // dirt_gate's law, linear after strudel-synths
+			level: ~amp * touches[\gateLevel].(~gain, ~overgain), // linear after strudel-synths
 			glide: ~delta, timeout: ~delta * 4, release: ~release ? 6
 		];
 
@@ -45,16 +58,17 @@ var steer = { |name, voices|
 					.onFree { voices.removeAt(key) };
 			};
 		};
+		~touchid !? { touches[\register].(orbit, ~delta, voiceRetouchers.(voices[key], touches)) };
 		true
 	}
 };
 
-{ |dirt|
+{ |dirt, touches|
 	waves.keysValuesDo { |name, wave|
 		var voices = Dictionary.new;
 
 		addSynthDef.(name, wave, dirt.numChannels);
 		dirt.soundLibrary.synthEvents[name].do { |previous| previous[\voices].do(_.release) };
-		dirt.soundLibrary.addSynth(name, (play: steer.(name, voices), voices: voices));
+		dirt.soundLibrary.addSynth(name, (play: steer.(name, voices, touches), voices: voices));
 	};
 }

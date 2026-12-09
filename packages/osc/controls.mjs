@@ -12,12 +12,28 @@ const DIRT_REVERB_MAX_SIZE = 0.95;
 // split on ':' by dirt-patches' duck
 const COLON_LIST_CONTROLS = ['duckorbit', 'duckonset', 'duckattack', 'duckdepth'];
 
+// REPLs sharing a SuperDirt all count touch ids from 0
+const touchSession = Math.random().toString(36).slice(2, 8);
+export const touchKey = (touchid) => `${touchSession}:${touchid}`;
+
 // inverts dirt_reverb's `size.linexp(0, 1, 0.01, 0.98)` loop gain
 export function decayToDirtSize(seconds) {
   const loopGain = Math.pow(10, (-3 * DIRT_REVERB_LOOP_SECONDS) / seconds);
   const depth = loopGain - DIRT_REVERB_MEAN_DEPTH_JITTER;
   if (!(depth > 0.01)) return 0;
   return clamp(Math.log(depth / 0.01) / Math.log(98), 0, DIRT_REVERB_MAX_SIZE);
+}
+
+export function convertToDirtUnits(controls) {
+  if (typeof controls.note !== 'undefined') {
+    if (isNote(controls.note)) {
+      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
+    } else {
+      controls.midinote = parseNumeral(controls.note);
+    }
+  }
+  const roomDecay = controls.roomsize ?? controls.size;
+  roomDecay != null && (controls.size = decayToDirtSize(parseNumeral(roomDecay)));
 }
 
 export function parseControlsFromHap(hap, cps) {
@@ -28,15 +44,7 @@ export function parseControlsFromHap(hap, cps) {
   const controls = { cps, cycle, delta, ...Object.fromEntries(valued) };
   // make sure n and note are numbers
   controls.n && (controls.n = parseNumeral(controls.n));
-  if (typeof controls.note !== 'undefined') {
-    if (isNote(controls.note)) {
-      controls.midinote = noteToMidi(controls.note, controls.octave || 3);
-    } else {
-      controls.midinote = parseNumeral(controls.note);
-    }
-  }
-  const roomDecay = controls.roomsize ?? controls.size;
-  roomDecay != null && (controls.size = decayToDirtSize(parseNumeral(roomDecay)));
+  convertToDirtUnits(controls);
   // speed adjustment for CPS is handled on the DSP side in superdirt and pattern side in Strudel,
   // so we need to undo the adjustment before sending the message to superdirt.
   controls.unit === 'c' && controls.speed != null && (controls.speed = controls.speed / cps);
@@ -48,11 +56,12 @@ export function parseControlsFromHap(hap, cps) {
   }
   const channels = controls.channels;
   channels != undefined && (controls.channels = JSON.stringify(channels));
+  controls.touchid != null && (controls.touchid = touchKey(controls.touchid));
   COLON_LIST_CONTROLS.forEach((key) => Array.isArray(controls[key]) && (controls[key] = controls[key].join(':')));
   return dropUnencodable(controls);
 }
 
-const isEncodable = (value) => Number.isFinite(value) || typeof value === 'string' || typeof value === 'boolean';
+export const isEncodable = (value) => Number.isFinite(value) || typeof value === 'string' || typeof value === 'boolean';
 
 function dropUnencodable(controls) {
   const [encodable, dropped] = [true, false].map((keep) =>

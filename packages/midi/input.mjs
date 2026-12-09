@@ -5,7 +5,7 @@ This program is free software: you can redistribute it and/or modify it under th
 */
 
 import { WebMidi } from 'webmidi';
-import { logger, ref } from '@strudel/core';
+import { logger, ref, refsChanged } from '@strudel/core';
 import { getDevice } from './util.mjs';
 
 /**
@@ -143,6 +143,7 @@ export class MidiInput {
 
     this._saveState(undefined, ccNum, scaled);
     this._saveState(chan, ccNum, scaled);
+    refsChanged();
   }
 
   _loadAllStates() {
