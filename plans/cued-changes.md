@@ -71,6 +71,20 @@ $drums: stack(
 - Waiting: a blinking arc that fills as the boundary approaches. Ramping: the arc shows the ramp's progress. Settled: a dim ring with a checkmark.
 - The widget reads its state from the run's map and never edits the code. It shows the ramp's own timing, so a `.late(2)` after it isn't reflected.
 
+### Life cycle of one cue
+
+A cue is page-level state keyed by its id, like a MIDI control keyed by its number, except that the key is minted on demand and the state lives only in memory. Its parts: the `'#k3x9'` literal in the text, and in `cueRun` the set of ids minted this page session (`_minted`), the minted ids no call has run yet (`_fresh`) and the timing map (`_cues`). The audio reads it through the signal `enter` returns, the widget by id.
+
+1. **Written:** `enter(4, 4)` without an id. Nothing in memory, no widget.
+2. **Minted** while transpiling, only with an editor attached (`isMinting`): the plugin picks an id that is neither in the document nor in `_minted`, adds it to both `_minted` and `_fresh`, passes it to the call in the transpiled code, and records the text insertion in `meta.cueMints`. Without an editor nothing is minted and the call reads as settled for good.
+3. **Armed** when the call runs: `arm()` takes the id out of `_fresh` (it is now claimed) and, if the transport is running, stores `{ armedAt, at, len }`. While stopped nothing is stored and the cue reads as settled for good, which includes the evaluation that starts playback. A call that never runs (dead code, an earlier throw) leaves its id fresh and unused.
+4. **Written into the text** after evaluation: `insertCueIds` inserts claimed ids if the document did not change during the evaluation. Otherwise it warns, the next evaluation mints again, and the old id is left in memory unread. A failed evaluation never gets here, though step 3 may already have stored its timing.
+5. **Live:** the scheduler queries the signal, which reads `get(id)` at each note onset. The `MatchDecorator` finds the literal and the widget reads `get(id)` every frame (waiting, ramping, then settled, where its loop stops). The widget knows nothing about evaluation: it only needs the id that evaluation wrote into the text.
+6. **Re-evaluated:** the literal is there, so nothing is minted, and `arm()` does nothing because the id is no longer fresh. Timing is kept.
+7. **Edited:** a pasted copy shares the timing. Undoing the insertion or deleting the id goes back to step 1. Other undo and redo leaves it alone.
+8. **Transport stops or starts:** the next `_syncTransport()` that notices clears `_cues`. The id stays in the text and in `_minted` but can never be armed again, so it reads as settled until it is deleted.
+9. **Reload, another tab or sketch:** memory is gone and the literal reads as settled.
+
 ### Code
 
 - `packages/core/cue.mjs`: `CueRun`, `enter`, `exit`, the shorthands and `go`.
