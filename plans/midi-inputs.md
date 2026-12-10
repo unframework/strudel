@@ -87,6 +87,21 @@ Each `IN(…)` and `BIN(…)` call gets a small inline widget right after it, sh
 - `linectrl/controls/calls.mjs` reads control calls from the syntax tree and builds the learned edit; `linectrl/controls/editor.mjs` has the widget and view plugin (`controlWidgets`), which the website adds to the main REPL editor with `StateEffect.appendConfig`.
 - `ControllerSession.learn(type, onLearned)` returns a learner handle with `isArmed` and `cancel()`. The widget reads `Deck.value(kind, num)`, so a freshly learned control follows the device before the sketch is evaluated.
 
+### Widgets and evaluation, compared with cues
+
+Control widgets and [cue widgets](cued-changes.md#life-cycle-of-one-cue) both work out from the text what evaluation would read, then look up the same page-level state by key, without going through evaluation.
+
+| | Cue widget | Control widget |
+|---|---|---|
+| Finds calls by | regex for `'#xxxx'` literals | syntax tree, `IN`/`BIN` calls |
+| Key | the id literal | kind from the function name, number from the first argument |
+| Reads | `cueRun.get(id)`, the same lookup the audio does | `deck.value(kind, num)`, the latest value regardless of alignment |
+| Key written by | evaluation, which mints it | the user, or MIDI learn |
+
+- Minting a cue id is a distant cousin of MIDI learn: both write the key of some page-level state into the code. A learned number names a real control and means the same after a reload. A minted id names state that only exists for the current transport run, which matters to cues but is otherwise the same idea of global state under a key.
+- A cue widget never guesses, since evaluation wrote the exact key it used into the text (only a `.late()` after the call is missed). A control widget approximates evaluation: a computed `IN(n)` has no widget, and it shows the latest value rather than what an aligned `BIN` currently plays.
+- Declaration differs too: a cue declares itself once ever, when `arm()` claims its id, while readers declare their alignments on every evaluation.
+
 ## Simplifying control state (done)
 
 The deck used to need sketch-specific registrations: RADIO groups and PUSH buttons had to be registered by evaluation before the deck knew how to apply a message and which lights they owned. Option A was chosen: the deck mirrors the device, with only `IN` (CC value) and `BIN` (note toggle) as primitives.
