@@ -99,7 +99,6 @@ A cue is page-level state keyed by its id, like a MIDI control keyed by its numb
 
 ## Known limitations
 
-- Block evaluation only checks the evaluated block for ids already in use, so a new id could in theory match one in another block (about 1 in 1.7 million per id).
 - If an evaluation fails after transpiling, its minted ids are never written and simply go unused.
 - Destructured declarations (`const { enter } = …`) are not seen as shadowing, so references to them get an id.
 - On long lines the widget can wrap onto its own line.
@@ -112,4 +111,3 @@ A cue is page-level state keyed by its id, like a MIDI control keyed by its numb
 4. Use a bare `enter8` in a fresh call: it becomes `enter8('#…')` and the arc tracks an 8-cycle ramp.
 5. Start a ramp, then stop before it finishes and start again: the ramp reads as settled right away.
 6. Undo the id insertion and evaluate: a new id is minted and the ramp starts again.
-7. Evaluate a block with `enter` with block-based evaluation enabled: the id lands in the right call.
