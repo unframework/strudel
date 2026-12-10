@@ -148,7 +148,7 @@ $: s("pad").lpf(IN(XT.ch3.fader).rangex(200, 4000))
 ```
 
 - The control stays the source of truth and the signal is a second writer next to the hardware. Use sites read a plain `IN`, so it stays visibly a MIDI control that happens to be fed by automation. Signals themselves stay pure.
-- Declared by evaluation like alignments: `drive` registers with the deck between `beginEvaluation()` and `commitEvaluation()`, and a commit replaces the set. Switching to view another sketch without evaluating keeps the automation running; evaluating a sketch that no longer declares it stops it, leaving the control at its last value.
+- Declared by evaluation like alignments: `drive` registers with the deck during an evaluation through the evaluation hooks, and a commit replaces the set. Switching to view another sketch without evaluating keeps the automation running; evaluating a sketch that no longer declares it stops it, leaving the control at its last value.
 - Lazy: while automated the control reads `auto(t)`, and only real hardware moves are recorded in the log, so history and alignment work unchanged and the value is defined while stopped.
 - Override belongs to the control and survives re-evaluation, so editing code while holding a fader doesn't snap it back. It ends on an explicit release (button, gesture or idle timeout, undecided) or when no source is declared any more.
 - Returning to automation glides from the held value to `auto(t)` over a few cycles instead of jumping: an `exit`-style crossfade stamped at the release, reusing cue timing.
@@ -156,15 +156,24 @@ $: s("pad").lpf(IN(XT.ch3.fader).rangex(200, 4000))
 - Takeover detection must ignore the device echoing back what was just sent. Faders without motors need soft takeover (ignore the fader until it crosses the automation value) to avoid a jump; the X-TOUCH COMPACT's faders are motorized, so they can follow.
 - Per-control hardware traits (motorized, encoder, button) come from a layout table like [`XT`](xtouch.md).
 
-### Session controls and a shared runtime
+### Session controls: page, run and evaluation scopes
 
-`IN`/`BIN` and `enter`/`exit` are the same kind of thing: values over time owned by the page rather than the sketch, with the editor managing their lifecycle (ids, start stamps, widgets) and evaluation declaring what is in use. `Deck` and `CueRun` each carry their own clock, `_syncTransport()` and evaluation hooks, and live rereads of both ramps and driven controls need a periodic tick (see aftertouch for ramps in [cued-changes.md](cued-changes.md#later)). Extract a page-level runtime first, as a refactor with no behaviour change, so those features build on it:
+`IN`/`BIN` and `enter`/`exit` are the same kind of thing: values over time owned by the page rather than the sketch, kept under a key that the code names (a control number, a cue id), with the editor showing them by key (see [widgets and evaluation](#widgets-and-evaluation-compared-with-cues)). Their state lives in three scopes:
 
-- Transport epoch: one start/stop signal both subscribe to, replacing the two identical `_syncTransport()` checks.
-- Evaluation boundaries: the runtime owns begin/commit, replacing `Deck.beginEvaluation()`/`commitEvaluation()` and `CueRun`'s `arm()` plus `isMinting`. `drive` registers here later.
-- Clock: both readings are offered, since the difference is deliberate. `CueRun` stamps about 0.1 s ahead of the scheduler so a boundary never lands inside already scheduled notes, while `Deck` reads plain `getTime()`.
-- Tick: added with aftertouch for ramps, its first user, rather than designed up front, since rate and when it runs depend on its consumers.
-- Lives in `@strudel/core` beside `cue.mjs` on `nm/cues`, which sits below `nm/linectrl-controls` in the stack, so the deck moves onto it there without reordering branches.
+| Scope | Lives for | Examples | Provided by |
+|---|---|---|---|
+| Page | across evaluations, runs and reloads | control values (persisted by the deck) | each owner |
+| Run | one uninterrupted cycle timeline | cue timings, stamps in the control logs | transport epoch in core |
+| Evaluation | from one successful evaluation to the next | aligned readers, later drivers | evaluation hooks in core |
+
+Rather than one shared runtime object, core gains the two missing pieces, a transport surface (epoch, clock, alignment) and evaluation hooks, each where its facts already live. Live rereads of ramps and driven controls will also need a periodic tick, which can join these later.
+
+- Transport epoch: today `Deck` and `CueRun` each poll `getIsStarted()` in `_syncTransport()` and reset when it differs from their last read, so a stop and start with no read in between goes unseen. Cues are exposed to this, since nothing reads them while stopped. The cycle timeline can also restart without a toggle: with the MIDI clock follower, a Start while running or a Song Position Pointer bumps the follower's `generation` and the cyclist re-anchors. So the epoch means "the timeline restarted": the cyclist bumps one counter in `schedulerState.mjs` on start/stop and on a new clock generation, and consumers reset when it differs from the one they stored. The internal scheduler and the clock follower produce it; cues, the deck and later the tick consume it.
+- Clock and alignment: core also offers both readings, since the difference is deliberate (`CueRun` stamps about 0.1 s ahead of the scheduler so a boundary never lands inside already scheduled notes, `Deck` reads plain `getTime()`), and one boundary helper in place of `nextBoundary` in `cue.mjs` and its copy in `linectrl/controls/log.mjs`.
+- Evaluation hooks: core `repl.evaluate` calls registered `begin` where `beforeEval` runs and `commit` only after the pattern is set, replacing the website calling `deck.beginEvaluation()`/`commitEvaluation()` from its `beforeEval`/`afterEval`. The deck registers once in `rig.mjs`.
+- Only evaluation-scoped state needs the hooks: something outside the sketch acts on "what the current sketch declares" (the surface blinking LEDs, later automation following `drive`), and a call that stops running can't say so, so the set is collected over one evaluation and swapped whole. Writers depend on it more than readers: a missing reader leaves an LED blinking, a missing writer would leave automation running.
+- Cues are run-scoped and don't use the hooks: `arm()` claims an id once, deleting the call cancels nothing, and their widgets follow the text. Cancelling a pending `enter` when its call is removed would make them evaluation-scoped too. `isMinting` stays as it is, meaning an editor is attached.
+- Lives in `@strudel/core` on `nm/cues`, which sits above `nm/midi` (the clock follower) and below `nm/linectrl-controls` in the stack, so cues move onto it there and the deck follows without reordering branches. Catching unseen restarts changes behaviour, so it gets tests for stop/start with no read in between and for a clock jump while running.
 
 ## Later
 
