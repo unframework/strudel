@@ -11,7 +11,6 @@ import {
   exit4,
   gain,
   go,
-  nextBoundary,
   s,
   sequence,
   setCpsFunc,
@@ -19,8 +18,32 @@ import {
   setTime,
 } from '../index.mjs';
 
+// a new run whenever the transport starts, like the scheduler
+function createClock(cycle) {
+  let current = cycle;
+  let run = cycle === null ? null : new AbortController();
+  return {
+    get cycle() {
+      return current;
+    },
+    set cycle(next) {
+      if ((next === null) !== (current === null)) {
+        run?.abort();
+        run = next === null ? null : new AbortController();
+      }
+      current = next;
+    },
+    restart() {
+      run.abort();
+      run = new AbortController();
+    },
+    now: () => current,
+    run: () => run?.signal ?? null,
+  };
+}
+
 function createRun(randoms = [0.1, 0.2, 0.3]) {
-  const clock = { cycle: 10.5, now: () => clock.cycle };
+  const clock = createClock(10.5);
   let i = 0;
   const run = new CueRun(clock, () => randoms[i++ % randoms.length]);
   return { run, clock };
@@ -71,17 +94,26 @@ describe('CueRun', () => {
 
     expect(run.get(id)).toBe(SETTLED);
   });
-});
 
-describe('nextBoundary', () => {
-  it('rounds up to a multiple of align', () => {
-    expect(nextBoundary(10.5, 4)).toBe(12);
-    expect(nextBoundary(12, 4)).toBe(12);
-    expect(nextBoundary(0.3, 0.5)).toBe(0.5);
+  it('drops pending changes when the transport restarts unseen', () => {
+    const { run, clock } = createRun();
+    const id = run.mint(new Set());
+    run.arm(id, 1, 0);
+
+    clock.cycle = null;
+    clock.cycle = 0.2;
+
+    expect(run.get(id)).toBe(SETTLED);
   });
 
-  it('starts right away with align 0', () => {
-    expect(nextBoundary(10.5, 0)).toBe(10.5);
+  it('drops pending changes when the clock jumps while running', () => {
+    const { run, clock } = createRun();
+    const id = run.mint(new Set());
+    run.arm(id, 1, 4);
+
+    clock.restart();
+
+    expect(run.get(id)).toBe(SETTLED);
   });
 });
 

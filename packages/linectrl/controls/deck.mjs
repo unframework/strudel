@@ -8,14 +8,14 @@ export class Deck {
   /**
    * Loads stored control values
    * @param {object} storage `load()` and `save(values)` of the control key → value map
-   * @param {object} clock `now()` returns the current cycle, null while the transport is stopped
+   * @param {object} clock `now()` returns the current cycle and `run()` the run signal, both null while stopped
    */
   constructor(storage, clock) {
     this._storage = storage;
     this._clock = clock;
 
     this._controls = new Map();
-    this._wasStarted = false;
+    this._run = null;
 
     for (const [key, value] of Object.entries(storage.load())) {
       const [kind, num] = key.split(':');
@@ -41,7 +41,7 @@ export class Deck {
       signal.addEventListener('abort', () => subscriptions.delete(subscription), { once: true });
     }
     return (cycle) => {
-      this._syncTransport();
+      this._syncRun();
       return log.valueAt(cycle, align);
     };
   }
@@ -51,7 +51,7 @@ export class Deck {
    * @returns {number | null} current cycle, null while the transport is stopped
    */
   now() {
-    return this._syncTransport();
+    return this._syncRun();
   }
 
   /**
@@ -80,7 +80,7 @@ export class Deck {
    * @returns {boolean} whether a declared alignment has yet to hear the latest change
    */
   isPending(kind, num) {
-    const now = this._syncTransport();
+    const now = this._syncRun();
     const control = this._controls.get(controlKey(kind, num));
     if (now === null || !control) {
       return false;
@@ -97,7 +97,7 @@ export class Deck {
    * @returns {void}
    */
   receive(type, num, value) {
-    const now = this._syncTransport();
+    const now = this._syncRun();
     if (type === 'noteoff') {
       return;
     }
@@ -131,17 +131,16 @@ export class Deck {
   }
 
   /**
-   * Cycle position restarts with the transport, so pending changes settle on every start/stop
+   * Cycle position restarts with the run, so pending changes settle whenever it ends
    * @returns {number | null} the current cycle
    */
-  _syncTransport() {
-    const now = this._clock.now();
-    const isStarted = now !== null;
-    if (isStarted !== this._wasStarted) {
+  _syncRun() {
+    const run = this._clock.run();
+    if (run !== this._run) {
       this._controls.forEach(({ log }) => log.collapse());
-      this._wasStarted = isStarted;
+      this._run = run;
     }
-    return now;
+    return this._clock.now();
   }
 
   /**

@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Cyclist, getRunSignal, nextBoundary, restartRun, setIsStarted } from '../index.mjs';
+
+describe('nextBoundary', () => {
+  it('rounds up to a multiple of align', () => {
+    expect(nextBoundary(10.5, 4)).toBe(12);
+    expect(nextBoundary(12, 4)).toBe(12);
+    expect(nextBoundary(0.3, 0.5)).toBe(0.5);
+  });
+
+  it('starts right away with align 0', () => {
+    expect(nextBoundary(10.5, 0)).toBe(10.5);
+  });
+});
+
+describe('run signal', () => {
+  afterEach(() => setIsStarted(false));
+
+  it('lasts from start to stop', () => {
+    expect(getRunSignal()).toBe(null);
+    setIsStarted(true);
+    const run = getRunSignal();
+    expect(run.aborted).toBe(false);
+
+    setIsStarted(false);
+    expect(run.aborted).toBe(true);
+    expect(getRunSignal()).toBe(null);
+  });
+
+  it('is new after a stop and start with no read in between', () => {
+    setIsStarted(true);
+    const run = getRunSignal();
+    setIsStarted(false);
+    setIsStarted(true);
+    expect(getRunSignal()).not.toBe(run);
+    expect(getRunSignal().aborted).toBe(false);
+  });
+
+  it('restarts only while started', () => {
+    restartRun();
+    expect(getRunSignal()).toBe(null);
+
+    setIsStarted(true);
+    const run = getRunSignal();
+    restartRun();
+    expect(run.aborted).toBe(true);
+    expect(getRunSignal().aborted).toBe(false);
+  });
+});
+
+describe('Cyclist following an external clock', () => {
+  it('restarts when the clock jumps while running', () => {
+    const onRestart = vi.fn();
+    const source = {
+      cps: 1,
+      generation: 0,
+      cycleAt: (time) => time,
+      timeAt: (cycle) => cycle,
+      isRunning: () => true,
+    };
+    const cyclist = new Cyclist({ getTime: () => 4, onRestart, setInterval, clearInterval });
+    cyclist.pattern = { queryArc: () => [] };
+    cyclist.setClockSource(source);
+
+    cyclist.externalTick(4, 0.05, 4);
+    cyclist.externalTick(4.05, 0.05, 4);
+    expect(onRestart).toHaveBeenCalledTimes(1);
+
+    source.generation++;
+    cyclist.externalTick(4.1, 0.05, 4);
+    expect(onRestart).toHaveBeenCalledTimes(2);
+  });
+});

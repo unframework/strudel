@@ -1,12 +1,4 @@
-/**
- * The cycle a change stamped at `stamp` is heard at, for a reader aligned to `align` cycles
- * @param {number} stamp
- * @param {number} align 0 for immediate
- * @returns {number}
- */
-export function alignStamp(stamp, align) {
-  return align > 0 ? Math.ceil(stamp / align) * align : stamp;
-}
+import { nextBoundary } from '@strudel/core';
 
 /**
  * Value history of one control, stamped in cycles. Alignment is applied at read time, so the
@@ -70,7 +62,7 @@ export class ControlLog {
   valueAt(cycle, align) {
     for (let i = this.events.length - 1; i >= 0; i--) {
       const event = this.events[i];
-      if (alignStamp(event.stamp, align) <= cycle) {
+      if (nextBoundary(event.stamp, align) <= cycle) {
         return event.value;
       }
     }

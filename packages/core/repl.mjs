@@ -7,6 +7,7 @@ import { errorLogger, logger, register, Pattern, isPattern, silence, stack } fro
 import {
   setClockSourceFunc,
   setCpsFunc,
+  restartRun,
   setIsStarted,
   setPattern as exposeSchedulerPattern,
   setTime,
@@ -96,6 +97,7 @@ export function repl({
         reset_state();
       }
     },
+    onRestart: restartRun,
     setInterval,
     clearInterval,
     beforeStart,

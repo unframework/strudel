@@ -1,4 +1,4 @@
-import { getIsStarted, getTime } from '@strudel/core';
+import { getPlayingCycle, getRunSignal } from '@strudel/core';
 import { Deck } from './deck.mjs';
 import { ControllerSession } from './session.mjs';
 import { Surface } from './surface.mjs';
@@ -6,7 +6,7 @@ import { Surface } from './surface.mjs';
 const CHANNEL = 1;
 const STORAGE_KEY = 'linectrl-controls';
 
-const clock = { now: () => (getIsStarted() ? getTime() : null) };
+const clock = { now: getPlayingCycle, run: getRunSignal };
 
 function createStorage() {
   if (typeof localStorage === 'undefined') {

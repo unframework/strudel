@@ -1,13 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { ControlLog, alignStamp } from '../controls/log.mjs';
+import { ControlLog } from '../controls/log.mjs';
 import { Deck } from '../controls/deck.mjs';
 import { Surface, lightFor } from '../controls/surface.mjs';
 import { beginEvaluation, deck, endEvaluation } from '../controls/rig.mjs';
 import { BIN, IN } from '../controls/index.mjs';
 import { s, setIsStarted, setTime } from '@strudel/core';
 
+// a new run whenever the transport starts, like the scheduler
+function createClock(cycle) {
+  let current = cycle;
+  let run = cycle === null ? null : new AbortController();
+  return {
+    get cycle() {
+      return current;
+    },
+    set cycle(next) {
+      if ((next === null) !== (current === null)) {
+        run?.abort();
+        run = next === null ? null : new AbortController();
+      }
+      current = next;
+    },
+    restart() {
+      run.abort();
+      run = new AbortController();
+    },
+    now: () => current,
+    run: () => run?.signal ?? null,
+  };
+}
+
 function createDeck(stored = {}) {
-  const clock = { cycle: 0, now: () => clock.cycle };
+  const clock = createClock(0);
   const storage = { values: stored, load: () => storage.values, save: (values) => (storage.values = values) };
   const sent = [];
   const output = {
@@ -19,13 +43,6 @@ function createDeck(stored = {}) {
 }
 
 describe('ControlLog', () => {
-  it('aligns stamps up to the next boundary', () => {
-    expect(alignStamp(3.2, 0)).toBe(3.2);
-    expect(alignStamp(3.2, 0.5)).toBe(3.5);
-    expect(alignStamp(3.2, 1)).toBe(4);
-    expect(alignStamp(4, 1)).toBe(4);
-  });
-
   it('reads the same history immediately or aligned', () => {
     const log = new ControlLog(0);
     log.record(3.2, 0.7);
@@ -127,6 +144,26 @@ describe('Deck', () => {
     expect(read(0)).toBe(1);
     clock.cycle = 0;
     expect(read(0.5)).toBe(1);
+  });
+
+  it('settles pending changes when the transport restarts unseen', () => {
+    const { deck, clock } = createDeck();
+    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    clock.cycle = 7.5;
+    deck.receive('noteon', 1, 127);
+    clock.cycle = null;
+    clock.cycle = 0;
+    expect(read(0.5)).toBe(1);
+  });
+
+  it('settles pending changes when the clock jumps while running', () => {
+    const { deck, clock } = createDeck();
+    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    clock.cycle = 7.5;
+    deck.receive('noteon', 1, 127);
+    clock.restart();
+    clock.cycle = 2.5;
+    expect(read(2.5)).toBe(1);
   });
 
   it('restores and persists values, dropping unknown keys', () => {

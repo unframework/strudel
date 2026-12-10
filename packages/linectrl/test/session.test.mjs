@@ -32,7 +32,7 @@ function createFakeInput(device) {
 
 function createSession(stored = {}) {
   const storage = { load: () => stored, save: () => {} };
-  const clock = { now: () => null };
+  const clock = { now: () => null, run: () => null };
   const deck = new Deck(storage, clock);
   const surface = new Surface(deck, clock, 1);
   const inputs = [];
