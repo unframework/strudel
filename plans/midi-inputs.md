@@ -136,7 +136,6 @@ Blinking used to depend on which alignments the playing sketch queried within th
 - A button is pending while any declared alignment for it has not yet heard the latest change. Pruning keeps history back to the longest declared alignment, so an alignment that a re-evaluation newly lengthens can find older history gone, which is acceptable.
 - Bookkeeping and rendering split: the deck keeps the logs and the declared set and answers `nums(kind)`, `value(kind, num)` and `isPending(kind, num)`, while `Surface` owns the output, fader restore, the refresh timer, the sent-velocity cache and the beat pulse, and asks the deck for each note's state. Pruning happens on each recorded change.
 - Evaluation is the only source; the editor syntax tree does not declare anything. Between evaluations the hardware may behave slightly out of step with the code, which is fine.
-- Block-based evaluation (`evaluateBlock`) re-runs only some blocks, so replacing the whole set would drop the others' alignments. Not used for now; a per-label set fixes it later.
 - RADIO could return later as another evaluation-declared kind, replaced the same way: a rule that turns the group's other toggles off at the press stamp, so aligned readers hear the swap on one boundary, and conflicting groups only ever clear toggles.
 
 ## Driven controls (idea)
