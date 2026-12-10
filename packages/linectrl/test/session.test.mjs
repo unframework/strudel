@@ -66,7 +66,7 @@ describe('ControllerSession', () => {
 
   it('feeds incoming messages to the deck', async () => {
     const { session, deck, inputs } = createSession();
-    const read = deck.reader('note', 36, 0);
+    const read = deck.reader('note', 36, 0, AbortSignal.abort());
     await session.setDevice('X-TOUCH');
     inputs[0].press(36);
     expect(read(0)).toBe(1);
@@ -91,7 +91,7 @@ describe('ControllerSession', () => {
 
   it('learns the next message of a type and still feeds it to the deck', async () => {
     const { session, deck, inputs } = createSession();
-    const read = deck.reader('note', 36, 0);
+    const read = deck.reader('note', 36, 0, AbortSignal.abort());
     await session.setDevice('X-TOUCH');
     const learned = [];
     const learner = session.learn('noteon', (num) => learned.push(num));
@@ -130,7 +130,7 @@ describe('ControllerSession', () => {
 
   it('closes the old input when switching devices', async () => {
     const { session, deck, surface, inputs } = createSession();
-    const read = deck.reader('note', 36, 0);
+    const read = deck.reader('note', 36, 0, AbortSignal.abort());
     await session.setDevice('A');
     inputs[0].setConnected(true);
     await session.setDevice('B');

@@ -267,16 +267,19 @@ export function repl({
     });
   };
 
+  let liveEvaluation = new AbortController();
+
   const evaluate = async (code, autostart = true, shouldHush = true) => {
     if (!code) {
       throw new Error('no code to evaluate');
     }
+    const evaluation = new AbortController();
     try {
       updateState({ code, pending: true });
       await injectPatternMethods();
       setTime(() => scheduler.now()); // TODO: refactor?
       setClockTime(() => scheduler.getTime()); // TODO: refactor?
-      await beforeEval?.({ code });
+      await beforeEval?.({ code, signal: evaluation.signal });
       allTransforms = []; // reset all transforms
       shouldHush && hush();
 
@@ -320,6 +323,8 @@ export function repl({
 
       logger(`[eval] code updated`);
       pattern = await setPattern(pattern, autostart);
+      liveEvaluation.abort();
+      liveEvaluation = evaluation;
       updateState({
         miniLocations: meta?.miniLocations || [],
         widgets: meta?.widgets || [],
@@ -334,6 +339,9 @@ export function repl({
       afterEval?.({ code, pattern, meta });
       return pattern;
     } catch (err) {
+      if (evaluation !== liveEvaluation) {
+        evaluation.abort();
+      }
       logger(`[eval] error: ${err.message}`, 'error');
       console.error(err);
       updateState({ evalError: err, pending: false });

@@ -2,7 +2,7 @@ import { ControlLog } from './log.mjs';
 
 /**
  * Mirror of the device shared by every sketch: each CC's latest value (`cc:12`) and a toggle per
- * button (`note:36`), persisted to storage, plus the alignments the last evaluation reads them with.
+ * button (`note:36`), persisted to storage, plus the alignments that live evaluations read them with.
  */
 export class Deck {
   /**
@@ -15,7 +15,6 @@ export class Deck {
     this._clock = clock;
 
     this._controls = new Map();
-    this._declaring = null;
     this._wasStarted = false;
 
     for (const [key, value] of Object.entries(storage.load())) {
@@ -27,37 +26,19 @@ export class Deck {
   }
 
   /**
-   * Start collecting the alignments of readers created by an evaluation.
-   */
-  beginEvaluation() {
-    this._declaring = new Map();
-  }
-
-  /**
-   * Replace the declared alignments with those collected since `beginEvaluation`.
-   */
-  commitEvaluation() {
-    if (!this._declaring) {
-      return;
-    }
-    for (const [key, control] of this._controls) {
-      control.alignments = this._declaring.get(key) ?? new Set();
-    }
-    this._declaring = null;
-  }
-
-  /**
-   * A reader for one control, declaring its alignment when called during an evaluation
+   * A reader for one control, declaring its alignment until the signal aborts
    * @param {'cc' | 'note'} kind
    * @param {number} num CC or note number
    * @param {number} align cycles to align changes to, 0 for immediate
+   * @param {AbortSignal} signal lifetime of the declaration, already aborted to declare nothing
    * @returns {function(number): number} cycle → value
    */
-  reader(kind, num, align) {
-    const { log } = this._ensureControl(kind, num);
-    const key = controlKey(kind, num);
-    if (this._declaring) {
-      this._declaring.set(key, (this._declaring.get(key) ?? new Set()).add(align));
+  reader(kind, num, align, signal) {
+    const { log, subscriptions } = this._ensureControl(kind, num);
+    if (!signal.aborted) {
+      const subscription = { align };
+      subscriptions.add(subscription);
+      signal.addEventListener('abort', () => subscriptions.delete(subscription), { once: true });
     }
     return (cycle) => {
       this._syncTransport();
@@ -104,8 +85,8 @@ export class Deck {
     if (now === null || !control) {
       return false;
     }
-    const { log, alignments } = control;
-    return [...alignments].some((align) => log.valueAt(now, align) !== log.value);
+    const { log, subscriptions } = control;
+    return [...subscriptions].some(({ align }) => log.valueAt(now, align) !== log.value);
   }
 
   /**
@@ -121,7 +102,7 @@ export class Deck {
       return;
     }
 
-    const { log, alignments } = this._ensureControl(type === 'cc' ? 'cc' : 'note', num);
+    const { log, subscriptions } = this._ensureControl(type === 'cc' ? 'cc' : 'note', num);
     const next = type === 'cc' ? value / 127 : 1 - log.value;
     if (next === log.value) {
       return;
@@ -129,7 +110,7 @@ export class Deck {
     if (now === null) {
       log.reset(next);
     } else {
-      log.prune(now - Math.max(0, ...alignments) - 1);
+      log.prune(now - Math.max(0, ...[...subscriptions].map(({ align }) => align)) - 1);
       log.record(now, next);
     }
     this._save();
@@ -139,12 +120,12 @@ export class Deck {
    * The control's entry, created at 0 on first use
    * @param {'cc' | 'note'} kind
    * @param {number} num
-   * @returns {{ kind: string, num: number, log: ControlLog, alignments: Set<number> }}
+   * @returns {{ kind: string, num: number, log: ControlLog, subscriptions: Set<{ align: number }> }}
    */
   _ensureControl(kind, num) {
     const key = controlKey(kind, num);
     if (!this._controls.has(key)) {
-      this._controls.set(key, { kind, num, log: new ControlLog(0), alignments: new Set() });
+      this._controls.set(key, { kind, num, log: new ControlLog(0), subscriptions: new Set() });
     }
     return this._controls.get(key);
   }

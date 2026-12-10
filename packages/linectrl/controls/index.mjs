@@ -1,5 +1,5 @@
 import { Hap, Pattern } from '@strudel/core';
-import { deck } from './rig.mjs';
+import { deck, getEvaluationSignal } from './rig.mjs';
 
 function controlPattern(kind, num, align) {
   if (!Number.isInteger(num) || num < 0 || num > 127) {
@@ -8,7 +8,7 @@ function controlPattern(kind, num, align) {
   if (!(align >= 0)) {
     throw new Error(`[linectrl] expected alignment in cycles >= 0, got ${align}`);
   }
-  const read = deck.reader(kind, num, align);
+  const read = deck.reader(kind, num, align, getEvaluationSignal());
   return new Pattern((state) => {
     const cycle = Number(state.span.begin);
     const hap = new Hap(undefined, state.span, read(cycle));

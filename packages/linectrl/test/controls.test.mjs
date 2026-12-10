@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ControlLog, alignStamp } from '../controls/log.mjs';
 import { Deck } from '../controls/deck.mjs';
 import { Surface, lightFor } from '../controls/surface.mjs';
-import { deck } from '../controls/rig.mjs';
+import { beginEvaluation, deck, endEvaluation } from '../controls/rig.mjs';
 import { BIN, IN } from '../controls/index.mjs';
-import { s } from '@strudel/core';
+import { s, setIsStarted, setTime } from '@strudel/core';
 
 function createDeck(stored = {}) {
   const clock = { cycle: 0, now: () => clock.cycle };
@@ -68,7 +68,7 @@ describe('lightFor', () => {
 describe('Deck', () => {
   it('maps CC to 0-1 values', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('cc', 12, 0);
+    const read = deck.reader('cc', 12, 0, AbortSignal.abort());
     clock.cycle = 1.2;
     deck.receive('cc', 12, 127);
     expect(read(1.25)).toBe(1);
@@ -78,7 +78,7 @@ describe('Deck', () => {
 
   it('toggles a button on the next bar, and a second press before it cancels', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1);
+    const read = deck.reader('note', 1, 1, AbortSignal.abort());
     clock.cycle = 2.3;
     deck.receive('noteon', 1, 127);
     deck.receive('noteoff', 1, 0);
@@ -91,8 +91,8 @@ describe('Deck', () => {
 
   it('lets readers with different alignments hear the same press', () => {
     const { deck, clock } = createDeck();
-    const now = deck.reader('note', 1, 0);
-    const nextBar = deck.reader('note', 1, 1);
+    const now = deck.reader('note', 1, 0, AbortSignal.abort());
+    const nextBar = deck.reader('note', 1, 1, AbortSignal.abort());
     clock.cycle = 2.3;
     deck.receive('noteon', 1, 127);
     expect(now(2.4)).toBe(1);
@@ -111,7 +111,7 @@ describe('Deck', () => {
 
   it('applies input immediately while the transport is stopped', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1);
+    const read = deck.reader('note', 1, 1, AbortSignal.abort());
     clock.cycle = null;
     deck.receive('noteon', 1, 127);
     clock.cycle = 0.1;
@@ -120,7 +120,7 @@ describe('Deck', () => {
 
   it('settles pending changes when the transport restarts', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1);
+    const read = deck.reader('note', 1, 1, AbortSignal.abort());
     clock.cycle = 7.5;
     deck.receive('noteon', 1, 127);
     clock.cycle = null;
@@ -131,40 +131,48 @@ describe('Deck', () => {
 
   it('restores and persists values, dropping unknown keys', () => {
     const { deck, clock, storage } = createDeck({ 'cc:12': 0.5, 'note:3': 1, 'radio:3,4': 1 });
-    expect(deck.reader('cc', 12, 0)(0)).toBe(0.5);
+    expect(deck.reader('cc', 12, 0, AbortSignal.abort())(0)).toBe(0.5);
     expect(deck.value('note', 3)).toBe(1);
     clock.cycle = 1;
     deck.receive('noteon', 3, 127);
     expect(storage.values).toEqual({ 'cc:12': 0.5, 'note:3': 0 });
   });
 
-  it('declares the alignments read during a successful evaluation', () => {
+  it('declares alignments until their signal aborts', () => {
     const { deck, clock } = createDeck();
-    deck.beginEvaluation();
-    deck.reader('note', 4, 4);
-    deck.commitEvaluation();
+    const first = new AbortController();
+    deck.reader('note', 4, 4, first.signal);
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
     expect(deck.isPending('note', 4)).toBe(true);
 
-    deck.beginEvaluation();
-    deck.reader('note', 4, 0);
+    const second = new AbortController();
+    deck.reader('note', 4, 0, second.signal);
     expect(deck.isPending('note', 4)).toBe(true);
-    deck.commitEvaluation();
+    first.abort();
     expect(deck.isPending('note', 4)).toBe(false);
+  });
+
+  it('keeps an alignment declared again under a later signal', () => {
+    const { deck, clock } = createDeck();
+    const first = new AbortController();
+    deck.reader('note', 4, 4, first.signal);
+    deck.reader('note', 4, 4, new AbortController().signal);
+    first.abort();
+    clock.cycle = 1.2;
+    deck.receive('noteon', 4, 127);
+    expect(deck.isPending('note', 4)).toBe(true);
   });
 
   it('keeps an evaluation-time boundary for readers made by a later evaluation', () => {
     const { deck, clock } = createDeck();
-    deck.beginEvaluation();
-    deck.reader('note', 4, 4);
-    deck.commitEvaluation();
+    const first = new AbortController();
+    deck.reader('note', 4, 4, first.signal);
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
 
-    deck.beginEvaluation();
-    const read = deck.reader('note', 4, 4);
-    deck.commitEvaluation();
+    const read = deck.reader('note', 4, 4, new AbortController().signal);
+    first.abort();
     expect(read(3.9)).toBe(0);
     expect(read(4)).toBe(1);
     expect(deck.isPending('note', 4)).toBe(true);
@@ -172,9 +180,7 @@ describe('Deck', () => {
 
   it('keeps declared alignments while the transport is stopped', () => {
     const { deck, clock } = createDeck();
-    deck.beginEvaluation();
-    deck.reader('note', 4, 1);
-    deck.commitEvaluation();
+    deck.reader('note', 4, 1, new AbortController().signal);
     clock.cycle = null;
     deck.receive('noteon', 4, 127);
     expect(deck.isPending('note', 4)).toBe(false);
@@ -184,9 +190,9 @@ describe('Deck', () => {
     expect(deck.isPending('note', 4)).toBe(true);
   });
 
-  it('ignores readers made outside an evaluation', () => {
+  it('ignores readers made under an aborted signal', () => {
     const { deck, clock } = createDeck();
-    deck.reader('note', 4, 1);
+    deck.reader('note', 4, 1, AbortSignal.abort());
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
     expect(deck.isPending('note', 4)).toBe(false);
@@ -208,10 +214,9 @@ describe('Surface', () => {
 
   it('pulses a light until its longest declared alignment hears the change', () => {
     const { deck, surface, clock, sent, output } = createDeck();
-    deck.beginEvaluation();
-    deck.reader('note', 4, 0);
-    deck.reader('note', 4, 1);
-    deck.commitEvaluation();
+    const evaluation = new AbortController();
+    deck.reader('note', 4, 0, evaluation.signal);
+    deck.reader('note', 4, 1, evaluation.signal);
     clock.cycle = 1.05;
     surface.attach(output);
     deck.receive('noteon', 4, 127);
@@ -258,5 +263,23 @@ describe('IN and BIN', () => {
     const [hap] = s('bd').gain(BIN(36)).queryArc(0, 1);
     deck.receive('noteon', 36, 127);
     expect(hap.live.read().gain).toBe(1 - hap.value.gain);
+  });
+
+  it('declares their alignment only during an evaluation', () => {
+    setIsStarted(true);
+    setTime(() => 0.2);
+    const evaluation = new AbortController();
+    beginEvaluation(evaluation.signal);
+    BIN(37, 1);
+    endEvaluation();
+    BIN(38, 1);
+    deck.receive('noteon', 37, 127);
+    deck.receive('noteon', 38, 127);
+    expect(deck.isPending('note', 37)).toBe(true);
+    expect(deck.isPending('note', 38)).toBe(false);
+
+    evaluation.abort();
+    expect(deck.isPending('note', 37)).toBe(false);
+    setIsStarted(false);
   });
 });

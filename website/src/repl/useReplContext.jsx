@@ -21,7 +21,7 @@ import {
 import { setVersionDefaultsFrom } from './util.mjs';
 import { StrudelMirror, defaultSettings } from '@strudel/codemirror';
 import { controlWidgets } from '@strudel/linectrl/controls/editor.mjs';
-import { deck } from '@strudel/linectrl/controls/rig.mjs';
+import { beginEvaluation, endEvaluation } from '@strudel/linectrl/controls/rig.mjs';
 import { StateEffect } from '@codemirror/state';
 import { clearHydra } from '@strudel/hydra';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -126,15 +126,15 @@ export function useReplContext() {
           clearHydra();
         }
       },
-      beforeEval: ({ code }) => {
-        deck.beginEvaluation();
+      beforeEval: ({ code, signal }) => {
+        beginEvaluation(signal);
         setVersionDefaultsFrom(code);
         return audioReady;
       },
       editPattern: (pattern) =>
         withOrbitTracking(withVisSchedule(pattern), shouldUseWebaudio ? getDefaultValue('orbit') : 0),
       afterEval: (all) => {
-        deck.commitEvaluation();
+        endEvaluation();
         const { code, meta } = all;
         //post to iframe parent (like Udels) if it exists...
         window.parent?.postMessage(code);
@@ -146,6 +146,7 @@ export function useReplContext() {
         const patternId = savePatternCode(code);
         setActivePattern(patternId);
       },
+      onEvalError: endEvaluation,
       bgFill: false,
     });
     editor.editor.dispatch({ effects: StateEffect.appendConfig.of(controlWidgets) });

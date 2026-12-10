@@ -28,6 +28,34 @@ async function openMidiInput(device) {
 
 export const deck = new Deck(createStorage(), clock);
 
+const outsideEvaluation = AbortSignal.abort();
+let evaluationSignal = outsideEvaluation;
+
+/**
+ * Lifetime of the controls declared now, already aborted outside an evaluation
+ * @returns {AbortSignal}
+ */
+export function getEvaluationSignal() {
+  return evaluationSignal;
+}
+
+/**
+ * Declares controls read by the evaluation in progress until its signal aborts
+ * @param {AbortSignal} signal ends when a later evaluation succeeds or this one fails
+ * @returns {void}
+ */
+export function beginEvaluation(signal) {
+  evaluationSignal = signal;
+}
+
+/**
+ * Stops declaring controls once the evaluation in progress ends either way
+ * @returns {void}
+ */
+export function endEvaluation() {
+  evaluationSignal = outsideEvaluation;
+}
+
 const surface = new Surface(deck, clock, CHANNEL);
 
 export const controller = new ControllerSession(deck, surface, openMidiInput);
