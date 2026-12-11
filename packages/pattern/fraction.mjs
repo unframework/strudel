@@ -90,17 +90,66 @@ Fraction.prototype.or = function (other) {
   return this.eq(0) ? other : this;
 };
 
+const maxDenominator = 1e7;
+
+// fraction.js number parsing, with each one-sided run of Stern–Brocot steps taken as one jump
+const fractionFromNumber = (x) => {
+  const sign = x < 0 ? -1n : 1n;
+  x = Math.abs(x);
+
+  let scale = 1;
+  if (x >= 1) {
+    scale = 10 ** Math.floor(1 + Math.log10(x));
+    x /= scale;
+  }
+
+  let [lowN, lowD, highN, highD] = [0, 1, 1, 1];
+  let [n, d] = [0, 1];
+  while (lowD <= maxDenominator && highD <= maxDenominator) {
+    const mediant = (lowN + highN) / (lowD + highD);
+    if (x === mediant) {
+      if (lowD + highD <= maxDenominator) {
+        [n, d] = [lowN + highN, lowD + highD];
+      } else if (highD > lowD) {
+        [n, d] = [highN, highD];
+      } else {
+        [n, d] = [lowN, lowD];
+      }
+      break;
+    }
+
+    if (x > mediant) {
+      const run = Math.min(
+        Math.floor((x * lowD - lowN) / (highN - x * highD)) - 2,
+        Math.floor((maxDenominator - lowD) / highD) - 1,
+      );
+      if (run > 0) {
+        lowN += run * highN;
+        lowD += run * highD;
+      }
+      lowN += highN;
+      lowD += highD;
+    } else {
+      const run = Math.min(
+        Math.floor((highN - x * highD) / (x * lowD - lowN)) - 2,
+        Math.floor((maxDenominator - highD) / lowD) - 1,
+      );
+      if (run > 0) {
+        highN += run * lowN;
+        highD += run * lowD;
+      }
+      highN += lowN;
+      highD += lowD;
+    }
+    [n, d] = lowD > maxDenominator ? [highN, highD] : [lowN, lowD];
+  }
+
+  return Fraction(sign * BigInt(n) * BigInt(scale), BigInt(d));
+};
+
 const fraction = (n) => {
-  if (typeof n === 'number') {
-    /*
-    https://github.com/infusion/Fraction.js/#doubles
-    „If you pass a double as it is, Fraction.js will perform a number analysis based on Farey Sequences."
-    „If you want to keep the number as it is, convert it to a string, as the string parser will not perform any further observations“
-    
-    -> those farey sequences turn out to make pattern querying ~20 times slower! always use strings!
-    -> still, some optimizations could be done: .mul .div .add .sub calls still use numbers
-    */
-    // n = String(n); // this is actually faster but imprecise...
+  if (typeof n === 'number' && Number.isFinite(n) && !Number.isInteger(n)) {
+    return fractionFromNumber(n);
   }
   return Fraction(n);
 };
