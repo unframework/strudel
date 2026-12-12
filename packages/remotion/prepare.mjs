@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { writeScope } from './scope.mjs';
 import { writeSpectrum } from './spectrum.mjs';
+import { writeWaveform } from './waveform.mjs';
 
 const FPS = 30;
 const PUBLIC_DIR = 'public';
@@ -46,4 +48,8 @@ execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', values.photo, '-q:v', '2', `$
 });
 
 const meta = await writeSpectrum(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR, FPS);
-console.log(`${meta.frameCount} frames at ${meta.fps} fps, ${meta.bandCount} bands`);
+const waveform = await writeWaveform(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR);
+await writeScope(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR, FPS);
+console.log(
+  `${meta.frameCount} frames at ${meta.fps} fps, ${meta.bandCount} bands, ${waveform.columnCount} waveform columns`,
+);
