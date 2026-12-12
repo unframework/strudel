@@ -1,0 +1,49 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { writeSpectrum } from './spectrum.mjs';
+
+const FPS = 30;
+const PUBLIC_DIR = 'public';
+
+const { values } = parseArgs({
+  options: {
+    audio: { type: 'string' },
+    photo: { type: 'string' },
+    start: { type: 'string', default: '0' },
+    duration: { type: 'string' },
+  },
+});
+if (!values.audio || !values.photo) {
+  console.error('usage: prepare.mjs --audio <file> --photo <file> [--start <sec>] [--duration <sec>]');
+  process.exit(1);
+}
+
+mkdirSync(PUBLIC_DIR, { recursive: true });
+
+const excerpt = values.duration ? ['-t', values.duration] : [];
+execFileSync(
+  'ffmpeg',
+  [
+    '-v',
+    'error',
+    '-y',
+    '-ss',
+    values.start,
+    ...excerpt,
+    '-i',
+    values.audio,
+    '-c:a',
+    'pcm_s24le',
+    `${PUBLIC_DIR}/audio.wav`,
+  ],
+  {
+    stdio: 'inherit',
+  },
+);
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', values.photo, '-q:v', '2', `${PUBLIC_DIR}/photo.jpg`], {
+  stdio: 'inherit',
+});
+
+const meta = await writeSpectrum(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR, FPS);
+console.log(`${meta.frameCount} frames at ${meta.fps} fps, ${meta.bandCount} bands`);

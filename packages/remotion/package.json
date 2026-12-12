@@ -1,0 +1,29 @@
+{
+  "name": "@strudel/remotion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Remotion compositions for rendering recorded sets as videos",
+  "type": "module",
+  "scripts": {
+    "prepare-set": "node prepare.mjs",
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts Set out/still.png",
+    "render": "remotion render src/index.ts Set out/silent.mp4 --muted --crf 18 && ffmpeg -v error -y -i out/silent.mp4 -i public/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 384k -movflags +faststart out/set.mp4",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "fft.js": "^4.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.549",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
