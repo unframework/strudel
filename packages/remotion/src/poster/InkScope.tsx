@@ -4,7 +4,7 @@ import { ORANGE, ORANGE_DIM, ORANGE_HOT } from './palette';
 
 const AMPLITUDE = 0.42;
 const TICKS_PER_SIDE = 5;
-const TICK_PX = 10;
+export const TICK_PX = 10;
 /** Pen width at rest and at full swing: loud stretches lay down more ink. */
 const STROKE_PX = { quiet: 2.5, loud: 6 };
 

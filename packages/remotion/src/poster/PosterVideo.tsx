@@ -1,6 +1,9 @@
-import { AbsoluteFill, Audio, Img, staticFile } from 'remotion';
+import { noise2D } from '@remotion/noise';
+import type { ReactNode } from 'react';
+import { AbsoluteFill, Audio, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { z } from 'zod';
 import { PLEX_MONO } from './fonts';
+import { InkProgress } from './InkProgress';
 import { InkScope } from './InkScope';
 import { MINT, PAPER, TITLE_WHITE } from './palette';
 
@@ -8,7 +11,8 @@ const FRAME = { width: 2560, height: 1440 };
 // size matches HALFTONE_WIDTH/HEIGHT in halftone.mjs so the dot screen lands 1:1 on output pixels; same margin on top
 // as on the sides
 const PHOTO = { x: 100, y: 100, width: 2360, height: 980 };
-const SCOPE = { width: 1040, height: 190, y: PHOTO.y + PHOTO.height + 50 };
+const PROGRESS = { width: 1040, height: 44, y: PHOTO.y + PHOTO.height + 50 };
+const SCOPE = { width: 1040, height: 122, y: PROGRESS.y + PROGRESS.height + 24 };
 // right-aligned with the photo frame, which sits PHOTO.x in from both sides
 const SCOPE_X = PHOTO.x + PHOTO.width - SCOPE.width;
 const TEXT_PX = 24;
@@ -130,21 +134,32 @@ const CornerTag = ({ corner, text, patch }: { corner: 'left' | 'right'; text: st
   );
 };
 
-/** Thins all text and linework slightly along the backdrop's soft shapes, as if inked onto the same uneven sheet. */
-const INK_MASK = {
-  maskImage: `url(${staticFile('ink-texture.png')})`,
-  maskMode: 'luminance',
-  maskSize: `${FRAME.width}px ${FRAME.height}px`,
-} as const;
+// both match INK_MARGIN in backdrop.mjs
+const INK_TEXTURE = { full: staticFile('ink-texture.png'), light: staticFile('ink-texture-light.png') };
+const INK_TEXTURE_MARGIN = 320;
+/** How far and how quickly the ink texture wanders under the marks, staying within its margin. */
+const INK_DRIFT = { px: 300, perSecond: 0.012 };
 
 /**
- * The same texture stacked twice for the artist and title: mask layers add, so ink keeps 1 - (1 - a)^2 of its opacity,
- * which still follows the shapes but leaves the thin light italics readable.
+ * Thins all text and linework slightly along the backdrop's soft shapes, as if inked onto the same uneven sheet, with
+ * the texture slowly wandering under the marks. The artist and title take the light texture to stay readable.
  */
-const TITLE_MASK = {
-  ...INK_MASK,
-  maskImage: `${INK_MASK.maskImage}, ${INK_MASK.maskImage}`,
-} as const;
+const InkLayer = ({ texture, children }: { texture: keyof typeof INK_TEXTURE; children: ReactNode }) => {
+  const t = (useCurrentFrame() / useVideoConfig().fps) * INK_DRIFT.perSecond;
+  const drift = { x: noise2D('ink-x', t, 0) * INK_DRIFT.px, y: noise2D('ink-y', t, 0) * INK_DRIFT.px };
+  return (
+    <AbsoluteFill
+      style={{
+        maskImage: `url(${INK_TEXTURE[texture]})`,
+        maskMode: 'luminance',
+        maskSize: `${FRAME.width + 2 * INK_TEXTURE_MARGIN}px ${FRAME.height + 2 * INK_TEXTURE_MARGIN}px`,
+        maskPosition: `${drift.x - INK_TEXTURE_MARGIN}px ${drift.y - INK_TEXTURE_MARGIN}px`,
+      }}
+    >
+      {children}
+    </AbsoluteFill>
+  );
+};
 
 /** Print-poster layout: halftone photo in a ruled frame, registration crosshairs, and the scope as an ink diagram box. */
 export const PosterVideo = ({
@@ -173,12 +188,15 @@ export const PosterVideo = ({
     />
     <CornerTag corner="left" text={tagLeft} patch />
     <CornerTag corner="right" text={tagRight} patch />
-    <AbsoluteFill style={INK_MASK}>
+    <InkLayer texture="full">
       {[PHOTO.y, PHOTO.y + PHOTO.height].flatMap((y) =>
         [PHOTO.x, PHOTO.x + PHOTO.width].map((x) => <Crosshair key={`${x},${y}`} x={x} y={y} />),
       )}
       <CornerTag corner="left" text={tagLeft} patch={false} />
       <CornerTag corner="right" text={tagRight} patch={false} />
+      <div style={{ position: 'absolute', left: SCOPE_X, top: PROGRESS.y, filter: SMEAR }}>
+        <InkProgress width={PROGRESS.width} height={PROGRESS.height} />
+      </div>
       <div style={{ position: 'absolute', left: SCOPE_X, top: SCOPE.y, filter: SMEAR }}>
         <InkScope width={SCOPE.width} height={SCOPE.height} />
       </div>
@@ -194,8 +212,8 @@ export const PosterVideo = ({
       >
         {recId}
       </div>
-    </AbsoluteFill>
-    <AbsoluteFill style={TITLE_MASK}>
+    </InkLayer>
+    <InkLayer texture="light">
       <div
         style={{
           ...label,
@@ -212,7 +230,7 @@ export const PosterVideo = ({
         <div style={{ fontSize: ARTIST_PX, marginLeft: -ARTIST_NUDGE_PX }}>{artist}</div>
         <div style={{ fontSize: TITLE_PX, lineHeight: 1 }}>{title}</div>
       </div>
-    </AbsoluteFill>
+    </InkLayer>
     <Audio src={staticFile('audio.wav')} />
   </AbsoluteFill>
 );

@@ -629,6 +629,9 @@ importers:
       '@remotion/fonts':
         specifier: 4.0.549
         version: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/noise':
+        specifier: 4.0.549
+        version: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       fft.js:
         specifier: ^4.0.4
         version: 4.0.4
@@ -3345,6 +3348,9 @@ packages:
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
+
+  '@remotion/noise@4.0.549':
+    resolution: {integrity: sha512-7KeXyh23Fv/4TZkMwjHjAohsObrran8t5COYumqi3gOCuznVV5zxnshbERHpFQvopI3OkSPoEkDRODiLI0eBhg==}
 
   '@remotion/openai-whisper@4.0.549':
     resolution: {integrity: sha512-o1nQ/+wWhnJKtqxM/I6z2tcLD0FPF43I4IFigu1Q4mu+kRfCvrhp1srKWhDEhFgqe/TLqAzNeWakDBjI+cfcNQ==}
@@ -8875,6 +8881,9 @@ packages:
   simple-swizzle@0.2.4:
     resolution: {integrity: sha512-nAu1WFPQSMNr2Zn9PGSZK9AGn4t/y97lEm+MXTtUDwfP0ksAIX4nO+6ruD9Jwut4C49SB1Ws+fbXsm/yScWOHw==}
 
+  simplex-noise@4.0.1:
+    resolution: {integrity: sha512-zl/+bdSqW7HJOQ0oDbxrNYaF4F5ik0i7M6YOYmEoIJNtg16NpvWaTTM1Y7oV/7T0jFljawLgYPS81Uu2rsfo1A==}
+
   sirv@3.0.2:
     resolution: {integrity: sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g==}
     engines: {node: '>=18'}
@@ -12527,6 +12536,14 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       remotion: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zod: 4.6.7
+
+  '@remotion/noise@4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      remotion: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      simplex-noise: 4.0.1
+    transitivePeerDependencies:
+      - react
+      - react-dom
 
   '@remotion/openai-whisper@4.0.549':
     dependencies:
@@ -19408,6 +19425,8 @@ snapshots:
   simple-swizzle@0.2.4:
     dependencies:
       is-arrayish: 0.3.4
+
+  simplex-noise@4.0.1: {}
 
   sirv@3.0.2:
     dependencies:

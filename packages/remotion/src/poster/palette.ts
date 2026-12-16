@@ -7,4 +7,4 @@ export const ORANGE_HOT = '#e9b584';
 export const ORANGE_DIM = '#955e38';
 export const MINT = '#60a993';
 /** CREAM's near-gray, bright enough that the ink texture's dark shapes still leave it above the dimmed photo's solid ink, for the artist and title. */
-export const TITLE_WHITE = '#f2f5ec';
+export const TITLE_WHITE = '#c2c4bd';

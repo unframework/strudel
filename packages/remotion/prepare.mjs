@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { writeBackdrop, writeInkTexture } from './backdrop.mjs';
+import { writeBackdrop, writeInkTexture, writeLightInkTexture } from './backdrop.mjs';
 import { writeHalftone } from './halftone.mjs';
 import { writeScope } from './scope.mjs';
 import { writeSpectrum } from './spectrum.mjs';
@@ -52,6 +52,7 @@ execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', values.photo, '-q:v', '2', `$
 writeHalftone(`${PUBLIC_DIR}/photo.jpg`, `${PUBLIC_DIR}/photo-halftone.png`);
 writeBackdrop(`${PUBLIC_DIR}/photo.jpg`, `${PUBLIC_DIR}/backdrop.png`);
 writeInkTexture(`${PUBLIC_DIR}/photo.jpg`, `${PUBLIC_DIR}/ink-texture.png`);
+writeLightInkTexture(`${PUBLIC_DIR}/ink-texture.png`, `${PUBLIC_DIR}/ink-texture-light.png`);
 
 const meta = await writeSpectrum(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR, FPS);
 const waveform = await writeWaveform(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR);
