@@ -1,0 +1,168 @@
+import { AbsoluteFill, Audio, Img, staticFile } from 'remotion';
+import { z } from 'zod';
+import { PLEX_MONO } from './fonts';
+import { InkScope } from './InkScope';
+import { MINT, PAPER } from './palette';
+
+const FRAME = { width: 2560, height: 1440 };
+// size matches HALFTONE_WIDTH/HEIGHT in halftone.mjs so the dot screen lands 1:1 on output pixels
+const PHOTO = { x: 100, y: 120, width: 2360, height: 980 };
+const SCOPE = { width: 1040, height: 190, y: 1150 };
+// right-aligned with the photo frame, which sits PHOTO.x in from both sides
+const SCOPE_X = PHOTO.x + PHOTO.width - SCOPE.width;
+const TEXT_PX = 24;
+const CAPTION_GAP = 14;
+// header tags sit inside the photo, this far in from its top corners
+const TAG_INSET = 25;
+const TAG_PADDING = '10px 14px';
+// dims the baked ink as displayed, leaving the dot pattern's contrast as baked
+const PHOTO_BRIGHTNESS = 0.65;
+const CROSSHAIR_PX = 56;
+
+export const posterVideoSchema = z.object({
+  tagLeft: z.string(),
+  tagRight: z.string(),
+  scopeLeft: z.string(),
+  scopeRight: z.string(),
+  sideNote: z.string(),
+});
+
+const Crosshair = ({ x, y }: { x: number; y: number }) => (
+  <svg
+    width={CROSSHAIR_PX}
+    height={CROSSHAIR_PX}
+    style={{ position: 'absolute', left: x - CROSSHAIR_PX / 2, top: y - CROSSHAIR_PX / 2, filter: SMEAR }}
+  >
+    <path
+      d={`M${CROSSHAIR_PX / 2} 0V${CROSSHAIR_PX}M0 ${CROSSHAIR_PX / 2}H${CROSSHAIR_PX}`}
+      stroke={MINT}
+      strokeWidth={4}
+    />
+  </svg>
+);
+
+/**
+ * Print-press drag: a copy of each mark blurred mostly horizontally, evenly both ways, under the crisp original. Applied
+ * to text, registration marks and the scope box through the CSS `filter` below.
+ */
+const SmearFilter = () => (
+  <svg width={0} height={0} style={{ position: 'absolute' }}>
+    <filter id="smear" x="-30%" y="-10%" width="160%" height="120%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4 0.6" />
+      <feComponentTransfer result="drag">
+        <feFuncA type="linear" slope={0.85} />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="drag" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </svg>
+);
+const SMEAR = 'url(#smear)';
+
+/** Faintly darker toward the edges, so the middle of the sheet reads as lit. */
+const VIGNETTE = 'radial-gradient(ellipse 60% 60% at 50% 50%, transparent, rgba(0, 0, 0, 0.35))';
+
+const label = {
+  fontFamily: PLEX_MONO,
+  fontWeight: 500,
+  fontSize: TEXT_PX,
+  letterSpacing: '0.08em',
+  textTransform: 'uppercase',
+  color: MINT,
+  filter: SMEAR,
+} as const;
+
+/** One line of text CAPTION_GAP below a box: `left` flush with its left edge, `right` flush with its right edge. */
+const BoxCaption = (props: { x: number; width: number; bottom: number; left: string; right: string }) => (
+  <div
+    style={{
+      ...label,
+      position: 'absolute',
+      left: props.x,
+      top: props.bottom + CAPTION_GAP,
+      width: props.width,
+      // no leading, so CAPTION_GAP is the visible gap
+      lineHeight: 1,
+      display: 'flex',
+      justifyContent: 'space-between',
+    }}
+  >
+    <span>{props.left}</span>
+    <span>{props.right}</span>
+  </div>
+);
+
+/**
+ * Text on a patch cut through the photo to the backdrop, TAG_INSET in from one of its top corners. The patch paints
+ * the same backdrop layers as the frame, pinned to the frame's corner on the tag's side so they line up.
+ */
+const CornerTag = ({ corner, text }: { corner: 'left' | 'right'; text: string }) => {
+  const inset = { x: PHOTO.x + TAG_INSET, y: PHOTO.y + TAG_INSET };
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: inset.y,
+        [corner]: inset.x,
+        padding: TAG_PADDING,
+        backgroundColor: PAPER,
+        backgroundImage: `${VIGNETTE}, url(${staticFile('backdrop.png')})`,
+        backgroundSize: `${FRAME.width}px ${FRAME.height}px`,
+        backgroundPosition: `${corner} ${-inset.x}px top ${-inset.y}px`,
+      }}
+    >
+      <div style={{ ...label, lineHeight: 1 }}>{text}</div>
+    </div>
+  );
+};
+
+/** Print-poster layout: halftone photo in a ruled frame, registration crosshairs, and the scope as an ink diagram box. */
+export const PosterVideo = ({
+  tagLeft,
+  tagRight,
+  scopeLeft,
+  scopeRight,
+  sideNote,
+}: z.infer<typeof posterVideoSchema>) => (
+  <AbsoluteFill style={{ backgroundColor: PAPER }}>
+    <SmearFilter />
+    <Img src={staticFile('backdrop.png')} style={{ position: 'absolute', inset: 0 }} />
+    <AbsoluteFill style={{ backgroundImage: VIGNETTE }} />
+    <Img
+      src={staticFile('photo-halftone.png')}
+      style={{
+        position: 'absolute',
+        left: PHOTO.x,
+        top: PHOTO.y,
+        width: PHOTO.width,
+        height: PHOTO.height,
+        filter: `brightness(${PHOTO_BRIGHTNESS})`,
+      }}
+    />
+    {[PHOTO.y, PHOTO.y + PHOTO.height].flatMap((y) =>
+      [PHOTO.x, PHOTO.x + PHOTO.width].map((x) => <Crosshair key={`${x},${y}`} x={x} y={y} />),
+    )}
+    <CornerTag corner="left" text={tagLeft} />
+    <CornerTag corner="right" text={tagRight} />
+    <div style={{ position: 'absolute', left: SCOPE_X, top: SCOPE.y, filter: SMEAR }}>
+      <InkScope width={SCOPE.width} height={SCOPE.height} />
+    </div>
+    <BoxCaption x={SCOPE_X} width={SCOPE.width} bottom={SCOPE.y + SCOPE.height} left={scopeLeft} right={scopeRight} />
+    <div
+      style={{
+        ...label,
+        position: 'absolute',
+        left: PHOTO.x,
+        top: SCOPE.y + SCOPE.height / 2,
+        transform: 'translateY(-50%)',
+        lineHeight: 1.5,
+        whiteSpace: 'pre-line',
+      }}
+    >
+      {sideNote}
+    </div>
+    <Audio src={staticFile('audio.wav')} />
+  </AbsoluteFill>
+);

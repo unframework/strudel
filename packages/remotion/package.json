@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@remotion/cli": "4.0.549",
+    "@remotion/fonts": "4.0.549",
     "fft.js": "^4.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

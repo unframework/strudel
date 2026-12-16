@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { writeBackdrop } from './backdrop.mjs';
+import { writeHalftone } from './halftone.mjs';
 import { writeScope } from './scope.mjs';
 import { writeSpectrum } from './spectrum.mjs';
 import { writeWaveform } from './waveform.mjs';
@@ -46,6 +48,9 @@ execFileSync(
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', values.photo, '-q:v', '2', `${PUBLIC_DIR}/photo.jpg`], {
   stdio: 'inherit',
 });
+
+writeHalftone(`${PUBLIC_DIR}/photo.jpg`, `${PUBLIC_DIR}/photo-halftone.png`);
+writeBackdrop(`${PUBLIC_DIR}/photo.jpg`, `${PUBLIC_DIR}/backdrop.png`);
 
 const meta = await writeSpectrum(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR, FPS);
 const waveform = await writeWaveform(`${PUBLIC_DIR}/audio.wav`, PUBLIC_DIR);
