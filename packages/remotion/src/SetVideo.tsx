@@ -24,7 +24,7 @@ export const SetVideo = ({ visualizer }: z.infer<typeof setVideoSchema>) => (
       {visualizer === 'waveform' ? (
         <WaveformScroll height={300} />
       ) : visualizer === 'scope' ? (
-        <ScopeTrace height={300} />
+        <ScopeTrace height={240} />
       ) : (
         <SpectrumBars height={300} />
       )}
