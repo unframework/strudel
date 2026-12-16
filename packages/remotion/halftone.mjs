@@ -5,7 +5,7 @@ export const HALFTONE_WIDTH = 2360;
 export const HALFTONE_HEIGHT = 980;
 const DOT_PITCH = 5;
 const ANGLE = Math.PI / 4;
-const INK = [0xcd, 0xdc, 0xb0];
+const INK = [0xcb, 0xd5, 0xb8];
 // a dark, sparse print: gamma sinks most tones to small crisp dots on bare paper, only real highlights grow solid
 const CONTRAST = 1.6;
 const GAMMA = 3.5;

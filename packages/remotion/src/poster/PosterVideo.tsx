@@ -2,12 +2,13 @@ import { AbsoluteFill, Audio, Img, staticFile } from 'remotion';
 import { z } from 'zod';
 import { PLEX_MONO } from './fonts';
 import { InkScope } from './InkScope';
-import { MINT, PAPER } from './palette';
+import { MINT, PAPER, TITLE_WHITE } from './palette';
 
 const FRAME = { width: 2560, height: 1440 };
-// size matches HALFTONE_WIDTH/HEIGHT in halftone.mjs so the dot screen lands 1:1 on output pixels
-const PHOTO = { x: 100, y: 120, width: 2360, height: 980 };
-const SCOPE = { width: 1040, height: 190, y: 1150 };
+// size matches HALFTONE_WIDTH/HEIGHT in halftone.mjs so the dot screen lands 1:1 on output pixels; same margin on top
+// as on the sides
+const PHOTO = { x: 100, y: 100, width: 2360, height: 980 };
+const SCOPE = { width: 1040, height: 190, y: PHOTO.y + PHOTO.height + 50 };
 // right-aligned with the photo frame, which sits PHOTO.x in from both sides
 const SCOPE_X = PHOTO.x + PHOTO.width - SCOPE.width;
 const TEXT_PX = 24;
@@ -18,13 +19,21 @@ const TAG_PADDING = '10px 14px';
 // dims the baked ink as displayed, leaving the dot pattern's contrast as baked
 const PHOTO_BRIGHTNESS = 0.65;
 const CROSSHAIR_PX = 56;
+const ARTIST_PX = 96;
+const TITLE_PX = 44;
+// the L's left side bearing at ARTIST_PX reads as an indent against the title line
+const ARTIST_NUDGE_PX = 7;
+// lifts the title off the scope box's bottom edge so it clears REC ID by a bit more than the gap between title lines
+const TITLE_LIFT_PX = 11;
 
 export const posterVideoSchema = z.object({
   tagLeft: z.string(),
   tagRight: z.string(),
   scopeLeft: z.string(),
   scopeRight: z.string(),
-  sideNote: z.string(),
+  artist: z.string(),
+  title: z.string(),
+  recId: z.string(),
 });
 
 const Crosshair = ({ x, y }: { x: number; y: number }) => (
@@ -96,9 +105,10 @@ const BoxCaption = (props: { x: number; width: number; bottom: number; left: str
 
 /**
  * Text on a patch cut through the photo to the backdrop, TAG_INSET in from one of its top corners. The patch paints
- * the same backdrop layers as the frame, pinned to the frame's corner on the tag's side so they line up.
+ * the same backdrop layers as the frame, pinned to the frame's corner on the tag's side so they line up. Rendered twice:
+ * as the `patch` under the ink layer, with the text only holding its size, then as the text alone inside the ink layer.
  */
-const CornerTag = ({ corner, text }: { corner: 'left' | 'right'; text: string }) => {
+const CornerTag = ({ corner, text, patch }: { corner: 'left' | 'right'; text: string; patch: boolean }) => {
   const inset = { x: PHOTO.x + TAG_INSET, y: PHOTO.y + TAG_INSET };
   return (
     <div
@@ -107,16 +117,34 @@ const CornerTag = ({ corner, text }: { corner: 'left' | 'right'; text: string })
         top: inset.y,
         [corner]: inset.x,
         padding: TAG_PADDING,
-        backgroundColor: PAPER,
-        backgroundImage: `${VIGNETTE}, url(${staticFile('backdrop.png')})`,
-        backgroundSize: `${FRAME.width}px ${FRAME.height}px`,
-        backgroundPosition: `${corner} ${-inset.x}px top ${-inset.y}px`,
+        ...(patch && {
+          backgroundColor: PAPER,
+          backgroundImage: `${VIGNETTE}, url(${staticFile('backdrop.png')})`,
+          backgroundSize: `${FRAME.width}px ${FRAME.height}px`,
+          backgroundPosition: `${corner} ${-inset.x}px top ${-inset.y}px`,
+        }),
       }}
     >
-      <div style={{ ...label, lineHeight: 1 }}>{text}</div>
+      <div style={{ ...label, lineHeight: 1, visibility: patch ? 'hidden' : 'visible' }}>{text}</div>
     </div>
   );
 };
+
+/** Thins all text and linework slightly along the backdrop's soft shapes, as if inked onto the same uneven sheet. */
+const INK_MASK = {
+  maskImage: `url(${staticFile('ink-texture.png')})`,
+  maskMode: 'luminance',
+  maskSize: `${FRAME.width}px ${FRAME.height}px`,
+} as const;
+
+/**
+ * The same texture stacked twice for the artist and title: mask layers add, so ink keeps 1 - (1 - a)^2 of its opacity,
+ * which still follows the shapes but leaves the thin light italics readable.
+ */
+const TITLE_MASK = {
+  ...INK_MASK,
+  maskImage: `${INK_MASK.maskImage}, ${INK_MASK.maskImage}`,
+} as const;
 
 /** Print-poster layout: halftone photo in a ruled frame, registration crosshairs, and the scope as an ink diagram box. */
 export const PosterVideo = ({
@@ -124,7 +152,9 @@ export const PosterVideo = ({
   tagRight,
   scopeLeft,
   scopeRight,
-  sideNote,
+  artist,
+  title,
+  recId,
 }: z.infer<typeof posterVideoSchema>) => (
   <AbsoluteFill style={{ backgroundColor: PAPER }}>
     <SmearFilter />
@@ -141,28 +171,48 @@ export const PosterVideo = ({
         filter: `brightness(${PHOTO_BRIGHTNESS})`,
       }}
     />
-    {[PHOTO.y, PHOTO.y + PHOTO.height].flatMap((y) =>
-      [PHOTO.x, PHOTO.x + PHOTO.width].map((x) => <Crosshair key={`${x},${y}`} x={x} y={y} />),
-    )}
-    <CornerTag corner="left" text={tagLeft} />
-    <CornerTag corner="right" text={tagRight} />
-    <div style={{ position: 'absolute', left: SCOPE_X, top: SCOPE.y, filter: SMEAR }}>
-      <InkScope width={SCOPE.width} height={SCOPE.height} />
-    </div>
-    <BoxCaption x={SCOPE_X} width={SCOPE.width} bottom={SCOPE.y + SCOPE.height} left={scopeLeft} right={scopeRight} />
-    <div
-      style={{
-        ...label,
-        position: 'absolute',
-        left: PHOTO.x,
-        top: SCOPE.y + SCOPE.height / 2,
-        transform: 'translateY(-50%)',
-        lineHeight: 1.5,
-        whiteSpace: 'pre-line',
-      }}
-    >
-      {sideNote}
-    </div>
+    <CornerTag corner="left" text={tagLeft} patch />
+    <CornerTag corner="right" text={tagRight} patch />
+    <AbsoluteFill style={INK_MASK}>
+      {[PHOTO.y, PHOTO.y + PHOTO.height].flatMap((y) =>
+        [PHOTO.x, PHOTO.x + PHOTO.width].map((x) => <Crosshair key={`${x},${y}`} x={x} y={y} />),
+      )}
+      <CornerTag corner="left" text={tagLeft} patch={false} />
+      <CornerTag corner="right" text={tagRight} patch={false} />
+      <div style={{ position: 'absolute', left: SCOPE_X, top: SCOPE.y, filter: SMEAR }}>
+        <InkScope width={SCOPE.width} height={SCOPE.height} />
+      </div>
+      <BoxCaption x={SCOPE_X} width={SCOPE.width} bottom={SCOPE.y + SCOPE.height} left={scopeLeft} right={scopeRight} />
+      <div
+        style={{
+          ...label,
+          position: 'absolute',
+          left: PHOTO.x,
+          top: SCOPE.y + SCOPE.height + CAPTION_GAP,
+          lineHeight: 1,
+        }}
+      >
+        {recId}
+      </div>
+    </AbsoluteFill>
+    <AbsoluteFill style={TITLE_MASK}>
+      <div
+        style={{
+          ...label,
+          position: 'absolute',
+          left: PHOTO.x,
+          // at lineHeight 1 the caps sit on the bottom of the line box, so this is the title's baseline above the scope box's bottom edge
+          bottom: FRAME.height - (SCOPE.y + SCOPE.height) + TITLE_LIFT_PX,
+          lineHeight: 1.2,
+          color: TITLE_WHITE,
+          fontWeight: 300,
+          fontStyle: 'italic',
+        }}
+      >
+        <div style={{ fontSize: ARTIST_PX, marginLeft: -ARTIST_NUDGE_PX }}>{artist}</div>
+        <div style={{ fontSize: TITLE_PX, lineHeight: 1 }}>{title}</div>
+      </div>
+    </AbsoluteFill>
     <Audio src={staticFile('audio.wav')} />
   </AbsoluteFill>
 );
