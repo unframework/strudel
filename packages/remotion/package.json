@@ -7,8 +7,9 @@
   "scripts": {
     "prepare-set": "node prepare.mjs",
     "studio": "remotion studio src/index.ts",
-    "still": "remotion still src/index.ts Set out/still.png",
-    "render": "remotion render src/index.ts Set out/silent.mp4 --muted --crf 18 && ffmpeg -v error -y -i out/silent.mp4 -i public/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 384k -movflags +faststart out/set.mp4",
+    "still": "remotion still src/index.ts SetPoster out/still.png",
+    "render": "remotion render src/index.ts SetPoster out/silent.mp4 --muted --crf 18 && ffmpeg -v error -y -i out/silent.mp4 -i public/audio.wav -map 0:v -map 1:a -c:v copy -c:a copy -movflags +faststart out/set.mov",
+    "render-spectrum": "remotion render src/index.ts Set out/spectrum-silent.mp4 --muted --crf 18 && ffmpeg -v error -y -i out/spectrum-silent.mp4 -i public/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 384k -movflags +faststart out/spectrum.mp4",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

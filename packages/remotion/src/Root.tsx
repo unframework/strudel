@@ -26,10 +26,10 @@ export const Root = () => (
       component={PosterVideo}
       schema={posterVideoSchema}
       defaultProps={{
-        tagLeft: 'CAPTURE 001',
+        tagLeft: 'REC IMG',
         tagRight: 'STRUDEL OSC SUPERCOLLIDER',
-        scopeLeft: 'CH.1',
-        scopeRight: 'MONO SUM',
+        scopeLeft: 'CH.1+2',
+        scopeRight: 'TANH/P90',
         artist: 'LINE.CTRL',
         title: 'SET 001 @ HEX HOUSE 2026-12-05',
         recId: 'REC ID',
