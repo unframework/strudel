@@ -161,6 +161,66 @@ const InkLayer = ({ texture, children }: { texture: keyof typeof INK_TEXTURE; ch
   );
 };
 
+/** Tint copy strength, and its hue range: sepia lands near orange, so these rotations reach blue through violet. */
+const SHEEN = { opacity: 0.5, saturate: 4, hueDeg: { from: 160, to: 215 }, perSecond: 0.02 };
+
+type Area = { x: number; y: number; width: number; height: number };
+
+/**
+ * Nudges near-grey ink toward blue and violet in patches, like a thin-film sheen: a colourised copy of the marks laid
+ * over them, masked by the ink texture on its own drift so the tint gathers and thins independently of the ink. The
+ * copy is clipped to `area` (frame coordinates, covering the marks and their smear), since its filter and mask are
+ * computed over the whole layer.
+ */
+const Sheen = ({ area, children }: { area: Area; children: ReactNode }) => {
+  const t = (useCurrentFrame() / useVideoConfig().fps) * SHEEN.perSecond;
+  const drift = { x: noise2D('sheen-x', t, 0) * INK_DRIFT.px, y: noise2D('sheen-y', t, 0) * INK_DRIFT.px };
+  const hue = SHEEN.hueDeg.from + ((noise2D('sheen-hue', t, 0) + 1) / 2) * (SHEEN.hueDeg.to - SHEEN.hueDeg.from);
+  return (
+    <>
+      {children}
+      <div
+        style={{
+          position: 'absolute',
+          left: area.x,
+          top: area.y,
+          width: area.width,
+          height: area.height,
+          overflow: 'hidden',
+          opacity: SHEEN.opacity,
+          filter: `sepia(1) saturate(${SHEEN.saturate}) hue-rotate(${hue}deg)`,
+          maskImage: `url(${INK_TEXTURE.full})`,
+          maskMode: 'luminance',
+          maskSize: `${FRAME.width + 2 * INK_TEXTURE_MARGIN}px ${FRAME.height + 2 * INK_TEXTURE_MARGIN}px`,
+          maskPosition: `${drift.x - INK_TEXTURE_MARGIN - area.x}px ${drift.y - INK_TEXTURE_MARGIN - area.y}px`,
+        }}
+      >
+        {/* frame-sized and shifted back, so the marks keep their frame positions */}
+        <div style={{ position: 'absolute', left: -area.x, top: -area.y, width: FRAME.width, height: FRAME.height }}>
+          {children}
+        </div>
+      </div>
+    </>
+  );
+};
+
+/** Room around a sheened mark for its ticks and smear. */
+const SHEEN_PAD = 30;
+const PROGRESS_SHEEN: Area = {
+  x: SCOPE_X - SHEEN_PAD,
+  y: PROGRESS.y - SHEEN_PAD,
+  width: PROGRESS.width + 2 * SHEEN_PAD,
+  height: PROGRESS.height + 2 * SHEEN_PAD,
+};
+// the title block ends TITLE_LIFT_PX above the scope box's bottom edge and is two lines tall; it may run to the scope box
+const TITLE_BOTTOM = SCOPE.y + SCOPE.height - TITLE_LIFT_PX;
+const TITLE_SHEEN: Area = {
+  x: PHOTO.x - SHEEN_PAD,
+  y: TITLE_BOTTOM - ARTIST_PX * 1.2 - TITLE_PX - SHEEN_PAD,
+  width: SCOPE_X - PHOTO.x,
+  height: ARTIST_PX * 1.2 + TITLE_PX + 2 * SHEEN_PAD,
+};
+
 /** Print-poster layout: halftone photo in a ruled frame, registration crosshairs, and the scope as an ink diagram box. */
 export const PosterVideo = ({
   tagLeft,
@@ -194,9 +254,11 @@ export const PosterVideo = ({
       )}
       <CornerTag corner="left" text={tagLeft} patch={false} />
       <CornerTag corner="right" text={tagRight} patch={false} />
-      <div style={{ position: 'absolute', left: SCOPE_X, top: PROGRESS.y, filter: SMEAR }}>
-        <InkProgress width={PROGRESS.width} height={PROGRESS.height} />
-      </div>
+      <Sheen area={PROGRESS_SHEEN}>
+        <div style={{ position: 'absolute', left: SCOPE_X, top: PROGRESS.y, filter: SMEAR }}>
+          <InkProgress width={PROGRESS.width} height={PROGRESS.height} />
+        </div>
+      </Sheen>
       <div style={{ position: 'absolute', left: SCOPE_X, top: SCOPE.y, filter: SMEAR }}>
         <InkScope width={SCOPE.width} height={SCOPE.height} />
       </div>
@@ -214,22 +276,24 @@ export const PosterVideo = ({
       </div>
     </InkLayer>
     <InkLayer texture="light">
-      <div
-        style={{
-          ...label,
-          position: 'absolute',
-          left: PHOTO.x,
-          // at lineHeight 1 the caps sit on the bottom of the line box, so this is the title's baseline above the scope box's bottom edge
-          bottom: FRAME.height - (SCOPE.y + SCOPE.height) + TITLE_LIFT_PX,
-          lineHeight: 1.2,
-          color: TITLE_WHITE,
-          fontWeight: 300,
-          fontStyle: 'italic',
-        }}
-      >
-        <div style={{ fontSize: ARTIST_PX, marginLeft: -ARTIST_NUDGE_PX }}>{artist}</div>
-        <div style={{ fontSize: TITLE_PX, lineHeight: 1 }}>{title}</div>
-      </div>
+      <Sheen area={TITLE_SHEEN}>
+        <div
+          style={{
+            ...label,
+            position: 'absolute',
+            left: PHOTO.x,
+            // at lineHeight 1 the caps sit on the bottom of the line box, so this is the title's baseline above the scope box's bottom edge
+            bottom: FRAME.height - TITLE_BOTTOM,
+            lineHeight: 1.2,
+            color: TITLE_WHITE,
+            fontWeight: 300,
+            fontStyle: 'italic',
+          }}
+        >
+          <div style={{ fontSize: ARTIST_PX, marginLeft: -ARTIST_NUDGE_PX }}>{artist}</div>
+          <div style={{ fontSize: TITLE_PX, lineHeight: 1 }}>{title}</div>
+        </div>
+      </Sheen>
     </InkLayer>
     <Audio src={staticFile('audio.wav')} />
   </AbsoluteFill>
