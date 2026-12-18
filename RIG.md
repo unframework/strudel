@@ -76,7 +76,7 @@ Feature branches are replayed onto upstream in layers by `restack.py` (its `REPL
 
 1. Network: power the router, plug the engine box into a LAN port, join the laptop to the router's Wi-Fi, and if the venue has Wi-Fi, join it as the router's repeater uplink in the router's admin page.
 2. Engine: `dronectl out usb`, `dronectl dirt start`, then wait for `dirt` 2 in `dronectl status`.
-3. Bridge: check the REPL's OSC URL setting is `wss://gary.live.linectrl.art:8791/osc`.
+3. Bridge: check the REPL's OSC URL setting is `wss://gary.live.linectrl.art:8443/osc`.
 4. Controller: plug it in, pick it in the top bar, resync so the faders match the stored values.
 5. Clock: internal, or follow the house clock if there's other gear.
 6. Line check with a sine on each orbit, and set the PA gain with `dronectl vol`.
@@ -88,10 +88,12 @@ The travel router joins venue Wi-Fi in repeater (WISP) mode for internet and ser
 
 A REPL served over HTTPS can only reach the bridge as `wss://`, since browsers block plain `ws://` to anything but localhost from a secure page. So the engine box serves drone-web over HTTPS on a public name that points at its private address:
 
-- bridge: `wss://gary.live.linectrl.art:8791/osc`
-- panel: `https://gary.live.linectrl.art:8791` (plain `http://gary.local:8790` keeps working)
+- bridge: `wss://gary.live.linectrl.art:8443/osc`
+- panel: `https://gary.live.linectrl.art:8443` (plain `http://gary.local:8790` keeps working)
 
 The cert is a Let's Encrypt DNS-01 cert, issued on the deploy machine and copied over on each deploy. The router answers the name itself with a local DNS entry, so it resolves with no internet, and has a rebind-protection exception for it, since OpenWrt drops public answers that point at private addresses. The public A record still matters for devices that bypass the router's DNS (Chrome secure DNS, Android Private DNS, iCloud Private Relay). It points at the travel LAN address, and has to be moved to the engine box's home address when it's on a home LAN, then back before a gig.
+
+For maintenance with the rig on a home network, behind the travel router, Tailscale is easier than moving that record: the engine box is on the tailnet wherever it has internet, serving the panel and bridge on its tailnet name (port 8791), and SSH works the same way. At a gig stick to the public name above, since it works without internet and without Tailscale on the laptop.
 
 ### Engine box hardware
 
