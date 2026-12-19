@@ -67,6 +67,7 @@ export default defineConfig({
       experimental: { directoryAndTrailingSlashHandler: true },
       registerType: 'prompt', // see pwa.ts
       injectRegister: 'auto',
+      useCredentials: true, // manifest fetch omits basic auth otherwise
       workbox: {
         maximumFileSizeToCacheInBytes: 4194304, // 4MB
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,wav,mp3,ogg,ttf,woff2,TTF,otf}'],
