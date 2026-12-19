@@ -104,6 +104,7 @@ const toneHelpersMocked = {
   '_pianoroll',
   '_spectrum',
   '_print',
+  '_harmony',
   'markcss',
   'p',
   'dough',

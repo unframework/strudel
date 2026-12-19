@@ -1,24 +1,34 @@
 import { describe, it, expect } from 'vitest';
 import { note, s } from '@strudel/core';
 import { mini } from '../../mini/mini.mjs';
-import { basePitchClasses, eventMidi, sampleShift, harmonyAt, scaleCandidates } from '../harmony.mjs';
+import { rootPitchClass, refPitchClasses, eventMidi, sampleShift, harmonyAt, scaleCandidates } from '../harmony.mjs';
 
-describe('basePitchClasses', () => {
+describe('refPitchClasses', () => {
   it('reads a chord symbol root first', () => {
-    expect(basePitchClasses('Dm')).toEqual([2, 5, 9]);
+    expect(refPitchClasses('Dm')).toEqual([2, 5, 9]);
   });
   it('reads a single note with octave as a note, not a chord', () => {
-    expect(basePitchClasses('d4')).toEqual([2]);
+    expect(refPitchClasses('d4')).toEqual([2]);
   });
   it('reads a note list', () => {
-    expect(basePitchClasses('d4 f a')).toEqual([2, 5, 9]);
+    expect(refPitchClasses('d4 f a')).toEqual([2, 5, 9]);
   });
   it('reads a mini-notation pattern', () => {
-    expect(basePitchClasses(mini('d4 f4 a4'))).toEqual([2, 5, 9]);
-    expect(basePitchClasses(mini('Dm'))).toEqual([2, 5, 9]);
+    expect(refPitchClasses(mini('d4 f4 a4'))).toEqual([2, 5, 9]);
+    expect(refPitchClasses(mini('Dm'))).toEqual([2, 5, 9]);
   });
   it('rejects nonsense', () => {
-    expect(() => basePitchClasses('Xyz')).toThrow();
+    expect(() => refPitchClasses('Xyz')).toThrow();
+  });
+});
+
+describe('rootPitchClass', () => {
+  it('reads a note name with or without octave', () => {
+    expect(rootPitchClass('D')).toBe(2);
+    expect(rootPitchClass('eb4')).toBe(3);
+  });
+  it('rejects a chord symbol', () => {
+    expect(() => rootPitchClass('Dm')).toThrow();
   });
 });
 
@@ -57,23 +67,23 @@ describe('sampleShift', () => {
 });
 
 describe('harmonyAt', () => {
-  const dm = basePitchClasses('Dm');
+  const dm = refPitchClasses('Dm');
   it('collects the window and the event sounding at time', () => {
     const pat = note(mini('<c4 f4 g4 bb3>')).s('pad');
-    const { used, sounding } = harmonyAt(pat, 1.5, { base: dm, cycles: 2 });
+    const { used, sounding } = harmonyAt(pat, 1.5, { ref: dm, cycles: 2 });
     expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 7, 9, 10]);
     expect([...sounding].sort((a, b) => a - b)).toEqual([2, 7, 10]);
   });
   it('aligns the window to multiples of cycles', () => {
     const pat = note(mini('<c4 f4 g4 bb3>')).s('pad');
-    const { used } = harmonyAt(pat, 2.5, { base: dm, cycles: 2 });
+    const { used } = harmonyAt(pat, 2.5, { ref: dm, cycles: 2 });
     expect([...used].sort((a, b) => a - b)).toEqual([0, 3, 4, 7, 9]);
   });
   it('treats a pattern without note as untransposed', () => {
-    const { used } = harmonyAt(s('pad'), 0, { base: dm, cycles: 1 });
+    const { used } = harmonyAt(s('pad'), 0, { ref: dm, cycles: 1 });
     expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 9]);
   });
-  it('without a base, reads each event as its own pitch and skips unpitched ones', () => {
+  it('without a ref, reads each event as its own pitch and skips unpitched ones', () => {
     const pat = mini('d4 f4 a4').stack(s('bd'), note(mini('<c4>')).freq(392));
     const { used } = harmonyAt(pat, 0, { cycles: 1 });
     expect([...used].sort((a, b) => a - b)).toEqual([2, 5, 7, 9]);
@@ -81,7 +91,7 @@ describe('harmonyAt', () => {
 });
 
 describe('scaleCandidates', () => {
-  it('lists full fits on the base root first, with zero-based degrees', () => {
+  it('lists full fits on the root first, with zero-based degrees', () => {
     const [first] = scaleCandidates(new Set([2, 5, 7, 9, 10]), new Set([2, 7, 10]), 2);
     expect(first).toEqual({
       name: 'D:minor',

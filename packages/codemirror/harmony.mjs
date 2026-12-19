@@ -1,5 +1,5 @@
 import { getTheme } from '@strudel/draw';
-import { basePitchClasses, harmonyAt, scaleCandidates, pitchClassNames } from '@strudel/tonal';
+import { rootPitchClass, refPitchClasses, harmonyAt, scaleCandidates, pitchClassNames } from '@strudel/tonal';
 
 const KEY_COLUMNS = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13];
 const isBlack = (pc) => [1, 3, 6, 8, 10].includes(pc);
@@ -29,18 +29,19 @@ function scaleHtml({ name, degrees, missing }, { foreground }) {
   return `<div style="display:flex;flex-direction:column;gap:6px;flex:none;color:${foreground}"><span>${name}</span><span style="display:flex;gap:6px">${[...degreeSpans, ...missingSpans].join('')}</span></div>`;
 }
 
-export function harmonyWidget(el, pat, id, { base, cycles = 1 }) {
-  const basePcs = base === undefined ? undefined : basePitchClasses(base);
+export function harmonyWidget(el, pat, id, { ref, root, cycles = 1 }) {
+  const refPcs = ref === undefined ? undefined : refPitchClasses(ref);
+  const rootPc = root === undefined ? refPcs?.[0] : rootPitchClass(root);
   el.style.cssText =
     'display:flex;gap:18px;align-items:center;overflow:hidden;white-space:nowrap;max-width:100%;font-size:11px;padding:6px 8px;margin-top:4px';
   let shown;
   return pat.draw(
     (_, time) => {
-      const { used, sounding } = harmonyAt(pat, time, { base: basePcs, cycles });
+      const { used, sounding } = harmonyAt(pat, time, { ref: refPcs, cycles });
       const theme = getTheme();
       const html =
         keysHtml(used, sounding, theme) +
-        scaleCandidates(used, sounding, basePcs?.[0])
+        scaleCandidates(used, sounding, rootPc)
           .map((scale) => scaleHtml(scale, theme))
           .join('');
       if (html !== shown) {

@@ -197,6 +197,23 @@ registerWidget('_print', (id, options = {}, pat) => {
   return pat.print({ ...options, el, id });
 });
 
+/**
+ * Shows the pitch classes a pattern plays in a one-octave key row, with candidate scales in colon notation and the zero-based scale degrees in use. Events are transposed from c4 the way SuperDirt pitches samples: by `note` (or `freq`) and `speed`.
+ *
+ * @name _harmony
+ * @tags visualization
+ * @param {object} [options]
+ * @param {string|Pattern} [options.ref] reference: what the sound actually is at note c4, as a chord symbol or a list of notes, e.g. a pad sample recorded as "Dm" or an FM synth that sounds an octave and a fifth up as "g5" - defaults to each event sounding as its own note
+ * @param {string} [options.root] preferred scale tonic, ranked first among equally fitting scales - defaults to the first note of `ref`
+ * @param {number} [options.cycles=1] window of cycles to collect notes from
+ * @returns {Pattern}
+ * @example
+ * n("<0 2 4 6>").scale("D:minor")
+ * ._harmony({ root: "D" })
+ * @example
+ * s("pad").note("<c4 f4 g4 bb3>")
+ * ._harmony({ ref: "Dm", cycles: 4 })
+ */
 registerWidget('_harmony', (id, options = {}, pat) => {
   const el = document.getElementById(id) || document.createElement('div');
   setWidget(id, el);

@@ -32,16 +32,24 @@ const scales = pitchClassNames.flatMap((tonic) =>
 
 const pitchClass = (midi) => ((midi % 12) + 12) % 12;
 
-export function basePitchClasses(base) {
-  const tokens = isPattern(base) ? base.firstCycleValues.map(String) : base.trim().split(/\s+/);
+export function refPitchClasses(ref) {
+  const tokens = isPattern(ref) ? ref.firstCycleValues.map(String) : ref.trim().split(/\s+/);
   if (tokens.length > 1 || /\d$/.test(tokens[0])) {
     return tokens.map((token) => pitchClass(noteToMidi(token)));
   }
   const chord = Chord.get(tokens[0]);
   if (chord.empty) {
-    throw new Error(`harmony: "${base}" is neither a chord symbol nor a list of notes`);
+    throw new Error(`harmony: "${ref}" is neither a chord symbol nor a list of notes`);
   }
   return chord.notes.map(Note.chroma);
+}
+
+export function rootPitchClass(root) {
+  const pc = Note.chroma(root);
+  if (Number.isNaN(pc)) {
+    throw new Error(`harmony: root "${root}" is not a note`);
+  }
+  return pc;
 }
 
 const valueObject = (value) => (typeof value === 'object' ? value : { note: value });
@@ -64,18 +72,18 @@ export function sampleShift(value) {
   return Math.round(midinote - SAMPLE_ROOT + 12 * Math.log2(Math.abs(speed)));
 }
 
-// without a base, each event is its own pitch: a c4 sample of a single note, skipping unpitched events
-export function harmonyAt(pat, time, { base, cycles }) {
+// without a ref, each event is its own pitch: a c4 sample of a single note, skipping unpitched events
+export function harmonyAt(pat, time, { ref, cycles }) {
   const begin = Math.floor(time / cycles) * cycles;
   const haps = pat
     .queryArc(begin, begin + cycles)
-    .filter((hap) => hap.hasOnset() && (base || eventMidi(hap.value) !== undefined));
+    .filter((hap) => hap.hasOnset() && (ref || eventMidi(hap.value) !== undefined));
   const used = new Set();
   const sounding = new Set();
   haps.forEach((hap) => {
     const isSounding = hap.whole.begin <= time && time < hap.whole.end;
     const shift = sampleShift(hap.value);
-    (base ?? [0]).forEach((pc) => {
+    (ref ?? [0]).forEach((pc) => {
       used.add(pitchClass(pc + shift));
       isSounding && sounding.add(pitchClass(pc + shift));
     });
