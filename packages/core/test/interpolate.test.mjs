@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ref } from '@strudel/pattern';
 import { interpolateControls, lpf, note, s, sequence } from '../index.mjs';
 
 const values = (pat) => pat.firstCycle().map((hap) => hap.value);
@@ -60,5 +61,28 @@ describe('x', () => {
     const pat = s('bd').lpf(800);
     expect(values(pat.x(1, lpf(100).gain(0)))).toEqual([{ s: 'bd', cutoff: 800 }]);
     expect(values(pat.x(0, lpf(100).gain(0)))).toEqual([{ s: 'bd', cutoff: 100, gain: 0 }]);
+  });
+
+  it('moves plain numbers linearly towards a value or a built target', () => {
+    expect(values(sequence(0, 10).x(0.5, 100))).toEqual([50, 55]);
+    expect(values(sequence(0, 10).x(1, (p) => p.add(100)))).toEqual([0, 10]);
+    expect(values(sequence(0, 10).x(0.75, (p) => p.add(100)))).toEqual([25, 35]);
+  });
+
+  it('keeps an outer source through an x nested in the target', () => {
+    const pat = s('bd')
+      .gain(1)
+      .x(0.5, (p) => p.x(0, { gain: 0.5 }).postgain(0));
+    expect(values(pat)).toEqual([{ s: 'bd', gain: 0.75, postgain: 0.5 }]);
+  });
+
+  it('rereads a live source', () => {
+    let knob = 0.4;
+    const hap = s('bd')
+      .gain(ref(() => knob))
+      .x(0.5, { gain: 0 })
+      .queryArc(0, 1)[0];
+    knob = 1;
+    expect(hap.live.read()).toEqual({ s: 'bd', gain: 0.5 });
   });
 });

@@ -1,6 +1,6 @@
 import { Pattern, reify } from '@strudel/pattern';
 
-const SOURCE = Symbol('x source');
+const ABSENT = Symbol('no x source');
 const FREQUENCY_FLOOR = 20;
 
 /**
@@ -85,15 +85,24 @@ export function interpolateControls(source, target, x) {
 
 const isControls = (value) => typeof value === 'object' && value !== null;
 
-const carrySource = (value) => (isControls(value) ? { ...value, [SOURCE]: value } : value);
+const blend = (source, target, x) =>
+  isControls(source) && isControls(target)
+    ? interpolateControls(source, target, x)
+    : interpolateField(source, target, x, undefined);
 
-function settle(value, x) {
-  if (!isControls(value) || !(SOURCE in value)) {
-    return value;
+const settle = ({ source, target }, x) => (source === ABSENT ? target : blend(source, target, x));
+
+const stashSource = (key) => (hap) => hap.setContext({ ...hap.context, [key]: { value: hap.value, live: hap.live } });
+
+const pairWithSource = (key) => (hap) => {
+  const { [key]: source = { value: ABSENT }, ...context } = hap.context;
+  const targetLive = hap.live;
+  const paired = hap.setContext(context).withValue((target) => ({ source: source.value, target }));
+  if (!source.live) {
+    return paired;
   }
-  const { [SOURCE]: source, ...target } = value;
-  return interpolateControls(source, target, x);
-}
+  return paired.withLive(() => ({ source: source.live.read(), target: targetLive ? targetLive.read() : hap.value }));
+};
 
 /**
  * Replaces each event's controls with a target by degrees: `presence` 1 plays the events as they are and 0
@@ -103,8 +112,9 @@ function settle(value, x) {
  *
  * Frequencies (`lpf`, `hpf`, `bpf`, `freq` and the orbit filters) move on a log scale down to 20 Hz, and
  * land exactly on the target at 0. Controls the event doesn't set start from their neutral value, e.g.
- * `lpf` from 20000 and `gain` from 1, or jump to the target without one, and stay unset at 1. Non-numeric values
- * switch halfway. Events of the target that don't come from the pattern play as they are.
+ * `lpf` from 20000 and `gain` from 1, or jump to the target without one, and stay unset at 1. Plain numbers move
+ * linearly and non-numeric values switch halfway. Events of the target that don't come from the pattern play as
+ * they are.
  *
  * @name x
  * @tags signals
@@ -117,7 +127,11 @@ function settle(value, x) {
  * s("bd*4, hh*8").x("<1 .5 0>", (p) => p.lpf(300).room(0.6).late(1 / 16))
  */
 Pattern.prototype.x = function (presence, target) {
-  const tagged = this.withValue(carrySource);
-  const moved = typeof target === 'function' ? target(tagged) : tagged.set(target);
-  return moved.fmap((value) => (p) => settle(value, 1 - Math.min(1, Math.max(0, p)))).appLeft(reify(presence));
+  const key = Symbol('x source');
+  const stashed = this.withHap(stashSource(key));
+  const moved = typeof target === 'function' ? target(stashed) : stashed.set(target);
+  return moved
+    .withHap(pairWithSource(key))
+    .fmap((pair) => (p) => settle(pair, 1 - Math.min(1, Math.max(0, p))))
+    .appLeft(reify(presence));
 };
