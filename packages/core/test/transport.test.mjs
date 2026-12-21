@@ -70,4 +70,34 @@ describe('Cyclist following an external clock', () => {
     cyclist.externalTick(4.1, 0.05, 4);
     expect(onRestart).toHaveBeenCalledTimes(2);
   });
+
+  it('hands setcps to a source that takes tempo', () => {
+    const source = {
+      cps: 1,
+      generation: 0,
+      cycleAt: (t) => t,
+      timeAt: (c) => c,
+      isRunning: () => true,
+      setCps: vi.fn(),
+    };
+    const cyclist = new Cyclist({ getTime: () => 0, setInterval, clearInterval });
+    cyclist.setClockSource(source);
+
+    cyclist.setCps(2);
+
+    expect(source.setCps).toHaveBeenCalledWith(2);
+    expect(cyclist.cps).toBe(2);
+  });
+
+  it('ignores setcps while a source without tempo is in charge', () => {
+    const source = { cps: 1, generation: 0, cycleAt: (t) => t, timeAt: (c) => c, isRunning: () => true };
+    const cyclist = new Cyclist({ getTime: () => 4, setInterval, clearInterval });
+    cyclist.pattern = { queryArc: () => [] };
+    cyclist.setClockSource(source);
+    cyclist.externalTick(4, 0.05, 4);
+
+    cyclist.setCps(2);
+
+    expect(cyclist.cps).toBe(1);
+  });
 });

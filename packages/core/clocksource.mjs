@@ -8,6 +8,7 @@ import { logger } from '@strudel/pattern';
 
 // a clock source exposes: cycleAt(time), timeAt(cycle), isRunning(now), optional isStopped(),
 // and fields cps, generation (bumped on every jump), jumpCycle, catchup (seconds)
+// optional setCps(cps) makes it the tempo target for setcps/setcpm
 
 /**
  * Pick the cycle to (re)anchor the scheduler at: the source's recent jump target if it is still within its catchup window, else the source's current cycle

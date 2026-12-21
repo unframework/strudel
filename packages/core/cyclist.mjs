@@ -316,6 +316,11 @@ export class Cyclist {
     }
   }
   setCps(cps = 0.5) {
+    if (this.clockSource?.setCps) {
+      this.clockSource.setCps(cps);
+      this.cps = cps;
+      return;
+    }
     if (this.clockInCharge) {
       if (!this.warnedExternalCps) {
         logger('[cyclist] setcps ignored while following external clock', 'warning');
