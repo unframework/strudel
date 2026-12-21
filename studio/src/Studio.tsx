@@ -15,8 +15,8 @@ export function Studio({ session, initialCode }: { session: Session; initialCode
         <CodeEditor initialCode={initialCode} onChange={(code) => (codeRef.current = code)} />
       </main>
       {snapshot.error !== null && (
-        <footer className="border-t border-base-300 px-3 py-1.5 font-mono text-sm whitespace-pre-wrap text-error">
-          {snapshot.error}
+        <footer className="border-t border-base-300 bg-base-200 px-2 py-1 whitespace-pre-wrap text-error">
+          error: {snapshot.error}
         </footer>
       )}
     </div>

@@ -1,11 +1,10 @@
 import clsx from 'clsx';
 import type { SessionSnapshot } from '../session/session.ts';
 
-function StatusDot({ on, label }: { on: boolean; label: string }) {
+function Status({ on, label }: { on: boolean; label: string }) {
   return (
-    <span className="flex items-center gap-1.5 text-xs text-secondary">
-      <span className={clsx('size-2 rounded-full', on ? 'bg-primary' : 'border border-neutral')} />
-      {label}
+    <span className={clsx(on ? 'text-base-content' : 'text-secondary')}>
+      {on ? '●' : '○'} {label}
     </span>
   );
 }
@@ -20,19 +19,19 @@ export function TransportBar({
   onStop: () => void;
 }) {
   return (
-    <header className="flex items-center gap-3 border-b border-base-300 px-3 py-1.5">
-      <span className="text-sm font-semibold tracking-wide">studio</span>
-      <div className="flex gap-1">
-        <button className="btn btn-sm btn-primary" onClick={onGo}>
-          Go
+    <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
+      <span className="font-bold">studio</span>
+      <div className="flex gap-2">
+        <button className="btn btn-xs btn-primary px-1 text-sm font-normal" onClick={onGo}>
+          [go]
         </button>
-        <button className="btn btn-sm btn-outline" onClick={onStop}>
-          Stop
+        <button className="btn btn-xs btn-ghost px-1 text-sm font-normal" onClick={onStop}>
+          [stop]
         </button>
       </div>
-      <StatusDot on={snapshot.transportRunning} label="transport" />
-      <StatusDot on={snapshot.outputOn} label="output" />
-      {snapshot.pending && <span className="loading loading-dots loading-xs text-secondary" />}
+      <Status on={snapshot.transportRunning} label="transport" />
+      <Status on={snapshot.outputOn} label="output" />
+      {snapshot.pending && <span className="animate-pulse text-secondary">eval…</span>}
     </header>
   );
 }

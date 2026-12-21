@@ -3,6 +3,11 @@
   themes: false;
 }
 
+@theme {
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Fira Code', ui-monospace, 'DejaVu Sans Mono', Menlo, monospace;
+  --font-sans: var(--font-mono);
+}
+
 @plugin 'daisyui/theme' {
   name: 'mono';
   default: true;
@@ -27,9 +32,9 @@
   --color-warning-content: oklch(14% 0 0);
   --color-error: oklch(70% 0.12 25);
   --color-error-content: oklch(14% 0 0);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.25rem;
+  --radius-selector: 0;
+  --radius-field: 0;
+  --radius-box: 0;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -41,4 +46,8 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+body {
+  font-size: 14px;
 }

@@ -13,9 +13,9 @@ const monoTheme = EditorView.theme(
       backgroundColor: 'var(--color-base-100)',
       fontSize: '14px',
     },
-    '.cm-scroller': { fontFamily: 'ui-monospace, monospace', lineHeight: '1.6' },
+    '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5' },
     '.cm-content': { caretColor: 'var(--color-primary)' },
-    '.cm-cursor': { borderLeftColor: 'var(--color-primary)', borderLeftWidth: '2px' },
+    '.cm-cursor': { border: 'none', width: '1ch', backgroundColor: 'var(--color-primary)', mixBlendMode: 'difference' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
       backgroundColor: 'var(--color-base-300)',
     },
