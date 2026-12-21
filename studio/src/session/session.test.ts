@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Session, type Output, type ReplState, type Runtime } from './session.ts';
+import { Session, type Clock, type Output, type ReplState, type Runtime } from './session.ts';
 
 function deferred() {
   let resolve!: () => void;
@@ -12,14 +12,14 @@ function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: Promise<
   let push: (state: ReplState) => void = () => {};
   let started = false;
 
+  const clock: Clock = { now: () => 0, activate: () => {} };
   const output: Output = {
     onSchedule: () => {},
-    getTime: () => 0,
     activate: () => calls.push('activate'),
   };
 
   const runtime: Runtime = {
-    createRepl(_output, onUpdateState) {
+    createRepl(_clock, _output, onUpdateState) {
       push = onUpdateState;
       return {
         async evaluate(code) {
@@ -43,7 +43,7 @@ function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: Promise<
     },
   };
 
-  return { session: new Session(runtime, output), calls };
+  return { session: new Session(runtime, clock, output), calls };
 }
 
 describe('Session', () => {

@@ -4,13 +4,14 @@ import { initialCode } from './initialCode.ts';
 import { PromiseNotifier } from './promiseNotifier.ts';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
+import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
 import './index.css';
 
 async function createSession() {
   const [runtime, output] = await Promise.all([loadRuntime(), loadWebaudioOutput()]);
-  return new Session(runtime, output);
+  return new Session(runtime, getWebaudioClock(), output);
 }
 
 const sessionNotifier = new PromiseNotifier(createSession());

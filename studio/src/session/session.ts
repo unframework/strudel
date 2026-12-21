@@ -12,14 +12,18 @@ export interface Repl {
   stop(): void;
 }
 
+export interface Clock {
+  now(): number;
+  activate(): void;
+}
+
 export interface Output {
   onSchedule: (hap: unknown, time: number, cps: number) => void;
-  getTime(): number;
   activate(): void;
 }
 
 export interface Runtime {
-  createRepl(output: Output, onUpdateState: (state: ReplState) => void): Repl;
+  createRepl(clock: Clock, output: Output, onUpdateState: (state: ReplState) => void): Repl;
 }
 
 export interface SessionSnapshot {
@@ -36,10 +40,11 @@ export class Session extends Notifier {
 
   constructor(
     runtime: Runtime,
+    clock: Clock,
     private readonly output: Output,
   ) {
     super();
-    this.repl = runtime.createRepl(output, (state) =>
+    this.repl = runtime.createRepl(clock, output, (state) =>
       this.update({
         transportRunning: state.started,
         pending: state.pending,

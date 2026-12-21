@@ -3,6 +3,7 @@ import { initialCode } from './initialCode.ts';
 import { PromiseNotifier } from './promiseNotifier.ts';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
+import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
 
@@ -20,7 +21,9 @@ export default meta;
 export const Live: StoryObj = {
   render: () => {
     liveSession ??= new PromiseNotifier(
-      Promise.all([loadRuntime(), loadWebaudioOutput()]).then(([runtime, output]) => new Session(runtime, output)),
+      Promise.all([loadRuntime(), loadWebaudioOutput()]).then(
+        ([runtime, output]) => new Session(runtime, getWebaudioClock(), output),
+      ),
     );
     return <Studio session={liveSession} initialCode={initialCode} />;
   },

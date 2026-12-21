@@ -16,7 +16,7 @@ declare module '@strudel/transpiler' {
 
 declare module '@strudel/webaudio' {
   export function webaudioOutput(hap: unknown, time: number, cps: number): void;
-  export function getAudioContext(): AudioContext;
+  export function setAudioContext(context: AudioContext): AudioContext;
   export function initAudio(): Promise<void>;
   export function registerSynthSounds(): Promise<void>;
   export function registerZZFXSounds(): Promise<void>;
