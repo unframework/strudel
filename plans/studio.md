@@ -63,9 +63,18 @@ Once Stop no longer stops the scheduler, repl's `onToggle(false)` cleanup (`rese
 - Out of scope: keybindings, separate transport restart, highlighting, settings, persistence (code resets on reload), OSC/SuperDirt and other outputs (webaudio only)
 - Done when: Go plays; editing and pressing Go again swaps the pattern on the next scheduling tick; Stop silences; a broken edit shows the error while the old pattern carries on
 
-### M0.3 Keyboard model
+### M0.3 Stage, pane and keyboard model
 
-A design step first: the command vocabulary, focus model and key map for a mostly mouse-free UI, written down in this doc before any implementation. Go and Stop are the first bindings.
+Two use cases shape this without a mode switch: studio work (moving between patterns, shaping sounds) and live sets (one pattern built up over the set by borrowing from others). Picking what to play and browsing code to borrow from are different acts, so they get different places.
+
+- Stage: the one editable buffer, bound to a stored pattern id. Go evaluates it. A live set is just a pattern made for the occasion.
+- Pane: a second area next to the stage that shows one view at a time. The finder is the first view; settings, docs, MIDI debugging and pinned widgets are candidates for later. Views keep their own state while hidden and don't persist it across reloads unless they choose to.
+- Views never write to the stage. Borrowing is copy-paste from read-only previews. The one exception is the finder's "open as stage", which is refused while the transport is running, since switching patterns in the studio doesn't need to keep the cycle position.
+- Switching the stage saves its buffer to the pattern it was showing.
+- Finder: VS Code-style quick open by pattern name (subsequence match), with a results list and a read-only CodeMirror preview of the selected pattern. Later, content search hits can scroll the preview to the matching range instead of adding a separate snippets concept.
+- Layout: a top bar with the transport, the stage on the left with a small status bar under it (pattern name, later save state and the like), and the pane on the right at 40% width that never closes (resizable later). Below the `md` breakpoint the pane becomes an overlay that opens with its view's command and closes on Esc.
+- Keys: Mod-Enter Go, Mod-. Stop, Mod-P show the finder and focus its query. Esc from anywhere in the pane returns focus to the stage. Inside the finder: arrows move the selection, Enter opens as stage, Tab moves into the preview.
+- The pattern store is an in-memory placeholder seeded with a few patterns until the real store is designed.
 
 ### M0.4 Transport and output split
 

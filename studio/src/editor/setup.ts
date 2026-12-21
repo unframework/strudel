@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
-import type { Extension } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
@@ -41,15 +41,22 @@ const monoHighlight = HighlightStyle.define([
   { tag: tags.invalid, color: 'var(--color-error)' },
 ]);
 
-export const editorSetup: Extension = [
+const baseSetup: Extension = [
   lineNumbers(),
-  history(),
   drawSelection(),
-  highlightActiveLine(),
-  indentOnInput(),
   bracketMatching(),
   javascript(),
   syntaxHighlighting(monoHighlight),
-  keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+  keymap.of(defaultKeymap),
   monoTheme,
 ];
+
+export const editorSetup: Extension = [
+  baseSetup,
+  history(),
+  highlightActiveLine(),
+  indentOnInput(),
+  keymap.of([...historyKeymap, indentWithTab]),
+];
+
+export const viewerSetup: Extension = [baseSetup, EditorState.readOnly.of(true)];
