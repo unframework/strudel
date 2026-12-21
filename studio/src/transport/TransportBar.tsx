@@ -1,15 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
-import type { SessionSnapshot } from '../session/session.ts';
-import type { TransportSnapshot } from './internalTransport.ts';
-
-function Status({ on, label }: { on: boolean; label: string }) {
-  return (
-    <span className={clsx(on ? 'text-base-content' : 'text-secondary')}>
-      {on ? '●' : '○'} {label}
-    </span>
-  );
-}
+import { useEffect, useRef, type ReactNode } from 'react';
 
 function CycleReadout({ getCycle }: { getCycle: () => number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -31,22 +21,29 @@ function CycleReadout({ getCycle }: { getCycle: () => number }) {
   );
 }
 
+export function TransportReadout({ cps, getCycle }: { cps: number; getCycle: () => number }) {
+  return (
+    <>
+      <span>{cps * 60} cpm</span>
+      <CycleReadout getCycle={getCycle} />
+    </>
+  );
+}
+
 const buttonClass = 'btn btn-xs px-1 font-display text-xl font-normal uppercase';
 
 export function TransportBar({
-  session,
-  transport,
-  getCycle,
+  live,
+  pending,
   onGo,
   onStop,
-  onRestart,
+  children,
 }: {
-  session: SessionSnapshot;
-  transport: TransportSnapshot;
-  getCycle: () => number;
+  live: boolean;
+  pending: boolean;
   onGo: () => void;
   onStop: () => void;
-  onRestart: () => void;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-4">
@@ -58,14 +55,9 @@ export function TransportBar({
           [stop]
         </button>
       </div>
-      <Status on={session.outputOn} label="output" />
-      {session.pending && <span className="animate-pulse text-secondary">eval…</span>}
-      <button className={clsx(buttonClass, 'btn-ghost')} onClick={onRestart}>
-        [restart]
-      </button>
-      <Status on={transport.running} label="transport" />
-      <span>{transport.cps * 60} cpm</span>
-      <CycleReadout getCycle={getCycle} />
+      <span className={clsx(live ? 'text-base-content' : 'text-secondary')}>{live ? '● playing' : '○ stopped'}</span>
+      {pending && <span className="animate-pulse text-secondary">eval…</span>}
+      {children}
     </div>
   );
 }

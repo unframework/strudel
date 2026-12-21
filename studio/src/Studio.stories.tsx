@@ -8,9 +8,9 @@ import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
 import { InternalTransport } from './transport/internalTransport.ts';
 
-let liveSession: PromiseNotifier<Session> | undefined;
-const bootingSession = new PromiseNotifier<Session>(new Promise(() => {}));
-const failedSession = new PromiseNotifier<Session>(Promise.reject(new Error('could not load sample map')));
+let liveSession: PromiseNotifier<() => Session> | undefined;
+const bootingSession = new PromiseNotifier<() => Session>(new Promise(() => {}));
+const failedSession = new PromiseNotifier<() => Session>(Promise.reject(new Error('could not load sample map')));
 
 const meta = {
   title: 'Studio',
@@ -23,17 +23,19 @@ export const Live: StoryObj = {
   render: () => {
     liveSession ??= new PromiseNotifier(
       Promise.all([loadRuntime(), loadWebaudioOutput()]).then(
-        ([runtime, output]) => new Session(runtime, new InternalTransport(getWebaudioClock()), output),
+        ([runtime, output]) =>
+          () =>
+            new Session(runtime, new InternalTransport(getWebaudioClock()), output),
       ),
     );
-    return <Studio session={liveSession} initialCode={initialCode} />;
+    return <Studio createSession={liveSession} initialCode={initialCode} />;
   },
 };
 
 export const Booting: StoryObj = {
-  render: () => <Studio session={bootingSession} initialCode={initialCode} />,
+  render: () => <Studio createSession={bootingSession} initialCode={initialCode} />,
 };
 
 export const BootFailed: StoryObj = {
-  render: () => <Studio session={failedSession} initialCode={initialCode} />,
+  render: () => <Studio createSession={failedSession} initialCode={initialCode} />,
 };

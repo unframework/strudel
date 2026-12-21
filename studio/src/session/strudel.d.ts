@@ -1,7 +1,6 @@
 declare module '@strudel/core' {
   import type { ReplState } from './session.ts';
 
-  export const silence: unknown;
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function repl(options: {
     onSchedule: (hap: unknown, time: number, cps: number) => void;
@@ -9,9 +8,10 @@ declare module '@strudel/core' {
     transpiler: unknown;
     onUpdateState: (state: ReplState) => void;
   }): {
-    evaluate(code: string): Promise<unknown>;
-    setPattern(pattern: unknown, autostart: boolean): Promise<unknown>;
-    scheduler: { setClockSource(source: object): void; wake(): void };
+    evaluate(code: string, autostart: boolean): Promise<unknown>;
+    start(): Promise<void>;
+    stop(): void;
+    scheduler: { started: boolean; setClockSource(source: object): void; wake(): void };
   };
 }
 

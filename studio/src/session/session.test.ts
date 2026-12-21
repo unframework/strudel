@@ -32,79 +32,68 @@ function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: Promise<
           push({ pending: false });
           return { pattern: code };
         },
-        mute() {
-          calls.push('mute');
+        dispose() {
+          calls.push('dispose');
+          push({ pending: false });
         },
       };
     },
   };
 
   const transport = new InternalTransport({ now: () => 0, activate: () => {} });
-  return { session: new Session(runtime, transport, output), transport, calls };
+  return { session: new Session(runtime, transport, output), calls };
 }
 
 describe('Session', () => {
-  it('starts idle with the transport stopped', () => {
-    const { session, transport } = fakeSession();
+  it('starts live and idle', () => {
+    const { session } = fakeSession();
 
-    expect(session.getSnapshot()).toEqual({ outputOn: false, pending: false, error: null });
-    expect(transport.isRunning()).toBe(false);
+    expect(session.getSnapshot()).toEqual({ live: true, pending: false, error: null });
   });
 
-  it('go activates the output before evaluating, then turns output on and starts the transport', async () => {
-    const { session, transport, calls } = fakeSession();
-
-    await session.go('s("bd")');
-
-    expect(calls).toEqual(['activate', 'evaluate s("bd")']);
-    expect(session.getSnapshot()).toEqual({ outputOn: true, pending: false, error: null });
-    expect(transport.isRunning()).toBe(true);
-  });
-
-  it('go activates the output synchronously, inside the user gesture', () => {
+  it('go activates the output synchronously, inside the user gesture, before evaluating', () => {
     const { session, calls } = fakeSession();
 
     void session.go('s("bd")');
 
-    expect(calls[0]).toBe('activate');
+    expect(calls).toEqual(['activate', 'evaluate s("bd")']);
   });
 
-  it('a later go leaves the running transport alone', async () => {
-    const { session, transport } = fakeSession();
-
-    await session.go('s("bd")');
-    await session.go('s("hh")');
-
-    expect(transport.generation).toBe(1);
-  });
-
-  it('stop mutes the output and keeps the transport running', async () => {
-    const { session, transport, calls } = fakeSession();
+  it('stop disposes the repl and ends the session', async () => {
+    const { session, calls } = fakeSession();
 
     await session.go('s("bd")');
     session.stop();
+    session.stop();
 
-    expect(calls.at(-1)).toBe('mute');
-    expect(session.getSnapshot().outputOn).toBe(false);
-    expect(transport.isRunning()).toBe(true);
+    expect(calls.filter((call) => call === 'dispose')).toHaveLength(1);
+    expect(session.getSnapshot().live).toBe(false);
   });
 
-  it('a broken edit reports the error and keeps the previous pattern playing', async () => {
+  it('cannot go once stopped', async () => {
+    const { session } = fakeSession();
+
+    session.stop();
+
+    await expect(session.go('s("bd")')).rejects.toThrow('session is stopped');
+  });
+
+  it('a broken edit reports the error and stays live', async () => {
     const { session } = fakeSession();
 
     await session.go('s("bd")');
     await session.go('s("bd" broken');
 
-    expect(session.getSnapshot()).toEqual({ outputOn: true, pending: false, error: 'Unexpected token' });
+    expect(session.getSnapshot()).toEqual({ live: true, pending: false, error: 'Unexpected token' });
   });
 
-  it('a broken first go leaves output off and the transport stopped', async () => {
-    const { session, transport } = fakeSession();
+  it('keeps its last error after stopping', async () => {
+    const { session } = fakeSession();
 
     await session.go('broken');
+    session.stop();
 
-    expect(session.getSnapshot()).toMatchObject({ outputOn: false, error: 'Unexpected token' });
-    expect(transport.isRunning()).toBe(false);
+    expect(session.getSnapshot()).toEqual({ live: false, pending: false, error: 'Unexpected token' });
   });
 
   it('a successful go clears the previous error', async () => {
@@ -128,17 +117,16 @@ describe('Session', () => {
     expect(session.getSnapshot().pending).toBe(false);
   });
 
-  it('stop during evaluation mutes the pattern it installs', async () => {
+  it('ignores repl updates from an evaluation that finishes after stop', async () => {
     const evaluating = deferred();
-    const { session, calls } = fakeSession({ evaluating: evaluating.promise });
+    const { session } = fakeSession({ evaluating: evaluating.promise });
 
-    const going = session.go('s("bd")');
+    const going = session.go('broken');
     session.stop();
     evaluating.resolve();
     await going;
 
-    expect(calls.at(-1)).toBe('mute');
-    expect(session.getSnapshot()).toMatchObject({ outputOn: false, pending: false });
+    expect(session.getSnapshot()).toEqual({ live: false, pending: false, error: null });
   });
 
   it('notifies subscribers on change', async () => {

@@ -9,7 +9,7 @@ export interface ReplState {
 
 export interface Repl {
   evaluate(code: string): Promise<unknown>;
-  mute(): void;
+  dispose(): void;
 }
 
 export interface Clock {
@@ -27,15 +27,14 @@ export interface Runtime {
 }
 
 export interface SessionSnapshot {
-  outputOn: boolean;
+  live: boolean;
   pending: boolean;
   error: string | null;
 }
 
 export class Session extends Notifier {
-  private snapshot: SessionSnapshot = { outputOn: false, pending: false, error: null };
+  private snapshot: SessionSnapshot = { live: true, pending: false, error: null };
   private readonly repl: Repl;
-  private stops = 0;
 
   constructor(
     runtime: Runtime,
@@ -43,39 +42,32 @@ export class Session extends Notifier {
     private readonly output: Output,
   ) {
     super();
-    this.repl = runtime.createRepl(transport, output, (state) =>
+    this.repl = runtime.createRepl(transport, output, (state) => {
+      if (!this.snapshot.live) return;
       this.update({
         pending: state.pending,
         error: state.error === undefined ? null : errorMessage(state.error),
-      }),
-    );
+      });
+    });
   }
 
   getSnapshot = (): SessionSnapshot => this.snapshot;
 
   go = async (code: string): Promise<void> => {
+    if (!this.snapshot.live) throw new Error('session is stopped');
     this.output.activate();
-    const stops = this.stops;
 
     try {
-      const pattern = await this.repl.evaluate(code);
-      if (this.stops !== stops) {
-        this.repl.mute();
-        return;
-      }
-      if (pattern === undefined) return;
-
-      this.update({ outputOn: true });
-      if (!this.transport.isRunning()) this.transport.start();
+      await this.repl.evaluate(code);
     } catch (err) {
-      this.update({ pending: false, error: errorMessage(err) });
+      if (this.snapshot.live) this.update({ pending: false, error: errorMessage(err) });
     }
   };
 
   stop = (): void => {
-    this.stops++;
-    this.repl.mute();
-    this.update({ outputOn: false, pending: false });
+    if (!this.snapshot.live) return;
+    this.update({ live: false, pending: false });
+    this.repl.dispose();
   };
 
   private update(patch: Partial<SessionSnapshot>) {

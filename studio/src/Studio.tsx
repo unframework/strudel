@@ -1,8 +1,8 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { PromiseNotifier } from './promiseNotifier.ts';
 import type { Session } from './session/session.ts';
-import { TransportBar } from './transport/TransportBar.tsx';
+import { TransportBar, TransportReadout } from './transport/TransportBar.tsx';
 import { useSnapshot } from './useSnapshot.ts';
 
 function ErrorLine({ message }: { message: string }) {
@@ -13,19 +13,14 @@ function ErrorLine({ message }: { message: string }) {
   );
 }
 
-function SessionTransport({ session, getCode }: { session: Session; getCode: () => string }) {
-  const snapshot = useSnapshot(session);
-  const transport = useSnapshot(session.transport);
+function SessionTransport({ session, onGo }: { session: Session; onGo: () => void }) {
+  const { live, pending } = useSnapshot(session);
+  const { cps } = useSnapshot(session.transport);
 
   return (
-    <TransportBar
-      session={snapshot}
-      transport={transport}
-      getCycle={session.transport.currentCycle}
-      onGo={() => session.go(getCode())}
-      onStop={session.stop}
-      onRestart={session.transport.start}
-    />
+    <TransportBar live={live} pending={pending} onGo={onGo} onStop={session.stop}>
+      {live && <TransportReadout cps={cps} getCycle={session.transport.currentCycle} />}
+    </TransportBar>
   );
 }
 
@@ -34,21 +29,43 @@ function SessionError({ session }: { session: Session }) {
   return error !== null && <ErrorLine message={error} />;
 }
 
-export function Studio({ session, initialCode }: { session: PromiseNotifier<Session>; initialCode: string }) {
-  const boot = useSnapshot(session);
+export function Studio({
+  createSession,
+  initialCode,
+}: {
+  createSession: PromiseNotifier<() => Session>;
+  initialCode: string;
+}) {
+  const boot = useSnapshot(createSession);
   const codeRef = useRef(initialCode);
+  const [session, setSession] = useState<Session | null>(null);
+  useEffect(() => () => session?.stop(), [session]);
+
+  const go = async (create: () => Session) => {
+    if (session?.getSnapshot().live) return session.go(codeRef.current);
+
+    const next = create();
+    setSession(next);
+    await next.go(codeRef.current);
+    if (next.getSnapshot().error !== null) next.stop();
+  };
 
   return (
     <div className="flex h-full flex-col bg-base-100 text-base-content">
       <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
         <span className="font-display text-2xl leading-none">studio</span>
         {boot.status === 'pending' && <span className="animate-pulse text-secondary">○ loading…</span>}
-        {boot.status === 'fulfilled' && <SessionTransport session={boot.value} getCode={() => codeRef.current} />}
+        {boot.status === 'fulfilled' &&
+          (session === null ? (
+            <TransportBar live={false} pending={false} onGo={() => go(boot.value)} onStop={() => {}} />
+          ) : (
+            <SessionTransport session={session} onGo={() => go(boot.value)} />
+          ))}
       </header>
       <main className="min-h-0 flex-1">
         <CodeEditor initialCode={initialCode} onChange={(code) => (codeRef.current = code)} />
       </main>
-      {boot.status === 'fulfilled' && <SessionError session={boot.value} />}
+      {session !== null && <SessionError session={session} />}
       {boot.status === 'rejected' && <ErrorLine message={boot.error} />}
     </div>
   );

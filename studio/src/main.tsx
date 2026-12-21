@@ -10,15 +10,15 @@ import { Studio } from './Studio.tsx';
 import { InternalTransport } from './transport/internalTransport.ts';
 import './index.css';
 
-async function createSession() {
+async function loadSessionFactory() {
   const [runtime, output] = await Promise.all([loadRuntime(), loadWebaudioOutput()]);
-  return new Session(runtime, new InternalTransport(getWebaudioClock()), output);
+  return () => new Session(runtime, new InternalTransport(getWebaudioClock()), output);
 }
 
-const sessionNotifier = new PromiseNotifier(createSession());
+const createSession = new PromiseNotifier(loadSessionFactory());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Studio session={sessionNotifier} initialCode={initialCode} />
+    <Studio createSession={createSession} initialCode={initialCode} />
   </StrictMode>,
 );
