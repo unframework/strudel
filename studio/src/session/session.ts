@@ -1,15 +1,15 @@
 import { errorMessage } from '../errorMessage.ts';
 import { Notifier } from '../notifier.ts';
+import type { InternalTransport } from '../transport/internalTransport.ts';
 
 export interface ReplState {
-  started: boolean;
   pending: boolean;
   error?: unknown;
 }
 
 export interface Repl {
   evaluate(code: string): Promise<unknown>;
-  stop(): void;
+  mute(): void;
 }
 
 export interface Clock {
@@ -23,30 +23,28 @@ export interface Output {
 }
 
 export interface Runtime {
-  createRepl(clock: Clock, output: Output, onUpdateState: (state: ReplState) => void): Repl;
+  createRepl(transport: InternalTransport, output: Output, onUpdateState: (state: ReplState) => void): Repl;
 }
 
 export interface SessionSnapshot {
-  transportRunning: boolean;
   outputOn: boolean;
   pending: boolean;
   error: string | null;
 }
 
 export class Session extends Notifier {
-  private snapshot: SessionSnapshot = { transportRunning: false, outputOn: false, pending: false, error: null };
+  private snapshot: SessionSnapshot = { outputOn: false, pending: false, error: null };
   private readonly repl: Repl;
   private stops = 0;
 
   constructor(
     runtime: Runtime,
-    clock: Clock,
+    readonly transport: InternalTransport,
     private readonly output: Output,
   ) {
     super();
-    this.repl = runtime.createRepl(clock, output, (state) =>
+    this.repl = runtime.createRepl(transport, output, (state) =>
       this.update({
-        transportRunning: state.started,
         pending: state.pending,
         error: state.error === undefined ? null : errorMessage(state.error),
       }),
@@ -62,10 +60,13 @@ export class Session extends Notifier {
     try {
       const pattern = await this.repl.evaluate(code);
       if (this.stops !== stops) {
-        this.repl.stop();
+        this.repl.mute();
         return;
       }
-      if (pattern !== undefined) this.update({ outputOn: true });
+      if (pattern === undefined) return;
+
+      this.update({ outputOn: true });
+      if (!this.transport.isRunning()) this.transport.start();
     } catch (err) {
       this.update({ pending: false, error: errorMessage(err) });
     }
@@ -73,7 +74,7 @@ export class Session extends Notifier {
 
   stop = (): void => {
     this.stops++;
-    this.repl.stop();
+    this.repl.mute();
     this.update({ outputOn: false, pending: false });
   };
 

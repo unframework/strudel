@@ -1,13 +1,18 @@
 declare module '@strudel/core' {
-  import type { Repl, ReplState } from './session.ts';
+  import type { ReplState } from './session.ts';
 
+  export const silence: unknown;
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function repl(options: {
     onSchedule: (hap: unknown, time: number, cps: number) => void;
     getTime: () => number;
     transpiler: unknown;
     onUpdateState: (state: ReplState) => void;
-  }): Repl;
+  }): {
+    evaluate(code: string): Promise<unknown>;
+    setPattern(pattern: unknown, autostart: boolean): Promise<unknown>;
+    scheduler: { setClockSource(source: object): void; wake(): void };
+  };
 }
 
 declare module '@strudel/transpiler' {

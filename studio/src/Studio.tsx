@@ -1,9 +1,9 @@
-import { useRef, useSyncExternalStore } from 'react';
+import { useRef } from 'react';
 import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { PromiseNotifier } from './promiseNotifier.ts';
 import type { Session } from './session/session.ts';
-import { useSession } from './session/useSession.ts';
 import { TransportBar } from './transport/TransportBar.tsx';
+import { useSnapshot } from './useSnapshot.ts';
 
 function ErrorLine({ message }: { message: string }) {
   return (
@@ -14,17 +14,28 @@ function ErrorLine({ message }: { message: string }) {
 }
 
 function SessionTransport({ session, getCode }: { session: Session; getCode: () => string }) {
-  const snapshot = useSession(session);
-  return <TransportBar snapshot={snapshot} onGo={() => session.go(getCode())} onStop={session.stop} />;
+  const snapshot = useSnapshot(session);
+  const transport = useSnapshot(session.transport);
+
+  return (
+    <TransportBar
+      session={snapshot}
+      transport={transport}
+      getCycle={session.transport.currentCycle}
+      onGo={() => session.go(getCode())}
+      onStop={session.stop}
+      onRestart={session.transport.start}
+    />
+  );
 }
 
 function SessionError({ session }: { session: Session }) {
-  const { error } = useSession(session);
+  const { error } = useSnapshot(session);
   return error !== null && <ErrorLine message={error} />;
 }
 
 export function Studio({ session, initialCode }: { session: PromiseNotifier<Session>; initialCode: string }) {
-  const boot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const boot = useSnapshot(session);
   const codeRef = useRef(initialCode);
 
   return (

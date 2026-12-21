@@ -7,11 +7,12 @@ import { Session } from './session/session.ts';
 import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
+import { InternalTransport } from './transport/internalTransport.ts';
 import './index.css';
 
 async function createSession() {
   const [runtime, output] = await Promise.all([loadRuntime(), loadWebaudioOutput()]);
-  return new Session(runtime, getWebaudioClock(), output);
+  return new Session(runtime, new InternalTransport(getWebaudioClock()), output);
 }
 
 const sessionNotifier = new PromiseNotifier(createSession());

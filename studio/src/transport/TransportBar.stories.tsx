@@ -4,9 +4,12 @@ import { TransportBar } from './TransportBar.tsx';
 const meta = {
   component: TransportBar,
   args: {
-    snapshot: { transportRunning: false, outputOn: false, pending: false, error: null },
+    session: { outputOn: false, pending: false, error: null },
+    transport: { running: false, cps: 0.5 },
+    getCycle: () => 0,
     onGo: () => {},
     onStop: () => {},
+    onRestart: () => {},
   },
 } satisfies Meta<typeof TransportBar>;
 
@@ -16,13 +19,21 @@ type Story = StoryObj<typeof meta>;
 export const Idle: Story = {};
 
 export const Evaluating: Story = {
-  args: { snapshot: { transportRunning: false, outputOn: false, pending: true, error: null } },
+  args: { session: { outputOn: false, pending: true, error: null } },
 };
 
 export const Playing: Story = {
-  args: { snapshot: { transportRunning: true, outputOn: true, pending: false, error: null } },
+  args: {
+    session: { outputOn: true, pending: false, error: null },
+    transport: { running: true, cps: 0.5 },
+    getCycle: () => 12.25,
+  },
 };
 
-export const PlayingWithError: Story = {
-  args: { snapshot: { transportRunning: true, outputOn: true, pending: false, error: 'Unexpected token' } },
+export const StoppedWhileTransportRuns: Story = {
+  args: {
+    session: { outputOn: false, pending: false, error: null },
+    transport: { running: true, cps: 0.5 },
+    getCycle: () => 12.25,
+  },
 };

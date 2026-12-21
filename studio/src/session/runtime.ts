@@ -8,8 +8,21 @@ async function load(): Promise<Runtime> {
   await core.evalScope(core, import('@strudel/mini'), import('@strudel/tonal'));
 
   return {
-    createRepl: (clock, output, onUpdateState) =>
-      core.repl({ onSchedule: output.onSchedule, getTime: clock.now, transpiler, onUpdateState }),
+    createRepl(transport, output, onUpdateState) {
+      const repl = core.repl({
+        onSchedule: output.onSchedule,
+        getTime: transport.clock.now,
+        transpiler,
+        onUpdateState,
+      });
+      repl.scheduler.setClockSource(transport);
+      transport.subscribe(() => repl.scheduler.wake());
+
+      return {
+        evaluate: (code) => repl.evaluate(code),
+        mute: () => void repl.setPattern(core.silence, false),
+      };
+    },
   };
 }
 

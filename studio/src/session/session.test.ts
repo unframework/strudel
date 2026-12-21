@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Session, type Clock, type Output, type ReplState, type Runtime } from './session.ts';
+import { InternalTransport } from '../transport/internalTransport.ts';
+import { Session, type Output, type ReplState, type Runtime } from './session.ts';
 
 function deferred() {
   let resolve!: () => void;
@@ -10,55 +11,54 @@ function deferred() {
 function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: Promise<void> } = {}) {
   const calls: string[] = [];
   let push: (state: ReplState) => void = () => {};
-  let started = false;
 
-  const clock: Clock = { now: () => 0, activate: () => {} };
   const output: Output = {
     onSchedule: () => {},
     activate: () => calls.push('activate'),
   };
 
   const runtime: Runtime = {
-    createRepl(_clock, _output, onUpdateState) {
+    createRepl(_transport, _output, onUpdateState) {
       push = onUpdateState;
       return {
         async evaluate(code) {
           calls.push(`evaluate ${code}`);
-          push({ started, pending: true });
+          push({ pending: true });
           await evaluating;
           if (code.includes('broken')) {
-            push({ started, pending: false, error: new SyntaxError('Unexpected token') });
+            push({ pending: false, error: new SyntaxError('Unexpected token') });
             return undefined;
           }
-          started = true;
-          push({ started, pending: false });
+          push({ pending: false });
           return { pattern: code };
         },
-        stop() {
-          calls.push('stop');
-          started = false;
-          push({ started, pending: false });
+        mute() {
+          calls.push('mute');
         },
       };
     },
   };
 
-  return { session: new Session(runtime, clock, output), calls };
+  const transport = new InternalTransport({ now: () => 0, activate: () => {} });
+  return { session: new Session(runtime, transport, output), transport, calls };
 }
 
 describe('Session', () => {
-  it('starts idle', () => {
-    const { session } = fakeSession();
-    expect(session.getSnapshot()).toEqual({ transportRunning: false, outputOn: false, pending: false, error: null });
+  it('starts idle with the transport stopped', () => {
+    const { session, transport } = fakeSession();
+
+    expect(session.getSnapshot()).toEqual({ outputOn: false, pending: false, error: null });
+    expect(transport.isRunning()).toBe(false);
   });
 
-  it('go activates the output before evaluating, and turns transport and output on', async () => {
-    const { session, calls } = fakeSession();
+  it('go activates the output before evaluating, then turns output on and starts the transport', async () => {
+    const { session, transport, calls } = fakeSession();
 
     await session.go('s("bd")');
 
     expect(calls).toEqual(['activate', 'evaluate s("bd")']);
-    expect(session.getSnapshot()).toEqual({ transportRunning: true, outputOn: true, pending: false, error: null });
+    expect(session.getSnapshot()).toEqual({ outputOn: true, pending: false, error: null });
+    expect(transport.isRunning()).toBe(true);
   });
 
   it('go activates the output synchronously, inside the user gesture', () => {
@@ -69,13 +69,24 @@ describe('Session', () => {
     expect(calls[0]).toBe('activate');
   });
 
-  it('stop turns transport and output off', async () => {
-    const { session } = fakeSession();
+  it('a later go leaves the running transport alone', async () => {
+    const { session, transport } = fakeSession();
+
+    await session.go('s("bd")');
+    await session.go('s("hh")');
+
+    expect(transport.generation).toBe(1);
+  });
+
+  it('stop mutes the output and keeps the transport running', async () => {
+    const { session, transport, calls } = fakeSession();
 
     await session.go('s("bd")');
     session.stop();
 
-    expect(session.getSnapshot()).toMatchObject({ transportRunning: false, outputOn: false });
+    expect(calls.at(-1)).toBe('mute');
+    expect(session.getSnapshot().outputOn).toBe(false);
+    expect(transport.isRunning()).toBe(true);
   });
 
   it('a broken edit reports the error and keeps the previous pattern playing', async () => {
@@ -84,24 +95,16 @@ describe('Session', () => {
     await session.go('s("bd")');
     await session.go('s("bd" broken');
 
-    expect(session.getSnapshot()).toEqual({
-      transportRunning: true,
-      outputOn: true,
-      pending: false,
-      error: 'Unexpected token',
-    });
+    expect(session.getSnapshot()).toEqual({ outputOn: true, pending: false, error: 'Unexpected token' });
   });
 
-  it('a broken first go leaves output off', async () => {
-    const { session } = fakeSession();
+  it('a broken first go leaves output off and the transport stopped', async () => {
+    const { session, transport } = fakeSession();
 
     await session.go('broken');
 
-    expect(session.getSnapshot()).toMatchObject({
-      transportRunning: false,
-      outputOn: false,
-      error: 'Unexpected token',
-    });
+    expect(session.getSnapshot()).toMatchObject({ outputOn: false, error: 'Unexpected token' });
+    expect(transport.isRunning()).toBe(false);
   });
 
   it('a successful go clears the previous error', async () => {
@@ -125,16 +128,17 @@ describe('Session', () => {
     expect(session.getSnapshot().pending).toBe(false);
   });
 
-  it('stop during evaluation cancels the pending go', async () => {
+  it('stop during evaluation mutes the pattern it installs', async () => {
     const evaluating = deferred();
-    const { session } = fakeSession({ evaluating: evaluating.promise });
+    const { session, calls } = fakeSession({ evaluating: evaluating.promise });
 
     const going = session.go('s("bd")');
     session.stop();
     evaluating.resolve();
     await going;
 
-    expect(session.getSnapshot()).toMatchObject({ transportRunning: false, outputOn: false, pending: false });
+    expect(calls.at(-1)).toBe('mute');
+    expect(session.getSnapshot()).toMatchObject({ outputOn: false, pending: false });
   });
 
   it('notifies subscribers on change', async () => {

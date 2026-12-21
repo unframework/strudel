@@ -6,6 +6,7 @@ import { Session } from './session/session.ts';
 import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
+import { InternalTransport } from './transport/internalTransport.ts';
 
 let liveSession: PromiseNotifier<Session> | undefined;
 const bootingSession = new PromiseNotifier<Session>(new Promise(() => {}));
@@ -22,7 +23,7 @@ export const Live: StoryObj = {
   render: () => {
     liveSession ??= new PromiseNotifier(
       Promise.all([loadRuntime(), loadWebaudioOutput()]).then(
-        ([runtime, output]) => new Session(runtime, getWebaudioClock(), output),
+        ([runtime, output]) => new Session(runtime, new InternalTransport(getWebaudioClock()), output),
       ),
     );
     return <Studio session={liveSession} initialCode={initialCode} />;
