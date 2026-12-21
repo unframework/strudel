@@ -1,5 +1,4 @@
-import * as core from '@strudel/core';
-import { transpiler } from '@strudel/transpiler';
+import { evalScope } from '@strudel/core';
 import {
   aliasBank,
   getAudioContext,
@@ -9,15 +8,18 @@ import {
   samples,
   webaudioOutput,
 } from '@strudel/webaudio';
-import type { Engine } from './session.ts';
+import type { Output } from './session.ts';
 
 const doughSamples = 'https://raw.githubusercontent.com/felixroos/dough-samples/main';
 const uzuDrumkit = 'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main';
 const todepondSamples = 'https://raw.githubusercontent.com/todepond/samples/main';
 
-async function loadScopeAndSounds() {
+let outputPromise: Promise<Output> | undefined;
+
+async function load(): Promise<Output> {
   await Promise.all([
-    core.evalScope(core, import('@strudel/mini'), import('@strudel/tonal'), import('@strudel/webaudio')),
+    evalScope(import('@strudel/webaudio')),
+    initAudio(),
     registerSynthSounds(),
     registerZZFXSounds(),
     samples(`${doughSamples}/tidal-drum-machines.json`),
@@ -28,26 +30,12 @@ async function loadScopeAndSounds() {
     samples(`${uzuDrumkit}/strudel.json`),
   ]);
   await aliasBank(`${todepondSamples}/tidal-drum-machines-alias.json`);
-}
-
-export function createWebaudioEngine(): Engine {
-  const loading = loadScopeAndSounds();
-  let audio: Promise<void> | undefined;
 
   return {
-    boot() {
-      audio ??= getAudioContext()
-        .resume()
-        .then(() => initAudio());
-      return Promise.all([audio, loading]).then(() => {});
-    },
-    createRepl(onUpdateState) {
-      return core.repl({
-        onSchedule: webaudioOutput,
-        getTime: () => getAudioContext().currentTime,
-        transpiler,
-        onUpdateState,
-      });
-    },
+    onSchedule: webaudioOutput,
+    getTime: () => getAudioContext().currentTime,
+    activate: () => void getAudioContext().resume(),
   };
 }
+
+export const loadWebaudioOutput = () => (outputPromise ??= load());

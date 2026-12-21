@@ -1,3 +1,4 @@
+import { errorMessage } from '../errorMessage.ts';
 import { Notifier } from '../notifier.ts';
 
 export interface ReplState {
@@ -11,9 +12,14 @@ export interface Repl {
   stop(): void;
 }
 
-export interface Engine {
-  boot(): Promise<void>;
-  createRepl(onUpdateState: (state: ReplState) => void): Repl;
+export interface Output {
+  onSchedule: (hap: unknown, time: number, cps: number) => void;
+  getTime(): number;
+  activate(): void;
+}
+
+export interface Runtime {
+  createRepl(output: Output, onUpdateState: (state: ReplState) => void): Repl;
 }
 
 export interface SessionSnapshot {
@@ -23,20 +29,21 @@ export interface SessionSnapshot {
   error: string | null;
 }
 
-const describe = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
 export class Session extends Notifier {
   private snapshot: SessionSnapshot = { transportRunning: false, outputOn: false, pending: false, error: null };
   private readonly repl: Repl;
   private stops = 0;
 
-  constructor(private readonly engine: Engine) {
+  constructor(
+    runtime: Runtime,
+    private readonly output: Output,
+  ) {
     super();
-    this.repl = engine.createRepl((state) =>
+    this.repl = runtime.createRepl(output, (state) =>
       this.update({
         transportRunning: state.started,
         pending: state.pending,
-        error: state.error === undefined ? null : describe(state.error),
+        error: state.error === undefined ? null : errorMessage(state.error),
       }),
     );
   }
@@ -44,12 +51,10 @@ export class Session extends Notifier {
   getSnapshot = (): SessionSnapshot => this.snapshot;
 
   go = async (code: string): Promise<void> => {
+    this.output.activate();
     const stops = this.stops;
-    this.update({ pending: true });
 
     try {
-      await this.engine.boot();
-      if (this.stops !== stops) return;
       const pattern = await this.repl.evaluate(code);
       if (this.stops !== stops) {
         this.repl.stop();
@@ -57,7 +62,7 @@ export class Session extends Notifier {
       }
       if (pattern !== undefined) this.update({ outputOn: true });
     } catch (err) {
-      this.update({ pending: false, error: describe(err) });
+      this.update({ pending: false, error: errorMessage(err) });
     }
   };
 

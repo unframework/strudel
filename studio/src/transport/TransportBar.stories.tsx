@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Idle: Story = {};
 
-export const Booting: Story = {
+export const Evaluating: Story = {
   args: { snapshot: { transportRunning: false, outputOn: false, pending: true, error: null } },
 };
 

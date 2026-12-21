@@ -3,7 +3,7 @@ declare module '@strudel/core' {
 
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function repl(options: {
-    onSchedule: unknown;
+    onSchedule: (hap: unknown, time: number, cps: number) => void;
     getTime: () => number;
     transpiler: unknown;
     onUpdateState: (state: ReplState) => void;
@@ -15,7 +15,7 @@ declare module '@strudel/transpiler' {
 }
 
 declare module '@strudel/webaudio' {
-  export const webaudioOutput: unknown;
+  export function webaudioOutput(hap: unknown, time: number, cps: number): void;
   export function getAudioContext(): AudioContext;
   export function initAudio(): Promise<void>;
   export function registerSynthSounds(): Promise<void>;

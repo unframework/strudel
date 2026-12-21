@@ -1,24 +1,44 @@
-import { useRef } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import { CodeEditor } from './editor/CodeEditor.tsx';
+import type { PromiseNotifier } from './promiseNotifier.ts';
 import type { Session } from './session/session.ts';
 import { useSession } from './session/useSession.ts';
 import { TransportBar } from './transport/TransportBar.tsx';
 
-export function Studio({ session, initialCode }: { session: Session; initialCode: string }) {
+function ErrorLine({ message }: { message: string }) {
+  return (
+    <footer className="border-t border-base-300 bg-base-200 px-2 py-1 whitespace-pre-wrap text-error">
+      error: {message}
+    </footer>
+  );
+}
+
+function SessionTransport({ session, getCode }: { session: Session; getCode: () => string }) {
   const snapshot = useSession(session);
+  return <TransportBar snapshot={snapshot} onGo={() => session.go(getCode())} onStop={session.stop} />;
+}
+
+function SessionError({ session }: { session: Session }) {
+  const { error } = useSession(session);
+  return error !== null && <ErrorLine message={error} />;
+}
+
+export function Studio({ session, initialCode }: { session: PromiseNotifier<Session>; initialCode: string }) {
+  const boot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const codeRef = useRef(initialCode);
 
   return (
     <div className="flex h-full flex-col bg-base-100 text-base-content">
-      <TransportBar snapshot={snapshot} onGo={() => session.go(codeRef.current)} onStop={session.stop} />
+      <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
+        <span className="font-display text-2xl leading-none">studio</span>
+        {boot.status === 'pending' && <span className="animate-pulse text-secondary">○ loading…</span>}
+        {boot.status === 'fulfilled' && <SessionTransport session={boot.value} getCode={() => codeRef.current} />}
+      </header>
       <main className="min-h-0 flex-1">
         <CodeEditor initialCode={initialCode} onChange={(code) => (codeRef.current = code)} />
       </main>
-      {snapshot.error !== null && (
-        <footer className="border-t border-base-300 bg-base-200 px-2 py-1 whitespace-pre-wrap text-error">
-          error: {snapshot.error}
-        </footer>
-      )}
+      {boot.status === 'fulfilled' && <SessionError session={boot.value} />}
+      {boot.status === 'rejected' && <ErrorLine message={boot.error} />}
     </div>
   );
 }

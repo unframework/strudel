@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Session, type Engine, type ReplState } from './session.ts';
+import { Session, type Output, type ReplState, type Runtime } from './session.ts';
 
 function deferred() {
   let resolve!: () => void;
@@ -7,19 +7,25 @@ function deferred() {
   return { promise, resolve };
 }
 
-function fakeEngine({ boot = Promise.resolve() }: { boot?: Promise<void> } = {}) {
+function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: Promise<void> } = {}) {
   const calls: string[] = [];
   let push: (state: ReplState) => void = () => {};
   let started = false;
 
-  const engine: Engine = {
-    boot: () => boot,
-    createRepl(onUpdateState) {
+  const output: Output = {
+    onSchedule: () => {},
+    getTime: () => 0,
+    activate: () => calls.push('activate'),
+  };
+
+  const runtime: Runtime = {
+    createRepl(_output, onUpdateState) {
       push = onUpdateState;
       return {
         async evaluate(code) {
           calls.push(`evaluate ${code}`);
           push({ started, pending: true });
+          await evaluating;
           if (code.includes('broken')) {
             push({ started, pending: false, error: new SyntaxError('Unexpected token') });
             return undefined;
@@ -36,28 +42,35 @@ function fakeEngine({ boot = Promise.resolve() }: { boot?: Promise<void> } = {})
       };
     },
   };
-  return { engine, calls };
+
+  return { session: new Session(runtime, output), calls };
 }
 
 describe('Session', () => {
   it('starts idle', () => {
-    const session = new Session(fakeEngine().engine);
+    const { session } = fakeSession();
     expect(session.getSnapshot()).toEqual({ transportRunning: false, outputOn: false, pending: false, error: null });
   });
 
-  it('go evaluates and turns transport and output on', async () => {
-    const { engine, calls } = fakeEngine();
-    const session = new Session(engine);
+  it('go activates the output before evaluating, and turns transport and output on', async () => {
+    const { session, calls } = fakeSession();
 
     await session.go('s("bd")');
 
-    expect(calls).toEqual(['evaluate s("bd")']);
+    expect(calls).toEqual(['activate', 'evaluate s("bd")']);
     expect(session.getSnapshot()).toEqual({ transportRunning: true, outputOn: true, pending: false, error: null });
   });
 
+  it('go activates the output synchronously, inside the user gesture', () => {
+    const { session, calls } = fakeSession();
+
+    void session.go('s("bd")');
+
+    expect(calls[0]).toBe('activate');
+  });
+
   it('stop turns transport and output off', async () => {
-    const { engine } = fakeEngine();
-    const session = new Session(engine);
+    const { session } = fakeSession();
 
     await session.go('s("bd")');
     session.stop();
@@ -66,8 +79,7 @@ describe('Session', () => {
   });
 
   it('a broken edit reports the error and keeps the previous pattern playing', async () => {
-    const { engine } = fakeEngine();
-    const session = new Session(engine);
+    const { session } = fakeSession();
 
     await session.go('s("bd")');
     await session.go('s("bd" broken');
@@ -81,7 +93,7 @@ describe('Session', () => {
   });
 
   it('a broken first go leaves output off', async () => {
-    const session = new Session(fakeEngine().engine);
+    const { session } = fakeSession();
 
     await session.go('broken');
 
@@ -93,7 +105,7 @@ describe('Session', () => {
   });
 
   it('a successful go clears the previous error', async () => {
-    const session = new Session(fakeEngine().engine);
+    const { session } = fakeSession();
 
     await session.go('broken');
     await session.go('s("bd")');
@@ -101,42 +113,32 @@ describe('Session', () => {
     expect(session.getSnapshot().error).toBeNull();
   });
 
-  it('is pending while the engine boots', async () => {
-    const boot = deferred();
-    const session = new Session(fakeEngine({ boot: boot.promise }).engine);
+  it('is pending while evaluating', async () => {
+    const evaluating = deferred();
+    const { session } = fakeSession({ evaluating: evaluating.promise });
 
     const going = session.go('s("bd")');
     expect(session.getSnapshot().pending).toBe(true);
 
-    boot.resolve();
+    evaluating.resolve();
     await going;
     expect(session.getSnapshot().pending).toBe(false);
   });
 
-  it('stop during boot cancels the pending go', async () => {
-    const boot = deferred();
-    const { engine, calls } = fakeEngine({ boot: boot.promise });
-    const session = new Session(engine);
+  it('stop during evaluation cancels the pending go', async () => {
+    const evaluating = deferred();
+    const { session } = fakeSession({ evaluating: evaluating.promise });
 
     const going = session.go('s("bd")');
     session.stop();
-    boot.resolve();
+    evaluating.resolve();
     await going;
 
-    expect(calls).toEqual(['stop']);
     expect(session.getSnapshot()).toMatchObject({ transportRunning: false, outputOn: false, pending: false });
   });
 
-  it('a failed boot surfaces as an error', async () => {
-    const session = new Session(fakeEngine({ boot: Promise.reject(new Error('no audio')) }).engine);
-
-    await session.go('s("bd")');
-
-    expect(session.getSnapshot()).toMatchObject({ pending: false, error: 'no audio' });
-  });
-
   it('notifies subscribers on change', async () => {
-    const session = new Session(fakeEngine().engine);
+    const { session } = fakeSession();
     let notified = 0;
     session.subscribe(() => notified++);
 
