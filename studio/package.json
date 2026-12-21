@@ -20,6 +20,7 @@
     "@codemirror/language": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
+    "@fontsource/vt323": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
     "@strudel/core": "workspace:*",
     "@strudel/mini": "workspace:*",

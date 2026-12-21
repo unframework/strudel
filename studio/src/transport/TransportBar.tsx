@@ -20,12 +20,12 @@ export function TransportBar({
 }) {
   return (
     <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
-      <span className="font-bold">studio</span>
+      <span className="font-display text-2xl leading-none">studio</span>
       <div className="flex gap-2">
-        <button className="btn btn-xs btn-primary px-1 text-sm font-normal" onClick={onGo}>
+        <button className="btn btn-xs btn-primary px-1 font-display text-xl font-normal" onClick={onGo}>
           [go]
         </button>
-        <button className="btn btn-xs btn-ghost px-1 text-sm font-normal" onClick={onStop}>
+        <button className="btn btn-xs btn-ghost px-1 font-display text-xl font-normal" onClick={onStop}>
           [stop]
         </button>
       </div>

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource/vt323/latin.css';
 @plugin 'daisyui' {
   themes: false;
 }
@@ -6,6 +7,7 @@
 @theme {
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Fira Code', ui-monospace, 'DejaVu Sans Mono', Menlo, monospace;
   --font-sans: var(--font-mono);
+  --font-display: 'VT323', var(--font-mono);
 }
 
 @plugin 'daisyui/theme' {
