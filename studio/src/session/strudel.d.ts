@@ -1,0 +1,28 @@
+declare module '@strudel/core' {
+  import type { Repl, ReplState } from './session.ts';
+
+  export function evalScope(...modules: unknown[]): Promise<unknown[]>;
+  export function repl(options: {
+    onSchedule: unknown;
+    getTime: () => number;
+    transpiler: unknown;
+    onUpdateState: (state: ReplState) => void;
+  }): Repl;
+}
+
+declare module '@strudel/transpiler' {
+  export const transpiler: unknown;
+}
+
+declare module '@strudel/webaudio' {
+  export const webaudioOutput: unknown;
+  export function getAudioContext(): AudioContext;
+  export function initAudio(): Promise<void>;
+  export function registerSynthSounds(): Promise<void>;
+  export function registerZZFXSounds(): Promise<void>;
+  export function samples(url: string): Promise<void>;
+  export function aliasBank(url: string): Promise<void>;
+}
+
+declare module '@strudel/mini';
+declare module '@strudel/tonal';

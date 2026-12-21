@@ -11,7 +11,8 @@
     "typecheck": "tsc",
     "storybook": "portless run --name studio-storybook sh -c 'storybook dev -p \"$PORT\" --host 127.0.0.1 --no-open --ci'",
     "storybook:local": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "test": "vitest run"
   },
   "dependencies": {
     "@codemirror/commands": "catalog:",
@@ -20,6 +21,11 @@
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
     "@lezer/highlight": "^1.2.5",
+    "@strudel/core": "workspace:*",
+    "@strudel/mini": "workspace:*",
+    "@strudel/tonal": "workspace:*",
+    "@strudel/transpiler": "workspace:*",
+    "@strudel/webaudio": "workspace:*",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -36,6 +42,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^7.3.8",
-    "vite-plugin-bundle-audioworklet": "workspace:*"
+    "vite-plugin-bundle-audioworklet": "workspace:*",
+    "vitest": "^3.2.7"
   }
 }
