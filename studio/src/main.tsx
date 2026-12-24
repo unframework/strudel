@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router';
 import { PatternStore } from './patterns/patternStore.ts';
 import { seedPatterns } from './patterns/seed.ts';
 import { PromiseNotifier } from './promiseNotifier.ts';
@@ -25,8 +26,10 @@ const stage = new Stage(store, seedPatterns[0].id);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <SessionDeckProvider sessionDeck={sessionDeck}>
-      <Studio store={store} stage={stage} />
-    </SessionDeckProvider>
+    <BrowserRouter>
+      <SessionDeckProvider sessionDeck={sessionDeck}>
+        <Studio store={store} stage={stage} />
+      </SessionDeckProvider>
+    </BrowserRouter>
   </StrictMode>,
 );

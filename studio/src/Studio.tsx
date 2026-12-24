@@ -1,17 +1,17 @@
 import clsx from 'clsx';
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef } from 'react';
 import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { Focusable } from './editor/focusable.ts';
 import { Finder } from './finder/Finder.tsx';
+import { useOverlayIntent } from './interaction/overlayIntent.ts';
+import { paneButtonClass, SidePane } from './pane/SidePane.tsx';
 import type { PatternStore } from './patterns/patternStore.ts';
 import { useSessionDeckBoot, useSessionSnapshot } from './session/SessionDeckProvider.tsx';
 import type { Stage } from './stage/stage.ts';
 import { TransportControls } from './transport/TransportControls.tsx';
 import { useKeymap } from './useKeymap.ts';
+import { useMediaQuery } from './useMediaQuery.ts';
 import { useSnapshot } from './useSnapshot.ts';
-
-const barButtonClass = 'btn btn-xs btn-ghost px-1 font-display text-xl font-normal uppercase md:hidden';
 
 function ErrorLine({ message }: { message: string }) {
   return (
@@ -21,24 +21,21 @@ function ErrorLine({ message }: { message: string }) {
   );
 }
 
+const wideQuery = '(min-width: 48rem)';
+
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
   const boot = useSessionDeckBoot();
   const { live, error } = useSessionSnapshot();
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
-  const [paneOpen, setPaneOpen] = useState(false);
+  const wide = useMediaQuery(wideQuery);
+  const pane = useOverlayIntent();
+  const headerRef = useRef<HTMLElement>(null);
   const stageRef = useRef<Focusable>(null);
   const finderRef = useRef<Focusable>(null);
 
-  const focusStage = () => {
-    setPaneOpen(false);
-    stageRef.current!.focus();
-  };
-
-  const focusFinder = () => {
-    flushSync(() => setPaneOpen(true));
-    finderRef.current!.focus();
-  };
+  const focusStage = () => stageRef.current!.focus();
+  const focusFinder = () => (wide || pane.isOpen ? finderRef.current!.focus() : pane.show());
 
   useKeymap({
     'Mod-p': focusFinder,
@@ -46,12 +43,14 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
 
   return (
     <div className="flex h-full flex-col bg-base-100 text-base-content">
-      <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
+      <header ref={headerRef} className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
         <span className="font-display text-2xl leading-none">studio</span>
         <TransportControls getCode={stage.getCode} />
-        <button className={clsx(barButtonClass, 'ml-auto')} onClick={focusFinder}>
-          [find]
-        </button>
+        {!wide && (
+          <button className={clsx(paneButtonClass, 'ml-auto')} onClick={focusFinder}>
+            [find]
+          </button>
+        )}
       </header>
       <div className="relative flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col">
@@ -64,32 +63,26 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
             {pattern.name}
           </footer>
         </main>
-        <aside
-          className={clsx(
-            'flex flex-col bg-base-100 max-md:absolute max-md:inset-0 max-md:z-10 md:w-2/5 md:border-l md:border-base-300',
-            !paneOpen && 'max-md:hidden',
-          )}
-          onKeyDown={(event) => event.key === 'Escape' && focusStage()}
+        <SidePane
+          wide={wide}
+          overlay={pane}
+          title="[find]"
+          viewRef={finderRef}
+          getInsideElements={() => [headerRef.current!]}
+          onEscape={focusStage}
         >
-          <nav className="flex items-center border-b border-base-300 bg-base-200 px-2 py-1">
-            <span className="font-display text-xl leading-none uppercase">[find]</span>
-            <button className={clsx(barButtonClass, 'ml-auto')} onClick={focusStage}>
-              [close]
-            </button>
-          </nav>
-          <div className="min-h-0 flex-1">
-            <Finder
-              ref={finderRef}
-              patterns={patterns}
-              stageId={pattern.id}
-              locked={live}
-              onOpen={(id) => {
-                stage.open(id);
-                focusStage();
-              }}
-            />
-          </div>
-        </aside>
+          <Finder
+            ref={finderRef}
+            patterns={patterns}
+            stageId={pattern.id}
+            locked={live}
+            onOpen={async (id) => {
+              await pane.close();
+              stage.open(id);
+              focusStage();
+            }}
+          />
+        </SidePane>
       </div>
     </div>
   );
