@@ -1,19 +1,15 @@
 import clsx from 'clsx';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { Focusable } from './editor/focusable.ts';
 import { Finder } from './finder/Finder.tsx';
 import type { PatternStore } from './patterns/patternStore.ts';
-import type { PromiseNotifier } from './promiseNotifier.ts';
-import type { Session, SessionSnapshot } from './session/session.ts';
-import type { SessionDeck } from './session/sessionDeck.ts';
+import { useSessionDeckBoot, useSessionSnapshot } from './session/SessionDeckProvider.tsx';
 import type { Stage } from './stage/stage.ts';
-import { TransportBar, TransportReadout } from './transport/TransportBar.tsx';
+import { TransportControls } from './transport/TransportControls.tsx';
 import { useKeymap } from './useKeymap.ts';
-import { useOptionalSnapshot, useSnapshot } from './useSnapshot.ts';
-
-const idleSnapshot: SessionSnapshot = { live: false, pending: false, error: null };
+import { useSnapshot } from './useSnapshot.ts';
 
 const barButtonClass = 'btn btn-xs btn-ghost px-1 font-display text-xl font-normal uppercase md:hidden';
 
@@ -25,44 +21,14 @@ function ErrorLine({ message }: { message: string }) {
   );
 }
 
-function SessionReadout({ session }: { session: Session }) {
-  const { cps } = useSnapshot(session.transport);
-  return <TransportReadout cps={cps} getCycle={session.transport.currentCycle} />;
-}
-
-function SessionTransport({ deck, onGo }: { deck: SessionDeck; onGo: () => void }) {
-  const session = useSnapshot(deck);
-  const { live, pending } = useOptionalSnapshot(session, idleSnapshot);
-
-  return (
-    <TransportBar live={live} pending={pending} onGo={onGo} onStop={deck.stop}>
-      {session !== null && live && <SessionReadout session={session} />}
-    </TransportBar>
-  );
-}
-
-export function Studio({
-  sessionDeck,
-  store,
-  stage,
-}: {
-  sessionDeck: PromiseNotifier<SessionDeck>;
-  store: PatternStore;
-  stage: Stage;
-}) {
-  const boot = useSnapshot(sessionDeck);
-  const deck = boot.status === 'fulfilled' ? boot.value : null;
-  const session = useOptionalSnapshot(deck, null);
-  const { live, error } = useOptionalSnapshot(session, idleSnapshot);
+export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
+  const boot = useSessionDeckBoot();
+  const { live, error } = useSessionSnapshot();
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
   const [paneOpen, setPaneOpen] = useState(false);
   const stageRef = useRef<Focusable>(null);
   const finderRef = useRef<Focusable>(null);
-
-  useEffect(() => () => deck?.stop(), [deck]);
-
-  const go = () => deck?.go(stage.getCode());
 
   const focusStage = () => {
     setPaneOpen(false);
@@ -75,8 +41,6 @@ export function Studio({
   };
 
   useKeymap({
-    'Mod-enter': go,
-    'Mod-.': () => deck?.stop(),
     'Mod-p': focusFinder,
   });
 
@@ -84,8 +48,7 @@ export function Studio({
     <div className="flex h-full flex-col bg-base-100 text-base-content">
       <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
         <span className="font-display text-2xl leading-none">studio</span>
-        {boot.status === 'pending' && <span className="animate-pulse text-secondary">○ loading…</span>}
-        {deck !== null && <SessionTransport deck={deck} onGo={go} />}
+        <TransportControls getCode={stage.getCode} />
         <button className={clsx(barButtonClass, 'ml-auto')} onClick={focusFinder}>
           [find]
         </button>

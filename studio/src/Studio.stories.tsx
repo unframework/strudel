@@ -6,6 +6,7 @@ import { PromiseNotifier } from './promiseNotifier.ts';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
 import { SessionDeck } from './session/sessionDeck.ts';
+import { SessionDeckProvider } from './session/SessionDeckProvider.tsx';
 import { Stage } from './stage/stage.ts';
 import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
@@ -19,7 +20,11 @@ const failedDeck = new PromiseNotifier<SessionDeck>(Promise.reject(new Error('co
 function StudioWith({ sessionDeck }: { sessionDeck: PromiseNotifier<SessionDeck> }) {
   const [store] = useState(() => new PatternStore(seedPatterns));
   const [stage] = useState(() => new Stage(store, seedPatterns[0].id));
-  return <Studio sessionDeck={sessionDeck} store={store} stage={stage} />;
+  return (
+    <SessionDeckProvider sessionDeck={sessionDeck}>
+      <Studio store={store} stage={stage} />
+    </SessionDeckProvider>
+  );
 }
 
 const meta = {

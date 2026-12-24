@@ -6,6 +6,7 @@ import { PromiseNotifier } from './promiseNotifier.ts';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
 import { SessionDeck } from './session/sessionDeck.ts';
+import { SessionDeckProvider } from './session/SessionDeckProvider.tsx';
 import { Stage } from './stage/stage.ts';
 import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
@@ -24,6 +25,8 @@ const stage = new Stage(store, seedPatterns[0].id);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Studio sessionDeck={sessionDeck} store={store} stage={stage} />
+    <SessionDeckProvider sessionDeck={sessionDeck}>
+      <Studio store={store} stage={stage} />
+    </SessionDeckProvider>
   </StrictMode>,
 );
