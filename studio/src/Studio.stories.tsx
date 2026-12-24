@@ -5,20 +5,21 @@ import { seedPatterns } from './patterns/seed.ts';
 import { PromiseNotifier } from './promiseNotifier.ts';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
+import { SessionDeck } from './session/sessionDeck.ts';
 import { Stage } from './stage/stage.ts';
 import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
 import { InternalTransport } from './transport/internalTransport.ts';
 
-let liveSession: PromiseNotifier<() => Session> | undefined;
-const bootingSession = new PromiseNotifier<() => Session>(new Promise(() => {}));
-const failedSession = new PromiseNotifier<() => Session>(Promise.reject(new Error('could not load sample map')));
+let liveDeck: PromiseNotifier<SessionDeck> | undefined;
+const bootingDeck = new PromiseNotifier<SessionDeck>(new Promise(() => {}));
+const failedDeck = new PromiseNotifier<SessionDeck>(Promise.reject(new Error('could not load sample map')));
 
-function StudioWith({ createSession }: { createSession: PromiseNotifier<() => Session> }) {
+function StudioWith({ sessionDeck }: { sessionDeck: PromiseNotifier<SessionDeck> }) {
   const [store] = useState(() => new PatternStore(seedPatterns));
   const [stage] = useState(() => new Stage(store, seedPatterns[0].id));
-  return <Studio createSession={createSession} store={store} stage={stage} />;
+  return <Studio sessionDeck={sessionDeck} store={store} stage={stage} />;
 }
 
 const meta = {
@@ -30,21 +31,20 @@ export default meta;
 
 export const Live: StoryObj = {
   render: () => {
-    liveSession ??= new PromiseNotifier(
+    liveDeck ??= new PromiseNotifier(
       Promise.all([loadRuntime(), loadWebaudioOutput()]).then(
         ([runtime, output]) =>
-          () =>
-            new Session(runtime, new InternalTransport(getWebaudioClock()), output),
+          new SessionDeck(() => new Session(runtime, new InternalTransport(getWebaudioClock()), output)),
       ),
     );
-    return <StudioWith createSession={liveSession} />;
+    return <StudioWith sessionDeck={liveDeck} />;
   },
 };
 
 export const Booting: StoryObj = {
-  render: () => <StudioWith createSession={bootingSession} />,
+  render: () => <StudioWith sessionDeck={bootingDeck} />,
 };
 
 export const BootFailed: StoryObj = {
-  render: () => <StudioWith createSession={failedSession} />,
+  render: () => <StudioWith sessionDeck={failedDeck} />,
 };
