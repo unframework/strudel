@@ -32,7 +32,7 @@ export const Idle: StoryObj = {
 };
 
 export const EvalError: StoryObj = {
-  render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 'broken' })} />,
+  render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 'broken', source: seedPatterns[0].id })} />,
 };
 
 export const BootFailed: StoryObj = {

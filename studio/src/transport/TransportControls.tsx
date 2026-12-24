@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { Session } from '../session/session.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { useSession, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
+import type { Stage } from '../stage/stage.ts';
 import { useKeymap } from '../useKeymap.ts';
 import { useSnapshot } from '../useSnapshot.ts';
 
@@ -39,10 +40,10 @@ function TransportReadout({ session }: { session: Session }) {
 
 const buttonClass = 'btn btn-xs px-1 font-display text-xl font-normal uppercase';
 
-function DeckControls({ deck, getCode }: { deck: SessionDeck; getCode: () => string }) {
+function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
   const session = useSession();
   const { live, pending } = useSessionSnapshot();
-  const go = () => deck.go(getCode());
+  const go = () => deck.go(stage.getCode(), stage.getSnapshot().id);
 
   useKeymap({
     'Mod-enter': go,
@@ -66,10 +67,10 @@ function DeckControls({ deck, getCode }: { deck: SessionDeck; getCode: () => str
   );
 }
 
-export function TransportControls({ getCode }: { getCode: () => string }) {
+export function TransportControls({ stage }: { stage: Stage }) {
   const boot = useSessionDeckBoot();
 
   if (boot.status === 'pending') return <span className="animate-pulse text-secondary">○ loading…</span>;
   if (boot.status === 'rejected') return null;
-  return <DeckControls deck={boot.value} getCode={getCode} />;
+  return <DeckControls deck={boot.value} stage={stage} />;
 }

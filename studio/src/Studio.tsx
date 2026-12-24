@@ -36,7 +36,7 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
     <div className="flex h-full flex-col bg-base-100 text-base-content">
       <header ref={headerRef} className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
         <span className="font-display text-2xl leading-none">studio</span>
-        <TransportControls getCode={stage.getCode} />
+        <TransportControls stage={stage} />
         {!wide && (
           <button className={clsx(paneButtonClass, 'ml-auto')} onClick={focusFinder}>
             [find]

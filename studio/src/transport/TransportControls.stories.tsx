@@ -4,13 +4,17 @@ import { PromiseNotifier } from '../promiseNotifier.ts';
 import { bootedFakeDeck } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
+import { PatternStore } from '../patterns/patternStore.ts';
+import { seedPatterns } from '../patterns/seed.ts';
+import { Stage } from '../stage/stage.ts';
 import { TransportControls } from './TransportControls.tsx';
 
 function TransportControlsWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
   const [sessionDeck] = useState(boot);
+  const [stage] = useState(() => new Stage(new PatternStore(seedPatterns), seedPatterns[0].id));
   return (
     <SessionDeckProvider sessionDeck={sessionDeck}>
-      <TransportControls getCode={() => 's("bd")'} />
+      <TransportControls stage={stage} />
     </SessionDeckProvider>
   );
 }

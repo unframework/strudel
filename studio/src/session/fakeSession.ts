@@ -45,8 +45,12 @@ export function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: P
   return { session: new Session(runtime, transport, output), calls };
 }
 
-export function bootedFakeDeck({ code, evaluating }: { code?: string; evaluating?: Promise<void> } = {}) {
+export function bootedFakeDeck({
+  code,
+  source = 'p1',
+  evaluating,
+}: { code?: string; source?: string; evaluating?: Promise<void> } = {}) {
   const deck = new SessionDeck(() => fakeSession({ evaluating }).session);
-  if (code !== undefined) void deck.go(code);
+  if (code !== undefined) void deck.go(code, source);
   return new PromiseNotifier(Promise.resolve(deck));
 }

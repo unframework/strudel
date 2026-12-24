@@ -21,17 +21,17 @@ describe('SessionDeck', () => {
   it('go creates a live session', async () => {
     const { deck } = fakeDeck();
 
-    await deck.go('s("bd")');
+    await deck.go('s("bd")', 'p1');
 
-    expect(deck.getSnapshot()?.getSnapshot()).toEqual({ live: true, pending: false, error: null });
+    expect(deck.getSnapshot()?.getSnapshot()).toEqual({ live: true, pending: false, source: 'p1', error: null });
   });
 
   it('go re-evaluates into the live session', async () => {
     const { deck, created } = fakeDeck();
 
-    await deck.go('s("bd")');
+    await deck.go('s("bd")', 'p1');
     const session = deck.getSnapshot();
-    await deck.go('s("hh")');
+    await deck.go('s("hh")', 'p1');
 
     expect(created()).toBe(1);
     expect(deck.getSnapshot()).toBe(session);
@@ -40,9 +40,9 @@ describe('SessionDeck', () => {
   it('go after stop starts a fresh session', async () => {
     const { deck, created } = fakeDeck();
 
-    await deck.go('s("bd")');
+    await deck.go('s("bd")', 'p1');
     deck.stop();
-    await deck.go('s("bd")');
+    await deck.go('s("bd")', 'p1');
 
     expect(created()).toBe(2);
     expect(deck.getSnapshot()?.getSnapshot().live).toBe(true);
@@ -51,16 +51,21 @@ describe('SessionDeck', () => {
   it('a failed first go stops the new session and keeps its error', async () => {
     const { deck } = fakeDeck();
 
-    await deck.go('broken');
+    await deck.go('broken', 'p1');
 
-    expect(deck.getSnapshot()?.getSnapshot()).toEqual({ live: false, pending: false, error: 'Unexpected token' });
+    expect(deck.getSnapshot()?.getSnapshot()).toEqual({
+      live: false,
+      pending: false,
+      source: 'p1',
+      error: 'Unexpected token',
+    });
   });
 
   it('a failed go keeps a running session live', async () => {
     const { deck } = fakeDeck();
 
-    await deck.go('s("bd")');
-    await deck.go('broken');
+    await deck.go('s("bd")', 'p1');
+    await deck.go('broken', 'p1');
 
     expect(deck.getSnapshot()?.getSnapshot().live).toBe(true);
   });
@@ -78,8 +83,8 @@ describe('SessionDeck', () => {
     let notified = 0;
     deck.subscribe(() => notified++);
 
-    await deck.go('s("bd")');
-    await deck.go('s("hh")');
+    await deck.go('s("bd")', 'p1');
+    await deck.go('s("hh")', 'p1');
 
     expect(notified).toBe(1);
   });

@@ -29,11 +29,12 @@ export interface Runtime {
 export interface SessionSnapshot {
   live: boolean;
   pending: boolean;
+  source: string | null;
   error: string | null;
 }
 
 export class Session extends Notifier {
-  private snapshot: SessionSnapshot = { live: true, pending: false, error: null };
+  private snapshot: SessionSnapshot = { live: true, pending: false, source: null, error: null };
   private readonly repl: Repl;
 
   constructor(
@@ -53,9 +54,10 @@ export class Session extends Notifier {
 
   getSnapshot = (): SessionSnapshot => this.snapshot;
 
-  go = async (code: string): Promise<void> => {
+  go = async (code: string, source: string): Promise<void> => {
     if (!this.snapshot.live) throw new Error('session is stopped');
     this.output.activate();
+    this.update({ source });
 
     try {
       await this.repl.evaluate(code);

@@ -8,8 +8,8 @@ import type { Stage } from './stage.ts';
 export function StageArea({ stage, ref }: { stage: Stage; ref?: Ref<Focusable> }) {
   const pattern = useSnapshot(stage);
   const boot = useSessionDeckBoot();
-  const { error } = useSessionSnapshot();
-  const message = boot.status === 'rejected' ? boot.error : error;
+  const { source, error } = useSessionSnapshot();
+  const message = boot.status === 'rejected' ? boot.error : source === pattern.id ? error : null;
 
   return (
     <main className="flex min-w-0 flex-1 flex-col">

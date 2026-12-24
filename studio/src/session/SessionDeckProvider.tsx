@@ -6,7 +6,7 @@ import type { SessionDeck } from './sessionDeck.ts';
 
 const SessionDeckContext = createContext<PromiseNotifier<SessionDeck> | null>(null);
 
-const noSession: SessionSnapshot = { live: false, pending: false, error: null };
+const noSession: SessionSnapshot = { live: false, pending: false, source: null, error: null };
 
 export function useSessionDeckBoot() {
   const sessionDeck = useContext(SessionDeckContext);
