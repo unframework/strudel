@@ -1,16 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { PromiseNotifier } from '../promiseNotifier.ts';
-import { fakeSession } from '../session/fakeSession.ts';
+import { bootedFakeDeck } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
 import { TransportControls } from './TransportControls.tsx';
-
-function bootedDeck({ code, evaluating }: { code?: string; evaluating?: Promise<void> } = {}) {
-  const deck = new SessionDeck(() => fakeSession({ evaluating }).session);
-  if (code !== undefined) void deck.go(code);
-  return new PromiseNotifier(Promise.resolve(deck));
-}
 
 function TransportControlsWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
   const [sessionDeck] = useState(boot);
@@ -32,19 +26,19 @@ export const Booting: StoryObj = {
 };
 
 export const Stopped: StoryObj = {
-  render: () => <TransportControlsWith boot={() => bootedDeck()} />,
+  render: () => <TransportControlsWith boot={() => bootedFakeDeck()} />,
 };
 
 export const Starting: StoryObj = {
   render: () => (
-    <TransportControlsWith boot={() => bootedDeck({ code: 's("bd")', evaluating: new Promise(() => {}) })} />
+    <TransportControlsWith boot={() => bootedFakeDeck({ code: 's("bd")', evaluating: new Promise(() => {}) })} />
   ),
 };
 
 export const Playing: StoryObj = {
-  render: () => <TransportControlsWith boot={() => bootedDeck({ code: 's("bd")' })} />,
+  render: () => <TransportControlsWith boot={() => bootedFakeDeck({ code: 's("bd")' })} />,
 };
 
 export const FailedToStart: StoryObj = {
-  render: () => <TransportControlsWith boot={() => bootedDeck({ code: 'broken' })} />,
+  render: () => <TransportControlsWith boot={() => bootedFakeDeck({ code: 'broken' })} />,
 };

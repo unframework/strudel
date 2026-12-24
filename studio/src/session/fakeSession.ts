@@ -1,5 +1,7 @@
+import { PromiseNotifier } from '../promiseNotifier.ts';
 import { InternalTransport } from '../transport/internalTransport.ts';
 import { Session, type Output, type ReplState, type Runtime } from './session.ts';
+import { SessionDeck } from './sessionDeck.ts';
 
 export function deferred() {
   let resolve!: () => void;
@@ -41,4 +43,10 @@ export function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: P
 
   const transport = new InternalTransport({ now: () => 0, activate: () => {} });
   return { session: new Session(runtime, transport, output), calls };
+}
+
+export function bootedFakeDeck({ code, evaluating }: { code?: string; evaluating?: Promise<void> } = {}) {
+  const deck = new SessionDeck(() => fakeSession({ evaluating }).session);
+  if (code !== undefined) void deck.go(code);
+  return new PromiseNotifier(Promise.resolve(deck));
 }

@@ -1,0 +1,25 @@
+import type { Ref } from 'react';
+import { CodeEditor } from '../editor/CodeEditor.tsx';
+import type { Focusable } from '../editor/focusable.ts';
+import { useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
+import { useSnapshot } from '../useSnapshot.ts';
+import type { Stage } from './stage.ts';
+
+export function StageArea({ stage, ref }: { stage: Stage; ref?: Ref<Focusable> }) {
+  const pattern = useSnapshot(stage);
+  const boot = useSessionDeckBoot();
+  const { error } = useSessionSnapshot();
+  const message = boot.status === 'rejected' ? boot.error : error;
+
+  return (
+    <main className="flex min-w-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1">
+        <CodeEditor key={pattern.id} ref={ref} initialCode={pattern.code} onChange={stage.edit} />
+      </div>
+      <footer className="flex gap-2 border-t border-base-300 bg-base-200 px-2 text-xs">
+        <span className="max-w-1/2 shrink-0 truncate text-secondary">{pattern.name}</span>
+        {message !== null && <span className="min-w-0 whitespace-pre-wrap text-error">error: {message}</span>}
+      </footer>
+    </main>
+  );
+}

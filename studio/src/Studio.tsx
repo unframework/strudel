@@ -1,31 +1,22 @@
 import clsx from 'clsx';
 import { useRef } from 'react';
-import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { Focusable } from './editor/focusable.ts';
 import { Finder } from './finder/Finder.tsx';
 import { useOverlayIntent } from './interaction/overlayIntent.ts';
 import { paneButtonClass, SidePane } from './pane/SidePane.tsx';
 import type { PatternStore } from './patterns/patternStore.ts';
-import { useSessionDeckBoot, useSessionSnapshot } from './session/SessionDeckProvider.tsx';
+import { useSessionSnapshot } from './session/SessionDeckProvider.tsx';
 import type { Stage } from './stage/stage.ts';
+import { StageArea } from './stage/StageArea.tsx';
 import { TransportControls } from './transport/TransportControls.tsx';
 import { useKeymap } from './useKeymap.ts';
 import { useMediaQuery } from './useMediaQuery.ts';
 import { useSnapshot } from './useSnapshot.ts';
 
-function ErrorLine({ message }: { message: string }) {
-  return (
-    <div className="border-t border-base-300 bg-base-200 px-2 py-1 whitespace-pre-wrap text-error">
-      error: {message}
-    </div>
-  );
-}
-
 const wideQuery = '(min-width: 48rem)';
 
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
-  const boot = useSessionDeckBoot();
-  const { live, error } = useSessionSnapshot();
+  const { live } = useSessionSnapshot();
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
   const wide = useMediaQuery(wideQuery);
@@ -53,16 +44,7 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
         )}
       </header>
       <div className="relative flex min-h-0 flex-1">
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1">
-            <CodeEditor key={pattern.id} ref={stageRef} initialCode={pattern.code} onChange={stage.edit} />
-          </div>
-          {error !== null && <ErrorLine message={error} />}
-          {boot.status === 'rejected' && <ErrorLine message={boot.error} />}
-          <footer className="truncate border-t border-base-300 bg-base-200 px-2 text-xs text-secondary">
-            {pattern.name}
-          </footer>
-        </main>
+        <StageArea ref={stageRef} stage={stage} />
         <SidePane
           wide={wide}
           overlay={pane}
