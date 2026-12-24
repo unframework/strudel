@@ -1,6 +1,6 @@
 import { FloatingFocusManager, useDismiss, useFloating, useInteractions, useRole } from '@floating-ui/react';
 import clsx from 'clsx';
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, type ReactNode, type RefObject } from 'react';
 import type { Focusable } from '../editor/focusable.ts';
 import type { OverlayIntent } from '../interaction/overlayIntent.ts';
 
@@ -24,7 +24,6 @@ export function SidePane({
   children: ReactNode;
 }) {
   const open = !wide && overlay.isOpen;
-  const paneRef = useRef<HTMLElement>(null);
 
   const { refs, context } = useFloating({
     open,
@@ -41,17 +40,6 @@ export function SidePane({
     if (open) viewRef.current!.focus();
   }, [open, viewRef]);
 
-  useEffect(() => {
-    if (wide && overlay.isOpen) void overlay.close();
-  }, [wide, overlay]);
-
-  const wasWideRef = useRef(wide);
-  useEffect(() => {
-    const narrowed = wasWideRef.current && !wide;
-    wasWideRef.current = wide;
-    if (narrowed && paneRef.current!.contains(document.activeElement)) overlay.show();
-  }, [wide, overlay]);
-
   return (
     <FloatingFocusManager
       context={context}
@@ -61,10 +49,7 @@ export function SidePane({
       getInsideElements={getInsideElements}
     >
       <aside
-        ref={(element) => {
-          paneRef.current = element;
-          refs.setFloating(element);
-        }}
+        ref={refs.setFloating}
         aria-label={title}
         {...getFloatingProps({
           onKeyDown: (event) => wide && event.key === 'Escape' && onEscape(),
