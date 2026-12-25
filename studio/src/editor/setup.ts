@@ -47,16 +47,21 @@ const baseSetup: Extension = [
   bracketMatching(),
   javascript(),
   syntaxHighlighting(monoHighlight),
-  keymap.of(defaultKeymap),
   monoTheme,
 ];
+
+const defaultKeymapWithout = (...keys: string[]) => defaultKeymap.filter((binding) => !keys.includes(binding.key!));
 
 export const editorSetup: Extension = [
   baseSetup,
   history(),
   highlightActiveLine(),
   indentOnInput(),
-  keymap.of([...historyKeymap, indentWithTab]),
+  keymap.of([...defaultKeymapWithout('Mod-Enter'), ...historyKeymap, indentWithTab]),
 ];
 
-export const viewerSetup: Extension = [baseSetup, EditorState.readOnly.of(true)];
+export const viewerSetup: Extension = [
+  baseSetup,
+  keymap.of(defaultKeymapWithout('Escape')),
+  EditorState.readOnly.of(true),
+];

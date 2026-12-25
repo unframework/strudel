@@ -11,11 +11,12 @@ import { StageArea } from './StageArea.tsx';
 
 function StageAreaWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
   const [sessionDeck] = useState(boot);
-  const [stage] = useState(() => new Stage(new PatternStore(seedPatterns), seedPatterns[0].id));
+  const [store] = useState(() => new PatternStore(seedPatterns));
+  const [stage] = useState(() => new Stage(store, seedPatterns[0].id));
   return (
     <SessionDeckProvider sessionDeck={sessionDeck}>
       <div className="flex h-screen">
-        <StageArea stage={stage} />
+        <StageArea stage={stage} store={store} />
       </div>
     </SessionDeckProvider>
   );
@@ -33,6 +34,10 @@ export const Idle: StoryObj = {
 
 export const EvalError: StoryObj = {
   render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 'broken', source: seedPatterns[0].id })} />,
+};
+
+export const PlayingAnother: StoryObj = {
+  render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 's("bd")', source: seedPatterns[1].id })} />,
 };
 
 export const BootFailed: StoryObj = {

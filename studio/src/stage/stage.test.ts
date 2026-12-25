@@ -27,17 +27,17 @@ describe('Stage', () => {
   it('saves the buffer when switching to another pattern', () => {
     const { store, stage } = fakeStage();
     stage.edit('s("bd*2")');
-    stage.open('b');
+    stage.load('b');
 
     expect(store.get('a').code).toBe('s("bd*2")');
     expect(stage.getSnapshot().name).toBe('bass');
     expect(stage.getCode()).toBe('note("c2")');
   });
 
-  it('keeps the buffer when reopening the current pattern', () => {
+  it('keeps the buffer when reloading the current pattern', () => {
     const { store, stage } = fakeStage();
     stage.edit('s("bd*2")');
-    stage.open('a');
+    stage.load('a');
 
     expect(stage.getCode()).toBe('s("bd*2")');
     expect(store.get('a').code).toBe('s("bd")');
@@ -45,6 +45,6 @@ describe('Stage', () => {
 
   it('refuses unknown patterns', () => {
     const { stage } = fakeStage();
-    expect(() => stage.open('nope')).toThrow('no pattern nope');
+    expect(() => stage.load('nope')).toThrow('no pattern nope');
   });
 });

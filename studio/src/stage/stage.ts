@@ -22,7 +22,7 @@ export class Stage extends Notifier {
     this.code = code;
   };
 
-  open = (id: string): void => {
+  load = (id: string): void => {
     if (id === this.pattern.id) return;
     this.store.save(this.pattern.id, this.code);
 

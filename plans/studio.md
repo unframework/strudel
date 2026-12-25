@@ -58,7 +58,6 @@ Once Stop no longer stops the scheduler, repl's `onToggle(false)` cleanup (`rese
 ### M0.2 Engine, session, Go/Stop
 
 - Engine boot: `evalScope` over core, mini, tonal and webaudio; default samples from `packages/repl/prebake.mjs`; audio init inside the first Go click, since that's a user gesture
-- Session: `Notifier` subclass with snapshot `{ transportRunning, outputOn, pending, error }`; `go(code)` and `stop()` with core's semantics for now; `repl({ onSchedule: webaudioOutput, getTime, transpiler, onUpdateState })`
 - UI: editor, Go and Stop buttons, the evaluation error as plain text, a running/output indicator
 - Out of scope: keybindings, separate transport restart, highlighting, settings, persistence (code resets on reload), OSC/SuperDirt and other outputs (webaudio only)
 - Done when: Go plays; editing and pressing Go again swaps the pattern on the next scheduling tick; Stop silences; a broken edit shows the error while the old pattern carries on
@@ -69,27 +68,25 @@ Two use cases shape this without a mode switch: studio work (moving between patt
 
 - Stage: the one editable buffer, bound to a stored pattern id. Go evaluates it. A live set is just a pattern made for the occasion.
 - Pane: a second area next to the stage that shows one view at a time. The finder is the first view; settings, docs, MIDI debugging and pinned widgets are candidates for later. Views keep their own state while hidden and don't persist it across reloads unless they choose to.
-- Views never write to the stage. Borrowing is copy-paste from read-only previews. The one exception is the finder's "open as stage", which is refused while the transport is running, since switching patterns in the studio doesn't need to keep the cycle position.
+- Views never write to the stage. Borrowing is copy-paste from read-only previews. The one exception is the finder's load, which swaps the stage buffer but doesn't evaluate it, so it's allowed while playing; Go is still the only thing that changes the sound. When the playing pattern isn't the one on stage, a warning bar above the stage status line says so.
 - Switching the stage saves its buffer to the pattern it was showing.
 - Finder: VS Code-style quick open by pattern name (subsequence match), with a results list and a read-only CodeMirror preview of the selected pattern. Later, content search hits can scroll the preview to the matching range instead of adding a separate snippets concept.
 - Layout: a top bar with the transport, the stage on the left with a small status bar under it (pattern name, later save state and the like), and the pane on the right at 40% width that never closes (resizable later). Below the `md` breakpoint the pane becomes an overlay that opens with its view's command and closes on Esc.
-- Keys: Mod-Enter Go, Mod-. Stop, Mod-P show the finder and focus its query. Esc from anywhere in the pane returns focus to the stage. Inside the finder: arrows move the selection, Enter opens as stage, Tab moves into the preview.
+- Keys: Mod-Enter submits whatever has focus (Go in the stage, load in the finder), Mod-. Stop, Mod-P show the finder and focus its query. The finder is an intent nested in the stage: Esc anywhere in the pane ends it and focuses the stage editor, on narrow screens too, as do back and [close]. Inside the finder: arrows move the selection, Enter or Tab moves into the preview, Mod-Enter or [load] loads the selected pattern. Keys follow DOM bubbling: global bindings listen on window and skip events an inner handler already took.
 - The pattern store is an in-memory placeholder seeded with a few patterns until the real store is designed.
-
-### M0.4 Transport and output split
-
-- Stop gates the output and leaves the transport running, as described in Session semantics
-- Restart transport action and button
-- Bare status readout: transport running, output on, current cycle
 
 ## Later
 
 - Hap highlighting: active-hap marks in the editor, ported from `@strudel/codemirror`'s `highlight.mjs`
-- Widgets: the transpiler already emits `{type, from, to, index, id}` records and the pattern method hands over an element via `setWidget`, so placement is the shell's choice. Inline for small ones (sliders); anchored pop-outs for larger ones (pianoroll, plots, scope), either in a right-margin lane with a leader line to the call site or floating over the editor, with pinning or collapsing. Needs the widget element factory moved out of `@strudel/codemirror`, which currently patches `Pattern.prototype` and creates DOM elements.
+- Finder: list recently loaded patterns first when the query is empty
+- Settings screen stub
+- Parity: 4-bar cycle indicator, orbit tracking UI
+- Parity: OSC output
 - Transport UI: a clock-source picker (internal, MIDI clock follow) and operator tempo (tap or typed BPM). Open question: whether shell tempo or `setcpm` in code wins; for live use the shell probably should, with code tempo as a default and a visible mismatch indicator.
-- Pattern store: content-addressed immutable revisions per pattern, with a head pointer; IndexedDB locally, synced to a small endpoint by exchanging missing revisions. A conflict shows up as a fork of the head rather than a text merge.
+- Pattern store: content-addressed immutable revisions per pattern, with a head pointer; IndexedDB locally, synced to a small endpoint by exchanging missing revisions.
 - Pattern search: a local full-text index over code and metadata, plus structural facets from the transpiler's parse (functions, sounds and banks used)
-- Other outputs and rig integrations from `website/src/repl/useReplContext.jsx`, brought over as needed: OSC/SuperDirt engine target, MIDI, linectrl widgets and evaluation hooks, vis/OSC publishing, orbit tracking, audio export
+- Widgets: the transpiler already emits `{type, from, to, index, id}` records and the pattern method hands over an element via `setWidget`, so placement is the shell's choice. Inline for small ones (sliders); anchored pop-outs for larger ones (pianoroll, plots, scope), either in a right-margin lane with a leader line to the call site or floating over the editor, with pinning or collapsing. Needs the widget element factory moved out of `@strudel/codemirror`, which currently patches `Pattern.prototype` and creates DOM elements.
+- Other features from `website/src/repl/useReplContext.jsx`
 
 ## Exploration: draft eval
 

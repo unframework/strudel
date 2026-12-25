@@ -1,32 +1,24 @@
-import clsx from 'clsx';
 import { useRef } from 'react';
 import type { Focusable } from './editor/focusable.ts';
 import { Finder } from './finder/Finder.tsx';
-import { useOverlayIntent } from './interaction/overlayIntent.ts';
-import { paneButtonClass, SidePane } from './pane/SidePane.tsx';
+import { paneButtonClass, SidePane, usePane } from './pane/SidePane.tsx';
 import type { PatternStore } from './patterns/patternStore.ts';
-import { useSessionSnapshot } from './session/SessionDeckProvider.tsx';
 import type { Stage } from './stage/stage.ts';
 import { StageArea } from './stage/StageArea.tsx';
 import { TransportControls } from './transport/TransportControls.tsx';
 import { useKeymap } from './useKeymap.ts';
-import { useMediaQuery } from './useMediaQuery.ts';
 import { useSnapshot } from './useSnapshot.ts';
 
-const wideQuery = '(min-width: 48rem)';
-
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
-  const { live } = useSessionSnapshot();
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
-  const wide = useMediaQuery(wideQuery);
-  const pane = useOverlayIntent();
+  const pane = usePane();
   const headerRef = useRef<HTMLElement>(null);
   const stageRef = useRef<Focusable>(null);
   const finderRef = useRef<Focusable>(null);
 
   const focusStage = () => stageRef.current!.focus();
-  const focusFinder = () => (wide || pane.isOpen ? finderRef.current!.focus() : pane.show());
+  const focusFinder = () => (pane.visible ? finderRef.current!.focus() : pane.overlay.show());
 
   useKeymap({
     'Mod-p': focusFinder,
@@ -37,30 +29,33 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
       <header ref={headerRef} className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
         <span className="font-display text-2xl leading-none">studio</span>
         <TransportControls stage={stage} />
-        {!wide && (
-          <button className={clsx(paneButtonClass, 'ml-auto')} onClick={focusFinder}>
+        <div className="ml-auto flex gap-2">
+          <button className={paneButtonClass} onClick={focusFinder}>
             [find]
           </button>
-        )}
+          {!pane.wide && pane.overlay.isOpen && (
+            <button className={paneButtonClass} onClick={() => void pane.overlay.close()}>
+              [close]
+            </button>
+          )}
+        </div>
       </header>
       <div className="relative flex min-h-0 flex-1">
-        <StageArea ref={stageRef} stage={stage} />
+        <StageArea ref={stageRef} stage={stage} store={store} />
         <SidePane
-          wide={wide}
-          overlay={pane}
-          title="[find]"
+          pane={pane}
+          title="find"
           viewRef={finderRef}
           getInsideElements={() => [headerRef.current!]}
-          onEscape={focusStage}
+          onExit={focusStage}
         >
           <Finder
             ref={finderRef}
             patterns={patterns}
             stageId={pattern.id}
-            locked={live}
-            onOpen={async (id) => {
-              await pane.close();
-              stage.open(id);
+            onLoad={async (id) => {
+              await pane.overlay.close();
+              stage.load(id);
               focusStage();
             }}
           />

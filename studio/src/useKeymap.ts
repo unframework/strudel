@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 export type Keymap = Record<string, () => void>;
 
-function keyName(event: KeyboardEvent) {
+export function keyName(event: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'key'>) {
   const mods = [event.ctrlKey || event.metaKey ? 'Mod' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : ''];
   return [...mods.filter(Boolean), event.key.toLowerCase()].join('-');
 }
@@ -13,13 +13,13 @@ export function useKeymap(keymap: Keymap) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const command = keymapRef.current[keyName(event)];
       if (command === undefined) return;
       event.preventDefault();
-      event.stopPropagation();
       command();
     };
-    window.addEventListener('keydown', onKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 }

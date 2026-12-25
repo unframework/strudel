@@ -7,8 +7,7 @@ const meta = {
   args: {
     patterns: seedPatterns,
     stageId: seedPatterns[0].id,
-    locked: false,
-    onOpen: () => {},
+    onLoad: () => {},
   },
   decorators: [(Story) => <div className="h-screen w-2/5 border-r border-base-300">{Story()}</div>],
 } satisfies Meta<typeof Finder>;
@@ -16,8 +15,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Stopped: Story = {};
-
-export const Playing: Story = { args: { locked: true } };
+export const Default: Story = {};
 
 export const Empty: Story = { args: { patterns: [] } };

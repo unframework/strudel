@@ -1,8 +1,10 @@
 import clsx from 'clsx';
-import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { CodeView } from '../editor/CodeView.tsx';
 import type { Focusable } from '../editor/focusable.ts';
+import { paneButtonClass } from '../pane/SidePane.tsx';
 import type { StoredPattern } from '../patterns/patternStore.ts';
+import { keyName } from '../useKeymap.ts';
 import { rankByName } from './matchName.ts';
 
 function HighlightedName({ name, indices }: { name: string; indices: number[] }) {
@@ -16,84 +18,105 @@ function HighlightedName({ name, indices }: { name: string; indices: number[] })
 export function Finder({
   patterns,
   stageId,
-  locked,
-  onOpen,
+  onLoad,
   ref,
 }: {
   patterns: readonly StoredPattern[];
   stageId: string;
-  locked: boolean;
-  onOpen: (id: string) => void;
+  onLoad: (id: string) => void;
   ref?: Ref<Focusable>;
 }) {
+  const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<HTMLLIElement>(null);
+  const codeRef = useRef<Focusable>(null);
   const [query, setQuery] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current!.select() }), []);
 
   const results = rankByName(query, patterns);
-  const position = Math.max(0, Math.min(selectedIndex, results.length - 1));
-  const selected = results[position];
+  const selected = results.find(({ item }) => item.id === selectedId) ?? results[0];
+  const position = selected === undefined ? -1 : results.indexOf(selected);
+  const optionId = (id: string) => `${listId}-${id}`;
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: 'nearest' });
   }, [selected?.item.id]);
 
-  const open = (id: string) => {
-    if (!locked) onOpen(id);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (keyName(event) !== 'Mod-enter') return;
+    event.preventDefault();
+    if (selected !== undefined) onLoad(selected.item.id);
   };
 
   const onInputKeyDown = (event: KeyboardEvent) => {
     const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (move !== undefined) {
+    if (move !== undefined && selected !== undefined) {
       event.preventDefault();
-      setSelectedIndex(Math.max(0, Math.min(results.length - 1, position + move)));
-    } else if (event.key === 'Enter' && selected !== undefined) {
+      setSelectedId(results[Math.max(0, Math.min(results.length - 1, position + move))].item.id);
+    } else if (keyName(event) === 'enter' && selected !== undefined) {
       event.preventDefault();
-      open(selected.item.id);
+      codeRef.current!.focus();
     }
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" onKeyDown={onKeyDown}>
       <input
         ref={inputRef}
+        role="combobox"
+        aria-expanded
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={selected === undefined ? undefined : optionId(selected.item.id)}
         className="input input-sm w-full border-x-0 border-t-0 border-base-300 bg-base-100 focus:outline-none"
         placeholder="find pattern"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
-          setSelectedIndex(0);
+          setSelectedId(null);
         }}
         onKeyDown={onInputKeyDown}
       />
-      <ul className="max-h-1/3 shrink-0 overflow-y-auto border-b border-base-300 py-1">
-        {results.map(({ item, match }, i) => (
+      <ul id={listId} role="listbox" className="h-1/3 shrink-0 overflow-y-auto border-b border-base-300 py-1">
+        {results.map(({ item, match }) => (
           <li
             key={item.id}
-            ref={i === position ? selectedRef : undefined}
-            className={clsx('flex cursor-default gap-2 px-2', i === position && 'bg-base-300')}
-            onClick={() => setSelectedIndex(i)}
-            onDoubleClick={() => open(item.id)}
+            id={optionId(item.id)}
+            role="option"
+            aria-selected={item === selected?.item}
+            ref={item === selected?.item ? selectedRef : undefined}
+            className={clsx('flex cursor-default gap-2 px-2', item === selected?.item && 'bg-base-300')}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setSelectedId(item.id)}
+            onDoubleClick={() => onLoad(item.id)}
           >
             <span className="flex-1 truncate">
               <HighlightedName name={item.name} indices={match.indices} />
             </span>
-            {item.id === stageId && <span className="text-secondary">stage</span>}
+            {item.id === stageId && <span className="text-secondary">active</span>}
           </li>
         ))}
-        {results.length === 0 && <li className="px-2 text-secondary">no patterns match</li>}
-      </ul>
-      <div className="min-h-0 flex-1">{selected !== undefined && <CodeView code={selected.item.code} />}</div>
-      <footer
-        className={clsx(
-          'border-t border-base-300 bg-base-200 px-2 text-xs',
-          locked ? 'text-warning' : 'text-secondary',
+        {results.length === 0 && (
+          <li className="px-2 text-secondary">{patterns.length === 0 ? 'no patterns yet' : 'no patterns match'}</li>
         )}
-      >
-        {locked ? 'stop to switch the stage' : 'enter: open as stage'}
+      </ul>
+      {selected !== undefined && (
+        <section aria-label={selected.item.name} className="flex min-h-0 flex-1 flex-col">
+          <header className="flex items-center gap-2 border-b border-base-300 px-2">
+            <span className="flex-1 truncate">{selected.item.name}</span>
+            <button className={paneButtonClass} onClick={() => onLoad(selected.item.id)}>
+              [load]
+            </button>
+          </header>
+          <div className="min-h-0 flex-1">
+            <CodeView ref={codeRef} code={selected.item.code} />
+          </div>
+        </section>
+      )}
+      <footer className="mt-auto border-t border-base-300 bg-base-200 px-2 text-xs text-secondary">
+        enter: view code · mod-enter: load
       </footer>
     </div>
   );
