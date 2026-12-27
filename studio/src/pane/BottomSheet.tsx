@@ -8,7 +8,7 @@ import {
   useRole,
 } from '@floating-ui/react';
 import type { ReactNode } from 'react';
-import { keymapHandler } from '../useKeymap.ts';
+import { DismissArea } from '../interaction/keyAreas.tsx';
 import { paneButtonClass } from './SidePane.tsx';
 
 export function BottomSheet({
@@ -38,23 +38,25 @@ export function BottomSheet({
   return (
     <FloatingPortal>
       <FloatingOverlay lockScroll className="z-30 flex flex-col justify-end bg-black/40">
-        <FloatingFocusManager context={context} modal visuallyHiddenDismiss>
-          <div
-            ref={refs.setFloating}
-            aria-label={label}
-            {...getFloatingProps({ onKeyDown: keymapHandler({ escape: onDismiss }) })}
-            className="flex h-[85vh] flex-col border-t border-base-300 bg-base-100"
-          >
-            <header className="flex items-center border-b border-base-300 bg-base-200 px-2">
-              <span className="flex-1 font-display text-xl uppercase">{label}</span>
-              {/* keyboard dismisses with Esc; keeps initial focus on the content */}
-              <button className={paneButtonClass} tabIndex={-1} onClick={() => onDismiss()}>
-                [close]
-              </button>
-            </header>
-            <div className="min-h-0 flex-1">{children}</div>
-          </div>
-        </FloatingFocusManager>
+        <DismissArea onDismiss={onDismiss}>
+          <FloatingFocusManager context={context} modal visuallyHiddenDismiss>
+            <div
+              ref={refs.setFloating}
+              aria-label={label}
+              {...getFloatingProps()}
+              className="flex h-[85vh] flex-col border-t border-base-300 bg-base-100"
+            >
+              <header className="flex items-center border-b border-base-300 bg-base-200 px-2">
+                <span className="flex-1 font-display text-xl uppercase">{label}</span>
+                {/* keyboard dismisses with Esc; keeps initial focus on the content */}
+                <button className={paneButtonClass} tabIndex={-1} onClick={() => onDismiss()}>
+                  [close]
+                </button>
+              </header>
+              <div className="min-h-0 flex-1">{children}</div>
+            </div>
+          </FloatingFocusManager>
+        </DismissArea>
       </FloatingOverlay>
     </FloatingPortal>
   );
