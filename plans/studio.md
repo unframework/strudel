@@ -10,7 +10,6 @@ A ground-up replacement for the website REPL UI, built as a new workspace app (`
 - No fullscreen pattern visuals (pianoroll, scope and the like drawn over the whole page): they live in or next to the code that produced them.
 - Minimalist look: near black and white with gray midtones.
 - Headless litmus test: the same session should be able to run in a Node process with OSC as its only output, just by swapping pieces (time base, outputs, their vocabulary). Nothing needs to be built for this now, but the structure should not rule it out.
-- Invalid states unrepresentable: an object that needs something loaded is only obtainable once it's loaded, instead of carrying a "not ready yet" flag. For example, the language runtime and the webaudio output start loading at page load (eval scope, synth registration, sample maps), and a session can only be constructed from the loaded instances, so there's no session that exists but can't evaluate.
 
 ## Stack
 
@@ -20,17 +19,15 @@ A ground-up replacement for the website REPL UI, built as a new workspace app (`
 - CodeMirror 6 straight from the `@codemirror/*` packages via the pnpm catalog, with no dependency on `@strudel/codemirror`
 - No nanostores: the session extends a `Notifier` (copied from `~/herd/packages/react-helpers`), and React reads it with `useSyncExternalStore(session.subscribe, session.getSnapshot)`
 
-## Roles
+## Architecture
 
 Split by lifecycle rather than by package. The engine packages are reused, with small additive changes in core where a role boundary needs one.
 
 - Language runtime: core, mini, tonal, transpiler, plus the language half of core's `repl()` (`$:` labels, solo, `all`/`each`, `hush`). Loaded once at startup and ready for good after that; needs no user gesture or device, so it works as is in Node.
 - Transport: the scheduler (Cyclist) and its time base. Starts, stops and restarts; the cycle position advances whether or not anything is listening.
-- Outputs: `onSchedule(hap, time, cps)` sinks such as webaudio, OSC and MIDI. Each one loads early (webaudio: synth registration, sample maps) and contributes its own vocabulary to the eval scope (`samples()`, `aliasBank` and `.scope()` belong to webaudio, not the language). Unlike the runtime, readiness can be lost again (a suspended AudioContext, a dropped websocket), so it's a live status rather than a construction precondition. Activation is a synchronous `activate()` the orchestrator calls when it knows it has to, e.g. AudioContext `resume()` from the Go click.
+- Outputs: `onSchedule(hap, time, cps)` sinks such as webaudio, OSC and MIDI. Each one loads early (webaudio: synth registration, sample maps) and contributes its own vocabulary to the eval scope (`samples()`, `aliasBank` and `.scope()` belong to webaudio, not the language).
 - Session: constructed from a loaded runtime, a transport and loaded outputs. Owns the evaluation queue (one evaluation at a time, in order) and output on/off, exposed as an immutable snapshot plus actions.
-- Shell: React components, the editor integration, and later widgets, keybindings and the pattern store. Tracks whether the runtime and outputs have loaded, creates the session once they have, and calls output activation from user gestures.
-
-## Session semantics
+- Shell: React components, the editor integration, widgets, keybindings and the pattern store.
 
 In core, "playing" is tied to the scheduler running: `evaluate(code, autostart = true)` starts it, and `scheduler.stop()` stops the clock and resets `lastEnd`. The first steps keep these semantics:
 
@@ -64,28 +61,16 @@ Once Stop no longer stops the scheduler, repl's `onToggle(false)` cleanup (`rese
 
 ### M0.3 Stage, pane and keyboard model
 
-Two use cases shape this without a mode switch: studio work (moving between patterns, shaping sounds) and live sets (one pattern built up over the set by borrowing from others). Picking what to play and browsing code to borrow from are different acts, so they get different places.
+Two use cases shape this: studio work (moving between patterns, shaping sounds) and live sets (one pattern built up over the set by borrowing from others).
 
-- Stage: the one editable buffer, bound to a stored pattern id. Go evaluates it. A live set is just a pattern made for the occasion.
-- Pane: a second area next to the stage that shows one view at a time. The finder is the first view; settings, docs, MIDI debugging and pinned widgets are candidates for later. Views keep their own state while hidden and don't persist it across reloads unless they choose to.
-- Views never write to the stage. Borrowing is copy-paste from read-only previews. The one exception is the finder's load, which swaps the stage buffer but doesn't evaluate it, so it's allowed while playing; Go is still the only thing that changes the sound. When the playing pattern isn't the one on stage, a warning bar above the stage status line says so.
-- Switching the stage saves its buffer to the pattern it was showing.
-- Finder: VS Code-style quick open by pattern name (subsequence match), with a results list and a read-only CodeMirror preview of the selected pattern. Later, content search hits can scroll the preview to the matching range instead of adding a separate snippets concept.
+- Stage: sole editable buffer, bound to a stored pattern id. Evaluated by pressing Go or Mod-Enter. A live set is a pattern made for the occasion.
+- Side pane: a second area next to the stage that shows one of several secondary affordances. The finder is the first one; other candidates are settings, docs, MIDI debugging. Views keep their own state as needed even across reloads.
+- Borrowing is copy-paste from read-only previews. Finder also allows to load a pattern, which swaps the stage buffer - but doesn't evaluate it - Go is still the only thing that changes the sound. When the playing pattern isn't the one that is editable on stage, a warning bar above the stage status line says so.
+- Switching the stage auto-saves its buffer to the pattern it was showing.
+- Finder: VS Code-style quick open (Mod-P), type pattern name (subsequence match), with a results list and a read-only CodeMirror preview subpane of the selected result.
+- Later, could support content search in finder.
 - Layout: a top bar with the transport, the stage on the left with a small status bar under it (pattern name, later save state and the like), and the pane on the right at 40% width that never closes (resizable later). Below the `md` breakpoint the pane becomes an overlay that opens with its view's command and closes on Esc.
-- Keys: Mod-Enter submits whatever has focus (Go in the stage, load in the finder), Mod-. Stop, Mod-P show the finder and focus its query. The finder is an intent nested in the stage, and Esc steps back out one level: from the preview to the query, and from anywhere else in the pane to the stage editor, which ends the finder (back and [close] end it too). Inside the finder: arrows move the selection, Enter or Tab moves into the preview, Mod-Enter or [load] loads the selected pattern. Keys follow DOM bubbling: global bindings listen on window and skip events an inner handler already took.
-- The pattern store is an in-memory placeholder seeded with a few patterns until the real store is designed.
-
-### M0.4 Intent scopes
-
-The affordance tree as a runtime structure, replacing per-component Esc handlers and the pane's focus-on-open effect. Each node is a scope with a home (the element that gets focus when the user is at that node): the root scope's home is the stage editor, the finder's is its query, the preview's is the code view.
-
-- Generic behaviours: Esc leaves the innermost scope (ends its intent if it has one, then focuses the parent's home); a press on a non-focusable element inside a scope focuses that scope's home (clicking a finder row or empty pane space lands on the query).
-- Structural scopes (the preview) hold no state: the user is in one exactly when focus is inside it. Stateful scopes (the finder) own an intent that can outlive focus, so the intent stays the single source of truth; focus arriving inside a closed stateful scope starts its intent, and focus arriving in a sibling region ends it. Extra elements can count as inside a scope (the top bar for the finder), so pressing Go doesn't end it.
-- `scope.enter()` is the command form (Mod-P, [find], Enter into the preview): opens closed stateful scopes on the way down, waits until they're visible, then focuses the home. Focus-driven starts leave focus where the user put it.
-- Mechanics: one listener each for `keydown`, `pointerdown` and `focusin` on window, in the bubble phase and skipping events already handled, so CodeMirror and later dropdowns can still claim Esc. The innermost scope is found by walking up the DOM from the event target to the nearest registered scope wrapper; portals would need an explicit link.
-- The finder intent becomes a history entry on wide screens too, so the same state renders as the overlay on narrow and as an engaged inline pane on wide, and crossing the breakpoint needs no handling.
-- Active highlight: while the finder intent is open, the whole pane gets a visible active treatment (and its top-bar tab is engaged), so it's always clear whether keys go to the pane or the stage.
-- Open: whether scopes later take over the overlay focus trap from floating-ui.
+- Keys: Mod-Enter submits (context dependent), Mod-. is Stop, Mod-P shows the finder and focuses its query. Esc steps back out one level from any activity context: eg from the finder preview to the finder query, and from there to the stage editor. Inside the finder query combobox: arrows move the selection, Enter or Tab moves into the preview.
 
 ## Later
 
