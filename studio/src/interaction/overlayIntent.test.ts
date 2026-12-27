@@ -247,3 +247,55 @@ test('closing a parent pops its nested overlays with it', async () => {
   assert.equal(harness.drill.value, null);
   assert.equal(harness.location.key, initialKey);
 });
+
+function setupOnClose() {
+  const closes: Array<string | undefined> = [];
+  const harness = {} as { overlay: OverlayValue<string, string>; navigate: NavigateFunction };
+  function Panel() {
+    harness.overlay = useOverlayValue<string, string>({ onClose: (reason) => closes.push(reason) });
+    harness.navigate = useNavigate();
+    return null;
+  }
+  render(h(MemoryRouter, null, h(Panel)));
+  return { harness, closes };
+}
+
+test('onClose receives the close() reason before close() resolves', async () => {
+  const { harness, closes } = setupOnClose();
+
+  await act(async () => harness.overlay.show('a'));
+  let closesAtResolve: Array<string | undefined> = [];
+  await act(async () => {
+    void harness.overlay.close('done').then(() => (closesAtResolve = [...closes]));
+  });
+  assert.deepEqual(closesAtResolve, ['done']);
+});
+
+test('onClose runs without a reason on hardware back', async () => {
+  const { harness, closes } = setupOnClose();
+
+  await act(async () => harness.overlay.show('a'));
+  await act(async () => harness.navigate(-1));
+  assert.deepEqual(closes, [undefined]);
+});
+
+test('a reason from an earlier close() does not leak into a later back', async () => {
+  const { harness, closes } = setupOnClose();
+
+  await act(async () => harness.overlay.show('a'));
+  await act(async () => {
+    void harness.overlay.close('done');
+  });
+  await act(async () => harness.overlay.show('b'));
+  await act(async () => harness.navigate(-1));
+  assert.deepEqual(closes, ['done', undefined]);
+});
+
+test('onClose does not run when the value is replaced while open', async () => {
+  const { harness, closes } = setupOnClose();
+
+  await act(async () => harness.overlay.show('a'));
+  await act(async () => harness.overlay.show('b'));
+  assert.equal(harness.overlay.value, 'b');
+  assert.deepEqual(closes, []);
+});

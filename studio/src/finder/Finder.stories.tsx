@@ -6,7 +6,7 @@ const meta = {
   component: Finder,
   args: {
     patterns: seedPatterns,
-    stageId: seedPatterns[0].id,
+    loadedId: seedPatterns[0].id,
     onLoad: () => {},
   },
   decorators: [(Story) => <div className="h-screen w-2/5 border-r border-base-300">{Story()}</div>],

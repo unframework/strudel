@@ -11,18 +11,23 @@ import {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-export interface OverlayIntent {
+export interface OverlayIntent<R = never> {
   id: string;
   isOpen: boolean;
   show(): void;
-  close(): Promise<void>;
+  close(reason?: R): Promise<void>;
 }
 
 /** An overlay intent carrying a value on its history entry, e.g. a drilled-in item. */
-export interface OverlayValue<T> {
+export interface OverlayValue<T, R = never> {
   value: T | null;
   show(value: T): void;
-  close(): Promise<void>;
+  close(reason?: R): Promise<void>;
+}
+
+export interface OverlayOptions<R> {
+  /** Runs once the entry has left history; navigation away passes no reason. */
+  onClose?: (reason: R | undefined) => void;
 }
 
 interface OverlayState {
@@ -47,17 +52,17 @@ export function OverlayScope({ intent, children }: { intent: OverlayIntent; chil
  * An open overlay modeled as a user intent in progress: `show()` enters it by pushing
  * a same-URL history entry.
  */
-export function useOverlayIntent(): OverlayIntent {
-  const { token, isOpen, show, close } = useOverlayEntry<true>();
+export function useOverlayIntent<R = never>(options?: OverlayOptions<R>): OverlayIntent<R> {
+  const { token, isOpen, show, close } = useOverlayEntry<true, R>(options);
   return useMemo(() => ({ id: token, isOpen, show: () => show(true), close }), [token, isOpen, show, close]);
 }
 
-export function useOverlayValue<T>(): OverlayValue<T> {
-  const { isOpen, value, show, close } = useOverlayEntry<T>();
+export function useOverlayValue<T, R = never>(options?: OverlayOptions<R>): OverlayValue<T, R> {
+  const { isOpen, value, show, close } = useOverlayEntry<T, R>(options);
   return useMemo(() => ({ value: isOpen ? value : null, show, close }), [isOpen, value, show, close]);
 }
 
-function useOverlayEntry<T>() {
+function useOverlayEntry<T, R>({ onClose }: OverlayOptions<R> = {}) {
   const token = useId();
   const parent = useContext(OverlayParent);
 
@@ -92,36 +97,51 @@ function useOverlayEntry<T>() {
   );
 
   const closeWaitersRef = useRef<Array<() => void>>([]);
+  const closeReasonRef = useRef<R>(undefined);
 
-  const close = useCallback((): Promise<void> => {
-    const { pathname, search, hash, state } = locationRef.current;
-    const overlays = getStateOverlays(state);
-    const index = overlays.indexOf(token);
-    if (index === -1) return Promise.resolve();
+  const close = useCallback(
+    (reason?: R): Promise<void> => {
+      const { pathname, search, hash, state } = locationRef.current;
+      const overlays = getStateOverlays(state);
+      const index = overlays.indexOf(token);
+      if (index === -1) return Promise.resolve();
 
-    const parents = (state as OverlayState).overlayParents ?? {};
-    const nestedUnder = (t: string): boolean =>
-      parents[t] === token || (parents[t] !== undefined && nestedUnder(parents[t]));
-    const above = overlays.slice(index + 1);
+      const parents = (state as OverlayState).overlayParents ?? {};
+      const nestedUnder = (t: string): boolean =>
+        parents[t] === token || (parents[t] !== undefined && nestedUnder(parents[t]));
+      const above = overlays.slice(index + 1);
+      closeReasonRef.current = reason;
 
-    if (above.every(nestedUnder)) {
-      navigateRef.current(-(above.length + 1));
-    } else {
-      const newState = {
-        ...(state ?? {}),
-        overlays: overlays.filter((t) => t !== token && !nestedUnder(t)),
-      };
+      if (above.every(nestedUnder)) {
+        navigateRef.current(-(above.length + 1));
+      } else {
+        const newState = {
+          ...(state ?? {}),
+          overlays: overlays.filter((t) => t !== token && !nestedUnder(t)),
+        };
 
-      navigateRef.current({ pathname, search, hash }, { state: newState, replace: true });
-    }
-    return new Promise((resolve) => closeWaitersRef.current.push(resolve));
-  }, [token]);
+        navigateRef.current({ pathname, search, hash }, { state: newState, replace: true });
+      }
+      return new Promise((resolve) => closeWaitersRef.current.push(resolve));
+    },
+    [token],
+  );
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const wasOpenRef = useRef(isOpen);
 
   // navigate(-1) commits async in the browser, so close() resolves only once the
   // entry has actually left history — letting callers sequence a follow-up
   // navigation after the pop instead of racing it.
   useEffect(() => {
-    if (isOpen || closeWaitersRef.current.length === 0) return;
+    const closed = wasOpenRef.current && !isOpen;
+    wasOpenRef.current = isOpen;
+    if (!closed) return;
+
+    const reason = closeReasonRef.current;
+    closeReasonRef.current = undefined;
+    onCloseRef.current?.(reason);
     const waiters = closeWaitersRef.current;
     closeWaitersRef.current = [];
     for (const resolve of waiters) resolve();

@@ -17,12 +17,12 @@ function HighlightedName({ name, indices }: { name: string; indices: number[] })
 
 export function Finder({
   patterns,
-  stageId,
+  loadedId,
   onLoad,
   ref,
 }: {
   patterns: readonly StoredPattern[];
-  stageId: string;
+  loadedId: string;
   onLoad: (id: string) => void;
   ref?: Ref<Focusable>;
 }) {
@@ -64,6 +64,7 @@ export function Finder({
   const onCodeKeyDown = (event: KeyboardEvent) => {
     if (keyName(event) !== 'escape') return;
     event.preventDefault();
+    event.stopPropagation();
     inputRef.current!.focus();
   };
 
@@ -104,7 +105,7 @@ export function Finder({
             <span className="flex-1 truncate">
               <HighlightedName name={item.name} indices={match.indices} />
             </span>
-            {item.id === stageId && <span className="text-secondary">active</span>}
+            {item.id === loadedId && <span className="text-secondary">active</span>}
           </li>
         ))}
         {results.length === 0 && (

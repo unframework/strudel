@@ -6,7 +6,15 @@ import { useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckPr
 import { useSnapshot } from '../useSnapshot.ts';
 import type { Stage } from './stage.ts';
 
-export function StageArea({ stage, store, ref }: { stage: Stage; store: PatternStore; ref?: Ref<Focusable> }) {
+export function StageArea({
+  stage,
+  store,
+  editorRef,
+}: {
+  stage: Stage;
+  store: PatternStore;
+  editorRef?: Ref<Focusable>;
+}) {
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
   const boot = useSessionDeckBoot();
@@ -17,7 +25,7 @@ export function StageArea({ stage, store, ref }: { stage: Stage; store: PatternS
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1">
-        <CodeEditor key={pattern.id} ref={ref} initialCode={pattern.code} onChange={stage.edit} />
+        <CodeEditor key={pattern.id} ref={editorRef} initialCode={pattern.code} onChange={stage.edit} />
       </div>
       {playing !== undefined && (
         <div role="status" className="bg-warning px-2 text-xs text-warning-content">
