@@ -72,8 +72,20 @@ Two use cases shape this without a mode switch: studio work (moving between patt
 - Switching the stage saves its buffer to the pattern it was showing.
 - Finder: VS Code-style quick open by pattern name (subsequence match), with a results list and a read-only CodeMirror preview of the selected pattern. Later, content search hits can scroll the preview to the matching range instead of adding a separate snippets concept.
 - Layout: a top bar with the transport, the stage on the left with a small status bar under it (pattern name, later save state and the like), and the pane on the right at 40% width that never closes (resizable later). Below the `md` breakpoint the pane becomes an overlay that opens with its view's command and closes on Esc.
-- Keys: Mod-Enter submits whatever has focus (Go in the stage, load in the finder), Mod-. Stop, Mod-P show the finder and focus its query. The finder is an intent nested in the stage: Esc anywhere in the pane ends it and focuses the stage editor, on narrow screens too, as do back and [close]. Inside the finder: arrows move the selection, Enter or Tab moves into the preview, Mod-Enter or [load] loads the selected pattern. Keys follow DOM bubbling: global bindings listen on window and skip events an inner handler already took.
+- Keys: Mod-Enter submits whatever has focus (Go in the stage, load in the finder), Mod-. Stop, Mod-P show the finder and focus its query. The finder is an intent nested in the stage, and Esc steps back out one level: from the preview to the query, and from anywhere else in the pane to the stage editor, which ends the finder (back and [close] end it too). Inside the finder: arrows move the selection, Enter or Tab moves into the preview, Mod-Enter or [load] loads the selected pattern. Keys follow DOM bubbling: global bindings listen on window and skip events an inner handler already took.
 - The pattern store is an in-memory placeholder seeded with a few patterns until the real store is designed.
+
+### M0.4 Intent scopes
+
+The affordance tree as a runtime structure, replacing per-component Esc handlers and the pane's focus-on-open effect. Each node is a scope with a home (the element that gets focus when the user is at that node): the root scope's home is the stage editor, the finder's is its query, the preview's is the code view.
+
+- Generic behaviours: Esc leaves the innermost scope (ends its intent if it has one, then focuses the parent's home); a press on a non-focusable element inside a scope focuses that scope's home (clicking a finder row or empty pane space lands on the query).
+- Structural scopes (the preview) hold no state: the user is in one exactly when focus is inside it. Stateful scopes (the finder) own an intent that can outlive focus, so the intent stays the single source of truth; focus arriving inside a closed stateful scope starts its intent, and focus arriving in a sibling region ends it. Extra elements can count as inside a scope (the top bar for the finder), so pressing Go doesn't end it.
+- `scope.enter()` is the command form (Mod-P, [find], Enter into the preview): opens closed stateful scopes on the way down, waits until they're visible, then focuses the home. Focus-driven starts leave focus where the user put it.
+- Mechanics: one listener each for `keydown`, `pointerdown` and `focusin` on window, in the bubble phase and skipping events already handled, so CodeMirror and later dropdowns can still claim Esc. The innermost scope is found by walking up the DOM from the event target to the nearest registered scope wrapper; portals would need an explicit link.
+- The finder intent becomes a history entry on wide screens too, so the same state renders as the overlay on narrow and as an engaged inline pane on wide, and crossing the breakpoint needs no handling.
+- Active highlight: while the finder intent is open, the whole pane gets a visible active treatment (and its top-bar tab is engaged), so it's always clear whether keys go to the pane or the stage.
+- Open: whether scopes later take over the overlay focus trap from floating-ui.
 
 ## Later
 

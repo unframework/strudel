@@ -61,6 +61,12 @@ export function Finder({
     }
   };
 
+  const onCodeKeyDown = (event: KeyboardEvent) => {
+    if (keyName(event) !== 'escape') return;
+    event.preventDefault();
+    inputRef.current!.focus();
+  };
+
   return (
     <div className="flex h-full flex-col" onKeyDown={onKeyDown}>
       <input
@@ -89,7 +95,10 @@ export function Finder({
             ref={item === selected?.item ? selectedRef : undefined}
             className={clsx('flex cursor-default gap-2 px-2', item === selected?.item && 'bg-base-300')}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setSelectedId(item.id)}
+            onClick={() => {
+              setSelectedId(item.id);
+              inputRef.current!.focus();
+            }}
             onDoubleClick={() => onLoad(item.id)}
           >
             <span className="flex-1 truncate">
@@ -110,7 +119,7 @@ export function Finder({
               [load]
             </button>
           </header>
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 flex-1" onKeyDown={onCodeKeyDown}>
             <CodeView ref={codeRef} code={selected.item.code} />
           </div>
         </section>
