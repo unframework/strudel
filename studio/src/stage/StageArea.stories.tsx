@@ -16,7 +16,7 @@ function StageAreaWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
   return (
     <SessionDeckProvider sessionDeck={sessionDeck}>
       <div className="flex h-screen">
-        <StageArea stage={stage} store={store} />
+        <StageArea className="min-w-0 flex-1" stage={stage} store={store} />
       </div>
     </SessionDeckProvider>
   );

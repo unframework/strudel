@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import type { Ref } from 'react';
 import { CodeEditor } from '../editor/CodeEditor.tsx';
 import type { Focusable } from '../editor/focusable.ts';
@@ -11,10 +12,12 @@ export function StageArea({
   stage,
   store,
   editorRef,
+  className,
 }: {
   stage: Stage;
   store: PatternStore;
   editorRef?: Ref<Focusable>;
+  className?: string;
 }) {
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
@@ -28,7 +31,7 @@ export function StageArea({
 
   return (
     <SubmitArea onSubmit={go}>
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className={clsx('flex flex-col', className)}>
         <div className="min-h-0 flex-1">
           <CodeEditor key={pattern.id} ref={editorRef} initialCode={pattern.code} onChange={stage.edit} />
         </div>

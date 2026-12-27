@@ -18,10 +18,13 @@ export interface ResponsivePane {
  */
 export function useResponsivePane<R = never>({
   label,
+  sidePaneClassName,
   onClose,
   content,
 }: {
   label: string;
+  /** Places the wide side pane in the parent layout; the narrow sheet is a fixed overlay. */
+  sidePaneClassName?: string;
   onClose: (reason: R | undefined) => void;
   content: (close: (reason?: R) => void) => ReactElement<{ ref?: Ref<Focusable> }>;
 }): ResponsivePane {
@@ -43,7 +46,7 @@ export function useResponsivePane<R = never>({
   const children = cloneElement(content(handleClose), { ref: focusRef });
 
   const node = wide ? (
-    <SidePane ref={paneRef} label={label} onDismiss={handleClose}>
+    <SidePane ref={paneRef} className={sidePaneClassName} label={label} onDismiss={handleClose}>
       {children}
     </SidePane>
   ) : (

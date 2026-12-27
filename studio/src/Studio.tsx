@@ -17,6 +17,7 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
 
   const finderPane = useResponsivePane<{ load: string }>({
     label: 'find',
+    sidePaneClassName: 'w-2/5 border-l border-base-300',
     onClose: (reason) => {
       if (reason) stage.load(reason.load);
       editorRef.current!.focus();
@@ -40,7 +41,7 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <StageArea editorRef={editorRef} stage={stage} store={store} />
+        <StageArea className="min-w-0 flex-1" editorRef={editorRef} stage={stage} store={store} />
         {finderPane.node}
       </div>
     </div>
