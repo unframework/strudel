@@ -71,23 +71,6 @@ test('show opens and claims a history entry; close pops it', async () => {
   assert.equal(harness.location.key, initialKey);
 });
 
-test('close() resolves once the overlay entry has left history', async () => {
-  const { harness } = setup();
-
-  await act(async () => harness.intents[0].show());
-  assert.equal(harness.intents[0].isOpen, true);
-
-  let resolvedWhileOpen: boolean | null = null;
-  await act(async () => {
-    harness.intents[0].close().then(() => {
-      resolvedWhileOpen = harness.intents[0].isOpen;
-    });
-  });
-
-  assert.equal(harness.intents[0].isOpen, false);
-  assert.equal(resolvedWhileOpen, false);
-});
-
 test('hardware back abandons the intent', async () => {
   const { harness } = setup();
   const initialKey = harness.location.key;
@@ -260,15 +243,20 @@ function setupOnClose() {
   return { harness, closes };
 }
 
-test('onClose receives the close() reason before close() resolves', async () => {
+test('onClose receives the close() reason once the entry has left history', async () => {
   const { harness, closes } = setupOnClose();
 
   await act(async () => harness.overlay.show('a'));
-  let closesAtResolve: Array<string | undefined> = [];
-  await act(async () => {
-    void harness.overlay.close('done').then(() => (closesAtResolve = [...closes]));
-  });
-  assert.deepEqual(closesAtResolve, ['done']);
+  await act(async () => harness.overlay.close('done'));
+  assert.equal(harness.overlay.value, null);
+  assert.deepEqual(closes, ['done']);
+});
+
+test('close() on a closed overlay still runs onClose with the reason', async () => {
+  const { harness, closes } = setupOnClose();
+
+  await act(async () => harness.overlay.close('done'));
+  assert.deepEqual(closes, ['done']);
 });
 
 test('onClose runs without a reason on hardware back', async () => {
@@ -283,9 +271,7 @@ test('a reason from an earlier close() does not leak into a later back', async (
   const { harness, closes } = setupOnClose();
 
   await act(async () => harness.overlay.show('a'));
-  await act(async () => {
-    void harness.overlay.close('done');
-  });
+  await act(async () => harness.overlay.close('done'));
   await act(async () => harness.overlay.show('b'));
   await act(async () => harness.navigate(-1));
   assert.deepEqual(closes, ['done', undefined]);

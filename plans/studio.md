@@ -70,13 +70,12 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 - Finder: VS Code-style quick open (Mod-P), type pattern name (subsequence match), with a results list and a read-only CodeMirror preview subpane of the selected result.
 - Later, could support content search in finder.
 - Layout: a top bar with the transport, the stage on the left with a small status bar under it (pattern name, later save state and the like), and the pane on the right at 40% width that never closes (resizable later). Below the `md` breakpoint the pane becomes an overlay that opens with its view's command and closes on Esc.
-- Keys: Mod-Enter submits (context dependent), Mod-. is Stop, Mod-P shows the finder and focuses its query. Esc steps back out one level from any activity context: eg from the finder preview to the finder query, and from there to the stage editor. Inside the finder query combobox: arrows move the selection, Enter or Tab moves into the preview.
+- Keys: Mod-Enter submits (context dependent), Mod-. is Stop, Mod-P shows the finder and focuses its query, and from inside the finder goes back to the stage editor. Esc steps back out one level from any activity context: eg from the finder preview to the finder query, and from there to the stage editor. Inside the finder query combobox: arrows move the selection, Enter or Tab moves into the preview.
 
 ## Later
 
 - Keys: Mod-Enter as the stage's submit (handled on the stage instead of window), with other activities opting in to inherit it
 - Finder: clicking a result row moves into the preview, same as Enter, instead of focusing the query
-- Keys: Mod-P from inside the wide-mode finder toggles back to the stage editor
 - Hap highlighting: active-hap marks in the editor, ported from `@strudel/codemirror`'s `highlight.mjs`
 - Finder: list recently loaded patterns first when the query is empty
 - Settings screen stub

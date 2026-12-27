@@ -48,7 +48,7 @@ export function BottomSheet({
             <header className="flex items-center border-b border-base-300 bg-base-200 px-2">
               <span className="flex-1 font-display text-xl uppercase">{label}</span>
               {/* keyboard dismisses with Esc; keeps initial focus on the content */}
-              <button className={paneButtonClass} tabIndex={-1} onClick={onDismiss}>
+              <button className={paneButtonClass} tabIndex={-1} onClick={() => onDismiss()}>
                 [close]
               </button>
             </header>

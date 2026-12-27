@@ -15,14 +15,14 @@ export interface OverlayIntent<R = never> {
   id: string;
   isOpen: boolean;
   show(): void;
-  close(reason?: R): Promise<void>;
+  close(reason?: R): void;
 }
 
 /** An overlay intent carrying a value on its history entry, e.g. a drilled-in item. */
 export interface OverlayValue<T, R = never> {
   value: T | null;
   show(value: T): void;
-  close(reason?: R): Promise<void>;
+  close(reason?: R): void;
 }
 
 export interface OverlayOptions<R> {
@@ -96,15 +96,19 @@ function useOverlayEntry<T, R>({ onClose }: OverlayOptions<R> = {}) {
     [token, parent],
   );
 
-  const closeWaitersRef = useRef<Array<() => void>>([]);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const closeReasonRef = useRef<R>(undefined);
 
   const close = useCallback(
-    (reason?: R): Promise<void> => {
+    (reason?: R) => {
       const { pathname, search, hash, state } = locationRef.current;
       const overlays = getStateOverlays(state);
       const index = overlays.indexOf(token);
-      if (index === -1) return Promise.resolve();
+      if (index === -1) {
+        onCloseRef.current?.(reason);
+        return;
+      }
 
       const parents = (state as OverlayState).overlayParents ?? {};
       const nestedUnder = (t: string): boolean =>
@@ -122,18 +126,15 @@ function useOverlayEntry<T, R>({ onClose }: OverlayOptions<R> = {}) {
 
         navigateRef.current({ pathname, search, hash }, { state: newState, replace: true });
       }
-      return new Promise((resolve) => closeWaitersRef.current.push(resolve));
     },
     [token],
   );
 
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const wasOpenRef = useRef(isOpen);
 
-  // navigate(-1) commits async in the browser, so close() resolves only once the
-  // entry has actually left history — letting callers sequence a follow-up
-  // navigation after the pop instead of racing it.
+  // navigate(-1) commits async in the browser, so onClose waits until the entry has
+  // actually left history — follow-ups such as navigation run after the pop
+  // instead of racing it.
   useEffect(() => {
     const closed = wasOpenRef.current && !isOpen;
     wasOpenRef.current = isOpen;
@@ -142,9 +143,6 @@ function useOverlayEntry<T, R>({ onClose }: OverlayOptions<R> = {}) {
     const reason = closeReasonRef.current;
     closeReasonRef.current = undefined;
     onCloseRef.current?.(reason);
-    const waiters = closeWaitersRef.current;
-    closeWaitersRef.current = [];
-    for (const resolve of waiters) resolve();
   }, [isOpen]);
 
   return { token, isOpen, value, show, close };

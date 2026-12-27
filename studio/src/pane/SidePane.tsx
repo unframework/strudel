@@ -1,19 +1,22 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { keymapHandler } from '../useKeymap.ts';
 
 export const paneButtonClass = 'btn btn-xs btn-ghost px-1 font-display text-xl font-normal uppercase';
 
 export function SidePane({
+  ref,
   label,
   onDismiss,
   children,
 }: {
+  ref?: Ref<HTMLElement>;
   label: string;
   onDismiss: () => void;
   children: ReactNode;
 }) {
   return (
     <aside
+      ref={ref}
       aria-label={label}
       tabIndex={-1}
       onKeyDown={keymapHandler({ escape: onDismiss })}
