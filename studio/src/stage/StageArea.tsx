@@ -32,7 +32,7 @@ export function StageArea({
   return (
     <SubmitArea onSubmit={go}>
       <main className={clsx('flex flex-col', className)}>
-        <div className="min-h-0 flex-1">
+        <div className="focus-region min-h-0 flex-1">
           <CodeEditor key={pattern.id} ref={editorRef} initialCode={pattern.code} onChange={stage.edit} />
         </div>
         {playing !== undefined && (

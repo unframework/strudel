@@ -23,10 +23,7 @@ export function SidePane({
         ref={ref}
         aria-label={label}
         tabIndex={-1}
-        className={clsx(
-          'relative flex flex-col bg-base-100 outline-none after:pointer-events-none after:absolute after:inset-0 after:z-10 focus-within:after:border-2 focus-within:after:border-base-content',
-          className,
-        )}
+        className={clsx('flex flex-col bg-base-100 outline-none', className)}
       >
         {children}
       </aside>

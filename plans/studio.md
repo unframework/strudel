@@ -75,7 +75,7 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 ## Later
 
 - ✓ Keys: Mod-Enter as the stage's submit (handled on the stage instead of window), with other activities opting in to inherit it
-- Finder: clicking a result row moves into the preview, same as Enter, instead of focusing the query
+- ✓ Finder: clicking a result row moves into the preview, same as Enter, instead of focusing the query
 - Hap highlighting: active-hap marks in the editor, ported from `@strudel/codemirror`'s `highlight.mjs`
 - Finder: list recently loaded patterns first when the query is empty
 - Settings screen stub

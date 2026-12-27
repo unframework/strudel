@@ -53,3 +53,22 @@ body,
 body {
   font-size: 14px;
 }
+
+/* A focusable region (editor, combobox, preview) outlines itself while focus is inside. */
+@utility focus-region {
+  position: relative;
+  isolation: isolate;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* above CodeMirror's sticky gutters */
+    z-index: 300;
+    pointer-events: none;
+  }
+
+  &:focus-within::after {
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-base-content) 30%, transparent);
+  }
+}
