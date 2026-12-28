@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRef, StrictMode, useEffect, useRef } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { AutoFocus, FocusArea, useAutoFocus, type Focusable, type FocusAreaHandle } from './focusArea.tsx';
-import { SubmitArea } from './keyAreas.tsx';
+import { SubmitArea } from './keyboard.tsx';
 
 afterEach(cleanup);
 

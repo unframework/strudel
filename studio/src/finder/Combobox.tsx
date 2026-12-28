@@ -1,7 +1,7 @@
 import clsx from 'clsx';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
-import { keyName } from '../useKeymap.ts';
+import { useKeyScope } from '../interaction/keyboard.tsx';
 import { useSnapshot } from '../useSnapshot.ts';
 import { SearchTracker, type Search } from './searchTracker.ts';
 import { usePendingIndicator } from './usePendingIndicator.ts';
@@ -62,17 +62,16 @@ export function Combobox<Hit extends { id: string }>({
     onPick(hit);
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (move !== undefined && active !== undefined) {
-      event.preventDefault();
-      const position = hits.indexOf(active);
-      setPickedId(hits[Math.max(0, Math.min(hits.length - 1, position + move))].id);
-    } else if (keyName(event) === 'enter' && active !== undefined) {
-      event.preventDefault();
-      pick(active);
-    }
+  const step = (from: Hit, move: number) => {
+    const position = hits.indexOf(from);
+    setPickedId(hits[Math.max(0, Math.min(hits.length - 1, position + move))].id);
   };
+
+  const onKeyDown = useKeyScope(
+    active === undefined
+      ? {}
+      : { arrowdown: () => step(active, 1), arrowup: () => step(active, -1), enter: () => pick(active) },
+  );
 
   return (
     <div className="focus-region flex h-1/3 shrink-0 flex-col border-b border-base-300">

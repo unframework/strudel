@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { CodeEditor } from '../editor/CodeEditor.tsx';
 import { usePendingIndicator } from '../finder/usePendingIndicator.ts';
-import { SubmitArea } from '../interaction/keyAreas.tsx';
+import { SubmitArea } from '../interaction/keyboard.tsx';
 import type { PatternStore } from '../patterns/patternStore.ts';
 import { useSessionDeck, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
 import { useSnapshot } from '../useSnapshot.ts';

@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useRef, useState } from 'react';
 import { CodeView } from '../editor/CodeView.tsx';
 import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
-import { SubmitArea } from '../interaction/keyAreas.tsx';
+import { SubmitArea } from '../interaction/keyboard.tsx';
 import { paneButtonClass } from '../pane/SidePane.tsx';
 import type { StoredPattern } from '../patterns/patternStore.ts';
 import { Combobox } from './Combobox.tsx';

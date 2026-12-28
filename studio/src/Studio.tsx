@@ -2,13 +2,13 @@ import { useMemo, useRef } from 'react';
 import { Finder } from './finder/Finder.tsx';
 import { createPatternSearch, randomLatency } from './finder/patternSearch.ts';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
+import { useWindowKeymap } from './interaction/keyboard.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
 import type { PatternStore } from './patterns/patternStore.ts';
 import type { Stage } from './stage/stage.ts';
 import { StageArea } from './stage/StageArea.tsx';
 import { TransportControls } from './transport/TransportControls.tsx';
-import { useKeymap } from './useKeymap.ts';
 import { useSnapshot } from './useSnapshot.ts';
 
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
@@ -29,7 +29,7 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
     ),
   });
 
-  useKeymap({
+  useWindowKeymap({
     'Mod-p': finderPane.toggle,
   });
 

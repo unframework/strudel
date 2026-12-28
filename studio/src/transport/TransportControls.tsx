@@ -1,10 +1,10 @@
 import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
+import { useWindowKeymap } from '../interaction/keyboard.tsx';
 import type { Session } from '../session/session.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { useSession, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
 import type { Stage } from '../stage/stage.ts';
-import { useKeymap } from '../useKeymap.ts';
 import { useSnapshot } from '../useSnapshot.ts';
 
 function CycleReadout({ getCycle }: { getCycle: () => number }) {
@@ -46,7 +46,7 @@ function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
   const { loading } = useSnapshot(stage);
   const go = () => stage.submit(deck.go);
 
-  useKeymap({
+  useWindowKeymap({
     'Mod-enter': go,
     'Mod-.': deck.stop,
   });

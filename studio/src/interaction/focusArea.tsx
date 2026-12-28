@@ -6,12 +6,12 @@ import {
   useImperativeHandle,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type Ref,
   type RefObject,
 } from 'react';
+import { useKeyScope } from './keyboard.tsx';
 
 export interface Focusable {
   focus(): void;
@@ -97,12 +97,7 @@ export function FocusArea({
     });
   }, [autoFocus, parent]);
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (onDismiss === undefined || event.defaultPrevented || event.nativeEvent.isComposing) return;
-    if (event.key !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
-    onDismiss();
-  };
+  const onKeyDown = useKeyScope({ escape: onDismiss });
 
   return (
     <AreaEntry.Provider value={entry}>
