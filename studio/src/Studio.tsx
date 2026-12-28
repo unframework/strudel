@@ -1,5 +1,6 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Finder } from './finder/Finder.tsx';
+import { createPatternSearch, randomLatency } from './finder/patternSearch.ts';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
@@ -14,6 +15,7 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
   const stageRef = useRef<FocusAreaHandle>(null);
+  const search = useMemo(() => createPatternSearch(patterns, randomLatency), [patterns]);
 
   const finderPane = useResponsivePane<{ load: string }>({
     label: 'find',
@@ -22,7 +24,9 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
       if (reason) stage.load(reason.load);
       stageRef.current!.focus();
     },
-    content: (close) => <Finder patterns={patterns} loadedId={pattern.id} onLoad={(id) => close({ load: id })} />,
+    content: (close) => (
+      <Finder search={search} patterns={patterns} loadedId={pattern.id} onLoad={(id) => close({ load: id })} />
+    ),
   });
 
   useKeymap({
