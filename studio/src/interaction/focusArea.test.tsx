@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { createRef, useEffect, useRef } from 'react';
+import { createRef, StrictMode, useEffect, useRef } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { AutoFocus, FocusArea, useAutoFocus, type Focusable, type FocusAreaHandle } from './focusArea.tsx';
 import { SubmitArea } from './keyAreas.tsx';
@@ -127,6 +127,36 @@ test('an entry the home misses by more than the tolerance is dropped', async () 
   );
   await wait(150);
   assert.deepEqual(landed, []);
+});
+
+test('a home still waiting for its ref takes the entry under StrictMode', async () => {
+  const landed: string[] = [];
+  render(
+    <StrictMode>
+      <FocusArea autoFocus>
+        <HomeReadyAfter ms={20} onLand={() => landed.push('late')} />
+      </FocusArea>
+    </StrictMode>,
+  );
+  await wait(100);
+  assert.deepEqual(landed, ['late']);
+});
+
+test('an entry with several homes warns and lands on one', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const area = createRef<FocusAreaHandle>();
+  const { getByLabelText } = render(
+    <FocusArea ref={area}>
+      <Home name="first" />
+      <FocusArea autoFocus>
+        <Home name="nested" />
+      </FocusArea>
+    </FocusArea>,
+  );
+  act(() => area.current!.focus());
+  assert.equal(document.activeElement, getByLabelText('first'));
+  assert.equal(warn.mock.calls.length, 1);
+  warn.mockRestore();
 });
 
 test('AutoFocus onFocus runs after landing', () => {

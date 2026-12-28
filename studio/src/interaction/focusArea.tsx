@@ -1,11 +1,9 @@
 import {
   cloneElement,
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -23,38 +21,46 @@ export interface FocusAreaHandle extends Focusable {
   hasFocus(): boolean;
 }
 
-/** Tries to focus the home; false while it is not rendered yet. */
-type Landing = () => boolean;
-
 const ARRIVAL_TOLERANCE_MS = 50;
 
-function arrive(land: Landing) {
-  const deadline = performance.now() + ARRIVAL_TOLERANCE_MS;
-  let frame = 0;
-  const attempt = () => {
-    if (!land() && performance.now() < deadline) frame = requestAnimationFrame(attempt);
-  };
-  attempt();
-  return () => cancelAnimationFrame(frame);
-}
+/**
+ * One request to move focus into an area, answered by its home if it arrives
+ * while the entry is fresh. Counting the mounted homes catches several at once,
+ * and once landed a remounting home leaves focus where it is.
+ */
+class Entry {
+  readonly at: number;
+  #homes = 0;
+  #landed = false;
 
-class Entrance {
-  #landing: Landing | null = null;
+  constructor(at = performance.now()) {
+    this.at = at;
+  }
 
-  claim(landing: Landing) {
-    if (this.#landing !== null) console.warn('FocusArea home claimed twice');
-    this.#landing = landing;
+  #isFresh() {
+    return performance.now() - this.at < ARRIVAL_TOLERANCE_MS;
+  }
+
+  /** Lands via `land`, retrying each frame while it returns false and the entry is fresh. */
+  serve(land: () => boolean) {
+    if (!this.#isFresh()) return undefined;
+    this.#homes += 1;
+    if (this.#homes > 1) console.warn('FocusArea entered with several homes');
+    let rafId = 0;
+    const attempt = () => {
+      this.#landed = land();
+      if (!this.#landed && this.#isFresh()) rafId = requestAnimationFrame(attempt);
+    };
+    if (this.#homes === 1 && !this.#landed) attempt();
     return () => {
-      if (this.#landing === landing) this.#landing = null;
+      cancelAnimationFrame(rafId);
+      this.#homes -= 1;
     };
   }
-
-  enter() {
-    return arrive(() => this.#landing?.() ?? false);
-  }
 }
 
-const AreaEntrance = createContext<Entrance | null>(null);
+/** The current entry of the enclosing area: null until it is entered, undefined outside any area. */
+const AreaEntry = createContext<Entry | null | undefined>(undefined);
 
 /**
  * Placed by a parent around content that attention moves into and back out of:
@@ -73,27 +79,23 @@ export function FocusArea({
   onDismiss?: () => void;
   children: ReactNode;
 }) {
-  const parent = useContext(AreaEntrance);
-  const [entrance] = useState(() => new Entrance());
-  const [entries, setEntries] = useState(autoFocus && parent === null ? 1 : 0);
-  const enter = useCallback(() => setEntries((count) => count + 1), []);
+  const parent = useContext(AreaEntry);
+  const [entry, setEntry] = useState(() => (autoFocus && parent === undefined ? new Entry() : null));
   const boxRef = useRef<HTMLDivElement>(null);
-  const handle = useMemo(
-    () => ({ focus: enter, hasFocus: () => boxRef.current!.contains(document.activeElement) }),
-    [enter],
+
+  useImperativeHandle(
+    ref,
+    () => ({ focus: () => setEntry(new Entry()), hasFocus: () => boxRef.current!.contains(document.activeElement) }),
+    [],
   );
 
-  useImperativeHandle(ref, () => handle, [handle]);
-
   useEffect(() => {
-    if (!autoFocus || parent === null) return undefined;
-    return parent.claim(() => {
-      enter();
+    if (!autoFocus || !parent) return undefined;
+    return parent.serve(() => {
+      setEntry(new Entry(parent.at));
       return true;
     });
-  }, [autoFocus, parent, enter]);
-
-  useEffect(() => (entries > 0 ? entrance.enter() : undefined), [entrance, entries]);
+  }, [autoFocus, parent]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (onDismiss === undefined || event.defaultPrevented || event.nativeEvent.isComposing) return;
@@ -103,11 +105,11 @@ export function FocusArea({
   };
 
   return (
-    <AreaEntrance.Provider value={entrance}>
+    <AreaEntry.Provider value={entry}>
       <div ref={boxRef} className="contents" onKeyDown={onKeyDown}>
         {children}
       </div>
-    </AreaEntrance.Provider>
+    </AreaEntry.Provider>
   );
 }
 
@@ -116,19 +118,22 @@ export function FocusArea({
  * any area it focuses on mount like `autoFocus`.
  */
 export function useAutoFocus<T extends Focusable>(ref: RefObject<T | null>, onFocus?: (target: T) => void) {
-  const area = useContext(AreaEntrance);
+  const areaEntry = useContext(AreaEntry);
+  const [mountEntry] = useState(() => new Entry());
+  const entry = areaEntry === undefined ? mountEntry : areaEntry;
   const onFocusRef = useRef(onFocus);
   onFocusRef.current = onFocus;
 
-  useEffect(() => {
-    const land = () => {
-      if (ref.current === null) return false;
-      ref.current.focus();
-      onFocusRef.current?.(ref.current);
-      return true;
-    };
-    return area === null ? arrive(land) : area.claim(land);
-  }, [area, ref]);
+  useEffect(
+    () =>
+      entry?.serve(() => {
+        if (ref.current === null) return false;
+        ref.current.focus();
+        onFocusRef.current?.(ref.current);
+        return true;
+      }),
+    [entry, ref],
+  );
 }
 
 /** Makes its child element the home of the FocusArea it is placed in. */
