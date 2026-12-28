@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import type { FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { useOverlayIntent } from '../interaction/overlayIntent.ts';
-import { useMediaQuery } from '../useMediaQuery.ts';
+import { useMediaQuery } from '../helpers/useMediaQuery.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { SidePane } from './SidePane.tsx';
 

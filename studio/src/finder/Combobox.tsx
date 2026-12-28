@@ -2,9 +2,9 @@ import clsx from 'clsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
 import { useKeyScope } from '../interaction/keyboard.tsx';
-import { useSnapshot } from '../useSnapshot.ts';
+import { useSnapshot } from '../helpers/useSnapshot.ts';
 import { SearchTracker, type Search } from './searchTracker.ts';
-import { usePendingIndicator } from './usePendingIndicator.ts';
+import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
 
 export function Combobox<Hit extends { id: string }>({
   search,

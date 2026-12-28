@@ -1,4 +1,4 @@
-import { sleep } from '../sleep.ts';
+import { sleep } from '../helpers/sleep.ts';
 import type { PatternStore, StoredPattern } from './patternStore.ts';
 
 export type LoadPattern = (id: string, signal: AbortSignal) => Promise<StoredPattern>;

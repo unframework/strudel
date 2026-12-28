@@ -1,4 +1,4 @@
-import { Notifier } from '../notifier.ts';
+import { Notifier } from '../helpers/notifier.ts';
 import type { Session } from './session.ts';
 
 export class SessionDeck extends Notifier {

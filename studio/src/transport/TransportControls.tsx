@@ -5,7 +5,7 @@ import type { Session } from '../session/session.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { useSession, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
 import type { Stage } from '../stage/stage.ts';
-import { useSnapshot } from '../useSnapshot.ts';
+import { useSnapshot } from '../helpers/useSnapshot.ts';
 
 function CycleReadout({ getCycle }: { getCycle: () => number }) {
   const ref = useRef<HTMLSpanElement>(null);

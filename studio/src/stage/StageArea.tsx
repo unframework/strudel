@@ -1,10 +1,10 @@
 import clsx from 'clsx';
 import { CodeEditor } from '../editor/CodeEditor.tsx';
-import { usePendingIndicator } from '../finder/usePendingIndicator.ts';
+import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
 import { SubmitArea } from '../interaction/keyboard.tsx';
 import type { PatternStore } from '../patterns/patternStore.ts';
 import { useSessionDeck, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
-import { useSnapshot } from '../useSnapshot.ts';
+import { useSnapshot } from '../helpers/useSnapshot.ts';
 import type { Stage } from './stage.ts';
 
 export function StageArea({ stage, store, className }: { stage: Stage; store: PatternStore; className?: string }) {

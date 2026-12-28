@@ -1,5 +1,5 @@
 import type { StoredPattern } from '../patterns/patternStore.ts';
-import { sleep } from '../sleep.ts';
+import { sleep } from '../helpers/sleep.ts';
 import type { Search } from './searchTracker.ts';
 import { rankByName } from './matchName.ts';
 

@@ -1,4 +1,4 @@
-import { Notifier } from '../notifier.ts';
+import { Notifier } from '../helpers/notifier.ts';
 import type { Clock } from '../session/session.ts';
 
 export interface TransportSnapshot {

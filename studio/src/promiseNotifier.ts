@@ -1,5 +1,5 @@
-import { errorMessage } from './errorMessage.ts';
-import { Notifier } from './notifier.ts';
+import { errorMessage } from './helpers/errorMessage.ts';
+import { Notifier } from './helpers/notifier.ts';
 
 export type PromiseSnapshot<T> =
   { status: 'pending' } | { status: 'fulfilled'; value: T } | { status: 'rejected'; error: string };

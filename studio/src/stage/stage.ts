@@ -1,5 +1,5 @@
-import { errorMessage } from '../errorMessage.ts';
-import { Notifier } from '../notifier.ts';
+import { errorMessage } from '../helpers/errorMessage.ts';
+import { Notifier } from '../helpers/notifier.ts';
 import type { LoadPattern } from '../patterns/loadPattern.ts';
 import type { PatternStore, StoredPattern } from '../patterns/patternStore.ts';
 

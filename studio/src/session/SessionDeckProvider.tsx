@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { PromiseNotifier } from '../promiseNotifier.ts';
-import { useOptionalSnapshot, useSnapshot } from '../useSnapshot.ts';
+import { useOptionalSnapshot, useSnapshot } from '../helpers/useSnapshot.ts';
 import type { Session, SessionSnapshot } from './session.ts';
 import type { SessionDeck } from './sessionDeck.ts';
 

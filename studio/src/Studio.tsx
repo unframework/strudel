@@ -9,7 +9,7 @@ import type { PatternStore } from './patterns/patternStore.ts';
 import type { Stage } from './stage/stage.ts';
 import { StageArea } from './stage/StageArea.tsx';
 import { TransportControls } from './transport/TransportControls.tsx';
-import { useSnapshot } from './useSnapshot.ts';
+import { useSnapshot } from './helpers/useSnapshot.ts';
 
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
   const patterns = useSnapshot(store);
