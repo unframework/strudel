@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { createPatternLoad, randomLoadLatency } from './patterns/loadPattern.ts';
 import { PatternStore } from './patterns/patternStore.ts';
 import { seedPatterns } from './patterns/seed.ts';
 import { PromiseNotifier } from './promiseNotifier.ts';
@@ -19,7 +20,7 @@ const failedDeck = new PromiseNotifier<SessionDeck>(Promise.reject(new Error('co
 
 function StudioWith({ sessionDeck }: { sessionDeck: PromiseNotifier<SessionDeck> }) {
   const [store] = useState(() => new PatternStore(seedPatterns));
-  const [stage] = useState(() => new Stage(store, seedPatterns[0].id));
+  const [stage] = useState(() => new Stage(store, createPatternLoad(store, randomLoadLatency), seedPatterns[0].id));
   return (
     <SessionDeckProvider sessionDeck={sessionDeck}>
       <Studio store={store} stage={stage} />

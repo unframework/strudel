@@ -4,6 +4,7 @@ import { PromiseNotifier } from '../promiseNotifier.ts';
 import { bootedFakeDeck } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
+import { createPatternLoad } from '../patterns/loadPattern.ts';
 import { PatternStore } from '../patterns/patternStore.ts';
 import { seedPatterns } from '../patterns/seed.ts';
 import { Stage } from '../stage/stage.ts';
@@ -11,7 +12,14 @@ import { TransportControls } from './TransportControls.tsx';
 
 function TransportControlsWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
   const [sessionDeck] = useState(boot);
-  const [stage] = useState(() => new Stage(new PatternStore(seedPatterns), seedPatterns[0].id));
+  const [stage] = useState(() => {
+    const store = new PatternStore(seedPatterns);
+    return new Stage(
+      store,
+      createPatternLoad(store, () => 0),
+      seedPatterns[0].id,
+    );
+  });
   return (
     <SessionDeckProvider sessionDeck={sessionDeck}>
       <TransportControls stage={stage} />

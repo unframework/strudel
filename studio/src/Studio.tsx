@@ -13,7 +13,7 @@ import { useSnapshot } from './useSnapshot.ts';
 
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
   const patterns = useSnapshot(store);
-  const pattern = useSnapshot(stage);
+  const { pattern } = useSnapshot(stage);
   const stageRef = useRef<FocusAreaHandle>(null);
   const search = useMemo(() => createPatternSearch(patterns, randomLatency), [patterns]);
 

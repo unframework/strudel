@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
+import { createPatternLoad, randomLoadLatency } from './patterns/loadPattern.ts';
 import { PatternStore } from './patterns/patternStore.ts';
 import { seedPatterns } from './patterns/seed.ts';
 import { PromiseNotifier } from './promiseNotifier.ts';
@@ -22,7 +23,7 @@ async function loadSessionDeck() {
 
 const sessionDeck = new PromiseNotifier(loadSessionDeck());
 const store = new PatternStore(seedPatterns);
-const stage = new Stage(store, seedPatterns[0].id);
+const stage = new Stage(store, createPatternLoad(store, randomLoadLatency), seedPatterns[0].id);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

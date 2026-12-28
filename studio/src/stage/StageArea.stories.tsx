@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { createPatternLoad, type LoadPattern } from '../patterns/loadPattern.ts';
 import { PatternStore } from '../patterns/patternStore.ts';
 import { seedPatterns } from '../patterns/seed.ts';
 import { PromiseNotifier } from '../promiseNotifier.ts';
@@ -9,10 +10,25 @@ import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
 import { Stage } from './stage.ts';
 import { StageArea } from './StageArea.tsx';
 
-function StageAreaWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
+const stalledLoad: LoadPattern = () => new Promise(() => {});
+const failingLoad: LoadPattern = () => Promise.reject(new Error('pattern server offline'));
+
+function StageAreaWith({
+  boot,
+  loadPattern,
+  loadNext = false,
+}: {
+  boot: () => PromiseNotifier<SessionDeck>;
+  loadPattern?: LoadPattern;
+  loadNext?: boolean;
+}) {
   const [sessionDeck] = useState(boot);
   const [store] = useState(() => new PatternStore(seedPatterns));
-  const [stage] = useState(() => new Stage(store, seedPatterns[0].id));
+  const [stage] = useState(() => {
+    const created = new Stage(store, loadPattern ?? createPatternLoad(store, () => 0), seedPatterns[0].id);
+    if (loadNext) created.load(seedPatterns[1].id);
+    return created;
+  });
   return (
     <SessionDeckProvider sessionDeck={sessionDeck}>
       <div className="flex h-screen">
@@ -46,4 +62,12 @@ export const BootFailed: StoryObj = {
       boot={() => new PromiseNotifier<SessionDeck>(Promise.reject(new Error('could not load sample map')))}
     />
   ),
+};
+
+export const LoadPending: StoryObj = {
+  render: () => <StageAreaWith boot={() => bootedFakeDeck()} loadPattern={stalledLoad} loadNext />,
+};
+
+export const LoadFailed: StoryObj = {
+  render: () => <StageAreaWith boot={() => bootedFakeDeck()} loadPattern={failingLoad} loadNext />,
 };

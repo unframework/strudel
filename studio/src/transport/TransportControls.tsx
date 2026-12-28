@@ -43,7 +43,8 @@ const buttonClass = 'btn btn-xs px-1 font-display text-xl font-normal uppercase'
 function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
   const session = useSession();
   const { live, pending } = useSessionSnapshot();
-  const go = () => deck.go(stage.getCode(), stage.getSnapshot().id);
+  const { loading } = useSnapshot(stage);
+  const go = () => stage.submit(deck.go);
 
   useKeymap({
     'Mod-enter': go,
@@ -53,7 +54,7 @@ function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
   return (
     <div className="flex items-center gap-4">
       <div className="flex gap-2">
-        <button className={clsx(buttonClass, 'btn-primary')} onClick={go}>
+        <button className={clsx(buttonClass, 'btn-primary')} disabled={loading !== null} onClick={go}>
           [go]
         </button>
         <button className={clsx(buttonClass, 'btn-ghost')} onClick={deck.stop}>
