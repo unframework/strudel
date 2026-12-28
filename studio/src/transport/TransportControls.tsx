@@ -69,9 +69,9 @@ function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
 }
 
 export function TransportControls({ stage }: { stage: Stage }) {
-  const boot = useSessionDeckBoot();
+  const [deck, bootError] = useSessionDeckBoot();
 
-  if (boot.status === 'pending') return <span className="animate-pulse text-secondary">○ loading…</span>;
-  if (boot.status === 'rejected') return null;
-  return <DeckControls deck={boot.value} stage={stage} />;
+  if (bootError !== undefined) return null;
+  if (deck === undefined) return <span className="animate-pulse text-secondary">○ loading…</span>;
+  return <DeckControls deck={deck} stage={stage} />;
 }

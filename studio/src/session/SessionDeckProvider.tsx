@@ -1,39 +1,30 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import type { PromiseNotifier } from '../promiseNotifier.ts';
-import { useOptionalSnapshot, useSnapshot } from '../helpers/useSnapshot.ts';
+import { useAsync, type AsyncState } from '../helpers/async.ts';
+import { useOptionalSnapshot } from '../helpers/useSnapshot.ts';
 import type { Session, SessionSnapshot } from './session.ts';
 import type { SessionDeck } from './sessionDeck.ts';
 
-const SessionDeckContext = createContext<PromiseNotifier<SessionDeck> | null>(null);
+const SessionDeckBoot = createContext<AsyncState<SessionDeck> | null>(null);
 
 const noSession: SessionSnapshot = { live: false, pending: false, source: null, error: null };
 
-export function useSessionDeckBoot() {
-  const sessionDeck = useContext(SessionDeckContext);
-  if (sessionDeck === null) throw new Error('no SessionDeckProvider');
-  return useSnapshot(sessionDeck);
+export function useSessionDeckBoot(): AsyncState<SessionDeck> {
+  const boot = useContext(SessionDeckBoot);
+  if (boot === null) throw new Error('no SessionDeckProvider');
+  return boot;
 }
 
-export function useSessionDeck(): SessionDeck | null {
-  const boot = useSessionDeckBoot();
-  return boot.status === 'fulfilled' ? boot.value : null;
-}
+export const useSessionDeck = (): SessionDeck | null => useSessionDeckBoot()[0] ?? null;
 
 export const useSession = (): Session | null => useOptionalSnapshot(useSessionDeck(), null);
 
 export const useSessionSnapshot = (): SessionSnapshot => useOptionalSnapshot(useSession(), noSession);
 
-export function SessionDeckProvider({
-  sessionDeck,
-  children,
-}: {
-  sessionDeck: PromiseNotifier<SessionDeck>;
-  children: ReactNode;
-}) {
-  const boot = useSnapshot(sessionDeck);
-  const deck = boot.status === 'fulfilled' ? boot.value : null;
+export function SessionDeckProvider({ boot, children }: { boot: Promise<SessionDeck>; children: ReactNode }) {
+  const state = useAsync(() => boot, [boot]);
+  const [deck] = state;
 
   useEffect(() => () => deck?.stop(), [deck]);
 
-  return <SessionDeckContext value={sessionDeck}>{children}</SessionDeckContext>;
+  return <SessionDeckBoot value={state}>{children}</SessionDeckBoot>;
 }

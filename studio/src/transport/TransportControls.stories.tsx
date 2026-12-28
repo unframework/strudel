@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { PromiseNotifier } from '../promiseNotifier.ts';
 import { bootedFakeDeck } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
@@ -10,8 +9,8 @@ import { seedPatterns } from '../patterns/seed.ts';
 import { Stage } from '../stage/stage.ts';
 import { TransportControls } from './TransportControls.tsx';
 
-function TransportControlsWith({ boot }: { boot: () => PromiseNotifier<SessionDeck> }) {
-  const [sessionDeck] = useState(boot);
+function TransportControlsWith({ boot }: { boot: () => Promise<SessionDeck> }) {
+  const [sessionDeckBoot] = useState(boot);
   const [stage] = useState(() => {
     const store = new PatternStore(seedPatterns);
     return new Stage(
@@ -21,7 +20,7 @@ function TransportControlsWith({ boot }: { boot: () => PromiseNotifier<SessionDe
     );
   });
   return (
-    <SessionDeckProvider sessionDeck={sessionDeck}>
+    <SessionDeckProvider boot={sessionDeckBoot}>
       <TransportControls stage={stage} />
     </SessionDeckProvider>
   );
@@ -34,7 +33,7 @@ const meta = {
 export default meta;
 
 export const Booting: StoryObj = {
-  render: () => <TransportControlsWith boot={() => new PromiseNotifier<SessionDeck>(new Promise(() => {}))} />,
+  render: () => <TransportControlsWith boot={() => new Promise<SessionDeck>(() => {})} />,
 };
 
 export const Stopped: StoryObj = {

@@ -10,14 +10,14 @@ import type { Stage } from './stage.ts';
 export function StageArea({ stage, store, className }: { stage: Stage; store: PatternStore; className?: string }) {
   const patterns = useSnapshot(store);
   const { pattern, loading } = useSnapshot(stage);
-  const boot = useSessionDeckBoot();
+  const [, bootError] = useSessionDeckBoot();
   const deck = useSessionDeck();
   const { live, source, error } = useSessionSnapshot();
   const showPending = usePendingIndicator(loading?.status === 'pending');
   const nameOf = (id: string) => patterns.find((p) => p.id === id)?.name ?? id;
   const message =
-    boot.status === 'rejected'
-      ? boot.error
+    bootError !== undefined
+      ? bootError.message
       : loading?.status === 'failed'
         ? `could not load ${nameOf(loading.id)}: ${loading.error}`
         : source === pattern.id

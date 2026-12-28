@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { createPatternLoad, type LoadPattern } from '../patterns/loadPattern.ts';
 import { PatternStore } from '../patterns/patternStore.ts';
 import { seedPatterns } from '../patterns/seed.ts';
-import { PromiseNotifier } from '../promiseNotifier.ts';
-import { bootedFakeDeck } from '../session/fakeSession.ts';
+import { bootedFakeDeck, failedBoot } from '../session/fakeSession.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
 import { Stage } from './stage.ts';
@@ -18,11 +17,11 @@ function StageAreaWith({
   loadPattern,
   loadNext = false,
 }: {
-  boot: () => PromiseNotifier<SessionDeck>;
+  boot: () => Promise<SessionDeck>;
   loadPattern?: LoadPattern;
   loadNext?: boolean;
 }) {
-  const [sessionDeck] = useState(boot);
+  const [sessionDeckBoot] = useState(boot);
   const [store] = useState(() => new PatternStore(seedPatterns));
   const [stage] = useState(() => {
     const created = new Stage(store, loadPattern ?? createPatternLoad(store, () => 0), seedPatterns[0].id);
@@ -30,7 +29,7 @@ function StageAreaWith({
     return created;
   });
   return (
-    <SessionDeckProvider sessionDeck={sessionDeck}>
+    <SessionDeckProvider boot={sessionDeckBoot}>
       <div className="flex h-screen">
         <StageArea className="min-w-0 flex-1" stage={stage} store={store} />
       </div>
@@ -57,11 +56,7 @@ export const PlayingAnother: StoryObj = {
 };
 
 export const BootFailed: StoryObj = {
-  render: () => (
-    <StageAreaWith
-      boot={() => new PromiseNotifier<SessionDeck>(Promise.reject(new Error('could not load sample map')))}
-    />
-  ),
+  render: () => <StageAreaWith boot={() => failedBoot('could not load sample map')} />,
 };
 
 export const LoadPending: StoryObj = {

@@ -1,4 +1,3 @@
-import { PromiseNotifier } from '../promiseNotifier.ts';
 import { InternalTransport } from '../transport/internalTransport.ts';
 import { Session, type Output, type ReplState, type Runtime } from './session.ts';
 import { SessionDeck } from './sessionDeck.ts';
@@ -52,5 +51,11 @@ export function bootedFakeDeck({
 }: { code?: string; source?: string; evaluating?: Promise<void> } = {}) {
   const deck = new SessionDeck(() => fakeSession({ evaluating }).session);
   if (code !== undefined) void deck.go(code, source);
-  return new PromiseNotifier(Promise.resolve(deck));
+  return Promise.resolve(deck);
+}
+
+export function failedBoot(message: string) {
+  const boot = Promise.reject<SessionDeck>(new Error(message));
+  boot.catch(() => {}); // observed later by SessionDeckProvider
+  return boot;
 }
