@@ -1,12 +1,12 @@
 import { sleep } from '../helpers/sleep.ts';
 import type { PatternStore, StoredPattern } from './patternStore.ts';
 
-export type LoadPattern = (id: string, signal: AbortSignal) => Promise<StoredPattern>;
+export type LoadPattern = (id: string) => Promise<StoredPattern>;
 
 export const createPatternLoad =
   (store: PatternStore, latency: () => number): LoadPattern =>
-  async (id, signal) => {
-    await sleep(latency(), signal);
+  async (id) => {
+    await sleep(latency());
     return store.get(id);
   };
 

@@ -56,7 +56,7 @@ export function Finder({
 }: {
   search: Search<PatternHit>;
   patterns: readonly StoredPattern[];
-  loadedId: string;
+  loadedId: string | undefined;
   onLoad: (id: string) => void;
 }) {
   const queryRef = useRef<FocusAreaHandle>(null);

@@ -8,7 +8,6 @@ import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
 import { SessionDeck } from './session/sessionDeck.ts';
 import { SessionDeckProvider } from './session/SessionDeckProvider.tsx';
-import { Stage } from './stage/stage.ts';
 import { getWebaudioClock } from './session/webaudioClock.ts';
 import { loadWebaudioOutput } from './session/webaudioOutput.ts';
 import { Studio } from './Studio.tsx';
@@ -22,13 +21,13 @@ async function loadSessionDeck() {
 
 const sessionDeckBoot = loadSessionDeck();
 const store = new PatternStore(seedPatterns);
-const stage = new Stage(store, createPatternLoad(store, randomLoadLatency), seedPatterns[0].id);
+const loadPattern = createPatternLoad(store, randomLoadLatency);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <SessionDeckProvider boot={sessionDeckBoot}>
-        <Studio store={store} stage={stage} />
+        <Studio store={store} loadPattern={loadPattern} />
       </SessionDeckProvider>
     </BrowserRouter>
   </StrictMode>,

@@ -1,33 +1,37 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPatternLoad, type LoadPattern } from '../patterns/loadPattern.ts';
 import { PatternStore } from '../patterns/patternStore.ts';
 import { seedPatterns } from '../patterns/seed.ts';
 import { bootedFakeDeck, failedBoot } from '../session/fakeSession.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
-import { Stage } from './stage.ts';
 import { StageArea } from './StageArea.tsx';
+import { useStage } from './useStage.ts';
 
 const stalledLoad: LoadPattern = () => new Promise(() => {});
 const failingLoad: LoadPattern = () => Promise.reject(new Error('pattern server offline'));
 
 function StageAreaWith({
   boot,
-  loadPattern,
-  loadNext = false,
+  nextLoad,
+  empty = false,
 }: {
   boot: () => Promise<SessionDeck>;
-  loadPattern?: LoadPattern;
-  loadNext?: boolean;
+  /** Once the first pattern is on stage, moves on to the next one through this load. */
+  nextLoad?: LoadPattern;
+  empty?: boolean;
 }) {
   const [sessionDeckBoot] = useState(boot);
   const [store] = useState(() => new PatternStore(seedPatterns));
-  const [stage] = useState(() => {
-    const created = new Stage(store, loadPattern ?? createPatternLoad(store, () => 0), seedPatterns[0].id);
-    if (loadNext) created.load(seedPatterns[1].id);
-    return created;
-  });
+  const [instantLoad] = useState(() => createPatternLoad(store, () => 0));
+  const [id, setId] = useState(empty ? undefined : seedPatterns[0].id);
+  const stage = useStage(store, nextLoad !== undefined && id === seedPatterns[1].id ? nextLoad : instantLoad, id);
+
+  useEffect(() => {
+    if (nextLoad !== undefined && stage.pattern !== undefined) setId(seedPatterns[1].id);
+  }, [nextLoad, stage.pattern]);
+
   return (
     <SessionDeckProvider boot={sessionDeckBoot}>
       <div className="flex h-screen">
@@ -47,6 +51,10 @@ export const Idle: StoryObj = {
   render: () => <StageAreaWith boot={() => bootedFakeDeck()} />,
 };
 
+export const NoPattern: StoryObj = {
+  render: () => <StageAreaWith boot={() => bootedFakeDeck()} empty />,
+};
+
 export const EvalError: StoryObj = {
   render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 'broken', source: seedPatterns[0].id })} />,
 };
@@ -60,9 +68,9 @@ export const BootFailed: StoryObj = {
 };
 
 export const LoadPending: StoryObj = {
-  render: () => <StageAreaWith boot={() => bootedFakeDeck()} loadPattern={stalledLoad} loadNext />,
+  render: () => <StageAreaWith boot={() => bootedFakeDeck()} nextLoad={stalledLoad} />,
 };
 
 export const LoadFailed: StoryObj = {
-  render: () => <StageAreaWith boot={() => bootedFakeDeck()} loadPattern={failingLoad} loadNext />,
+  render: () => <StageAreaWith boot={() => bootedFakeDeck()} nextLoad={failingLoad} />,
 };

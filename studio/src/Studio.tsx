@@ -1,19 +1,23 @@
 import { useMemo, useRef } from 'react';
+import { useMatch, useNavigate } from 'react-router';
 import { Finder } from './finder/Finder.tsx';
 import { createPatternSearch, randomLatency } from './finder/patternSearch.ts';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useWindowKeymap } from './interaction/keyboard.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
+import type { LoadPattern } from './patterns/loadPattern.ts';
 import type { PatternStore } from './patterns/patternStore.ts';
-import type { Stage } from './stage/stage.ts';
 import { StageArea } from './stage/StageArea.tsx';
+import { useStage } from './stage/useStage.ts';
 import { TransportControls } from './transport/TransportControls.tsx';
 import { useSnapshot } from './helpers/useSnapshot.ts';
 
-export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
+export function Studio({ store, loadPattern }: { store: PatternStore; loadPattern: LoadPattern }) {
   const patterns = useSnapshot(store);
-  const { pattern } = useSnapshot(stage);
+  const id = useMatch('/p/:id')?.params.id;
+  const navigate = useNavigate();
+  const stage = useStage(store, loadPattern, id);
   const stageRef = useRef<FocusAreaHandle>(null);
   const search = useMemo(() => createPatternSearch(patterns, randomLatency), [patterns]);
 
@@ -21,11 +25,14 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
     label: 'find',
     sidePaneClassName: 'w-2/5 border-l border-base-300',
     onClose: (reason) => {
-      if (reason) stage.load(reason.load);
+      if (reason && reason.load !== id) {
+        stage.save();
+        navigate(`/p/${reason.load}`);
+      }
       stageRef.current!.focus();
     },
     content: (close) => (
-      <Finder search={search} patterns={patterns} loadedId={pattern.id} onLoad={(id) => close({ load: id })} />
+      <Finder search={search} patterns={patterns} loadedId={stage.pattern?.id} onLoad={(id) => close({ load: id })} />
     ),
   });
 

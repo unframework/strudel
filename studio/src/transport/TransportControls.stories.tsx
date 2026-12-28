@@ -6,19 +6,14 @@ import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
 import { createPatternLoad } from '../patterns/loadPattern.ts';
 import { PatternStore } from '../patterns/patternStore.ts';
 import { seedPatterns } from '../patterns/seed.ts';
-import { Stage } from '../stage/stage.ts';
+import { useStage } from '../stage/useStage.ts';
 import { TransportControls } from './TransportControls.tsx';
 
 function TransportControlsWith({ boot }: { boot: () => Promise<SessionDeck> }) {
   const [sessionDeckBoot] = useState(boot);
-  const [stage] = useState(() => {
-    const store = new PatternStore(seedPatterns);
-    return new Stage(
-      store,
-      createPatternLoad(store, () => 0),
-      seedPatterns[0].id,
-    );
-  });
+  const [store] = useState(() => new PatternStore(seedPatterns));
+  const [loadPattern] = useState(() => createPatternLoad(store, () => 0));
+  const stage = useStage(store, loadPattern, seedPatterns[0].id);
   return (
     <SessionDeckProvider boot={sessionDeckBoot}>
       <TransportControls stage={stage} />

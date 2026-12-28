@@ -4,7 +4,7 @@ import { useWindowKeymap } from '../interaction/keyboard.tsx';
 import type { Session } from '../session/session.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { useSession, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
-import type { Stage } from '../stage/stage.ts';
+import type { StageState } from '../stage/useStage.ts';
 import { useSnapshot } from '../helpers/useSnapshot.ts';
 
 function CycleReadout({ getCycle }: { getCycle: () => number }) {
@@ -40,10 +40,9 @@ function TransportReadout({ session }: { session: Session }) {
 
 const buttonClass = 'btn btn-xs px-1 font-display text-xl font-normal uppercase';
 
-function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
+function DeckControls({ deck, stage }: { deck: SessionDeck; stage: StageState }) {
   const session = useSession();
   const { live, pending } = useSessionSnapshot();
-  const { loading } = useSnapshot(stage);
   const go = () => stage.submit(deck.go);
 
   useWindowKeymap({
@@ -54,7 +53,11 @@ function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
   return (
     <div className="flex items-center gap-4">
       <div className="flex gap-2">
-        <button className={clsx(buttonClass, 'btn-primary')} disabled={loading !== null} onClick={go}>
+        <button
+          className={clsx(buttonClass, 'btn-primary')}
+          disabled={stage.pattern === undefined || stage.loading !== null}
+          onClick={go}
+        >
           [go]
         </button>
         <button className={clsx(buttonClass, 'btn-ghost')} onClick={deck.stop}>
@@ -68,7 +71,7 @@ function DeckControls({ deck, stage }: { deck: SessionDeck; stage: Stage }) {
   );
 }
 
-export function TransportControls({ stage }: { stage: Stage }) {
+export function TransportControls({ stage }: { stage: StageState }) {
   const [deck, bootError] = useSessionDeckBoot();
 
   if (bootError !== undefined) return null;
