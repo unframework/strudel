@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
 import { keyName } from '../useKeymap.ts';
 import { useSnapshot } from '../useSnapshot.ts';
@@ -11,17 +11,17 @@ export function Combobox<Hit extends { id: string }>({
   placeholder,
   emptyText,
   renderHit,
+  onSelected,
   onPick,
   onAccept,
-  children,
 }: {
   search: Search<Hit>;
   placeholder: string;
   emptyText: (query: string) => string;
   renderHit: (hit: Hit) => ReactNode;
+  onSelected: (id: string | undefined) => void;
   onPick: (hit: Hit) => void;
   onAccept: (hit: Hit) => void;
-  children: (box: ReactNode, active: Hit | undefined) => ReactNode;
 }) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +47,10 @@ export function Combobox<Hit extends { id: string }>({
     return () => tracker.cancel();
   }, [tracker, search, query]);
 
+  useLayoutEffect(() => {
+    onSelected(active?.id);
+  }, [onSelected, active?.id]);
+
   useAutoFocus(inputRef, (input) => input.select());
 
   useEffect(() => {
@@ -70,7 +74,7 @@ export function Combobox<Hit extends { id: string }>({
     }
   };
 
-  const box = (
+  return (
     <div className="focus-region flex h-1/3 shrink-0 flex-col border-b border-base-300">
       <div className="relative border-b border-base-300 bg-base-100">
         <input
@@ -137,6 +141,4 @@ export function Combobox<Hit extends { id: string }>({
       </ul>
     </div>
   );
-
-  return children(box, active);
 }

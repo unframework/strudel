@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { CodeView } from '../editor/CodeView.tsx';
 import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { SubmitArea } from '../interaction/keyAreas.tsx';
@@ -62,44 +62,42 @@ export function Finder({
 }) {
   const queryRef = useRef<FocusAreaHandle>(null);
   const previewRef = useRef<FocusAreaHandle>(null);
+  const [selectedId, setSelectedId] = useState<string>();
 
   return (
-    <Combobox
-      search={search}
-      placeholder="find pattern"
-      emptyText={(query) => (query === '' ? 'no patterns yet' : 'no patterns match')}
-      renderHit={(hit) => (
-        <>
-          <span className="flex-1 truncate">
-            <HighlightedName name={hit.name} indices={hit.indices} />
-          </span>
-          {hit.id === loadedId && <span className="text-secondary">active</span>}
-        </>
-      )}
-      onPick={() => previewRef.current!.focus()}
-      onAccept={(hit) => onLoad(hit.id)}
-    >
-      {(box, active) => (
-        <SubmitArea onSubmit={() => active !== undefined && onLoad(active.id)}>
-          <div className="flex h-full flex-col">
-            <FocusArea ref={queryRef} autoFocus>
-              {box}
-            </FocusArea>
-            {active !== undefined && (
-              <FocusArea ref={previewRef} onDismiss={() => queryRef.current!.focus()}>
-                <PatternPreview
-                  pattern={patterns.find((pattern) => pattern.id === active.id)}
-                  onHeaderPress={() => previewRef.current!.focus()}
-                  onLoad={() => onLoad(active.id)}
-                />
-              </FocusArea>
+    <SubmitArea onSubmit={() => selectedId !== undefined && onLoad(selectedId)}>
+      <div className="flex h-full flex-col">
+        <FocusArea ref={queryRef} autoFocus>
+          <Combobox
+            search={search}
+            placeholder="find pattern"
+            emptyText={(query) => (query === '' ? 'no patterns yet' : 'no patterns match')}
+            renderHit={(hit) => (
+              <>
+                <span className="flex-1 truncate">
+                  <HighlightedName name={hit.name} indices={hit.indices} />
+                </span>
+                {hit.id === loadedId && <span className="text-secondary">active</span>}
+              </>
             )}
-            <footer className="mt-auto border-t border-base-300 bg-base-200 px-2 text-xs text-secondary">
-              enter: view code · mod-enter: load
-            </footer>
-          </div>
-        </SubmitArea>
-      )}
-    </Combobox>
+            onSelected={setSelectedId}
+            onPick={() => previewRef.current!.focus()}
+            onAccept={(hit) => onLoad(hit.id)}
+          />
+        </FocusArea>
+        {selectedId !== undefined && (
+          <FocusArea ref={previewRef} onDismiss={() => queryRef.current!.focus()}>
+            <PatternPreview
+              pattern={patterns.find((pattern) => pattern.id === selectedId)}
+              onHeaderPress={() => previewRef.current!.focus()}
+              onLoad={() => onLoad(selectedId)}
+            />
+          </FocusArea>
+        )}
+        <footer className="mt-auto border-t border-base-300 bg-base-200 px-2 text-xs text-secondary">
+          enter: view code · mod-enter: load
+        </footer>
+      </div>
+    </SubmitArea>
   );
 }
