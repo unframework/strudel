@@ -2,9 +2,11 @@ import clsx from 'clsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
 import { useKeyScope } from '../interaction/keyboard.tsx';
-import { useSnapshot } from '../helpers/useSnapshot.ts';
-import { SearchTracker, type Search } from './searchTracker.ts';
+import { useAsync } from '../helpers/async.ts';
+import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
 import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
+
+export type Search<Hit> = (query: string) => Promise<readonly Hit[]>;
 
 export function Combobox<Hit extends { id: string }>({
   search,
@@ -28,8 +30,9 @@ export function Combobox<Hit extends { id: string }>({
   const activeRef = useRef<HTMLLIElement>(null);
   const [query, setQuery] = useState('');
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const [tracker] = useState(() => new SearchTracker<Hit>());
-  const { results, pending, error } = useSnapshot(tracker);
+  const searching = useAsync(async () => ({ query, hits: await search(query) }), [search, query]);
+  const [, error, pending] = searching;
+  const results = useLastAsyncValue(searching);
   const [seenResults, setSeenResults] = useState(results);
   const showPending = usePendingIndicator(pending);
 
@@ -41,11 +44,6 @@ export function Combobox<Hit extends { id: string }>({
   const hits = results?.hits ?? [];
   const active = hits.find((hit) => hit.id === pickedId) ?? hits[0];
   const optionId = (id: string) => `${listId}-${id}`;
-
-  useEffect(() => {
-    tracker.run(search, query);
-    return () => tracker.cancel();
-  }, [tracker, search, query]);
 
   useLayoutEffect(() => {
     onSelected(active?.id);
@@ -97,11 +95,11 @@ export function Combobox<Hit extends { id: string }>({
             …
           </span>
         ) : (
-          error !== null && (
+          error !== undefined && (
             <span
               role="img"
-              aria-label={error}
-              title={error}
+              aria-label={error.message}
+              title={error.message}
               className="absolute inset-y-0 right-2 flex items-center font-bold text-error"
             >
               !

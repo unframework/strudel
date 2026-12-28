@@ -5,9 +5,8 @@ import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { SubmitArea } from '../interaction/keyboard.tsx';
 import { paneButtonClass } from '../pane/SidePane.tsx';
 import type { StoredPattern } from '../patterns/patternStore.ts';
-import { Combobox } from './Combobox.tsx';
+import { Combobox, type Search } from './Combobox.tsx';
 import type { PatternHit } from './patternSearch.ts';
-import type { Search } from './searchTracker.ts';
 
 function HighlightedName({ name, indices }: { name: string; indices: number[] }) {
   return [...name].map((char, i) => (

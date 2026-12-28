@@ -17,8 +17,8 @@ function FinderWith({
   const search = useMemo(() => {
     const searchPatterns = createPatternSearch(patterns, () => latencyMs);
     return failsWhenTyped
-      ? async (query: string, signal: AbortSignal) => {
-          const hits = await searchPatterns(query, signal);
+      ? async (query: string) => {
+          const hits = await searchPatterns(query);
           if (query !== '') throw new Error('pattern index unavailable');
           return hits;
         }
