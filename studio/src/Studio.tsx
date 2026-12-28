@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import type { Focusable } from './editor/focusable.ts';
 import { Finder } from './finder/Finder.tsx';
+import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
 import type { PatternStore } from './patterns/patternStore.ts';
@@ -13,14 +13,14 @@ import { useSnapshot } from './useSnapshot.ts';
 export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) {
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
-  const editorRef = useRef<Focusable>(null);
+  const stageRef = useRef<FocusAreaHandle>(null);
 
   const finderPane = useResponsivePane<{ load: string }>({
     label: 'find',
     sidePaneClassName: 'w-2/5 border-l border-base-300',
     onClose: (reason) => {
       if (reason) stage.load(reason.load);
-      editorRef.current!.focus();
+      stageRef.current!.focus();
     },
     content: (close) => <Finder patterns={patterns} loadedId={pattern.id} onLoad={(id) => close({ load: id })} />,
   });
@@ -41,7 +41,9 @@ export function Studio({ store, stage }: { store: PatternStore; stage: Stage }) 
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <StageArea className="min-w-0 flex-1" editorRef={editorRef} stage={stage} store={store} />
+        <FocusArea ref={stageRef} autoFocus>
+          <StageArea className="min-w-0 flex-1" stage={stage} store={store} />
+        </FocusArea>
         {finderPane.node}
       </div>
     </div>

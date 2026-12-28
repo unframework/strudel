@@ -1,5 +1,5 @@
-import { cloneElement, useRef, type ReactElement, type ReactNode, type Ref } from 'react';
-import type { Focusable } from '../editor/focusable.ts';
+import { useRef, type ReactNode } from 'react';
+import type { FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { useOverlayIntent } from '../interaction/overlayIntent.ts';
 import { useMediaQuery } from '../useMediaQuery.ts';
 import { BottomSheet } from './BottomSheet.tsx';
@@ -26,24 +26,23 @@ export function useResponsivePane<R = never>({
   /** Places the wide side pane in the parent layout; the narrow sheet is a fixed overlay. */
   sidePaneClassName?: string;
   onClose: (reason: R | undefined) => void;
-  content: (close: (reason?: R) => void) => ReactElement<{ ref?: Ref<Focusable> }>;
+  content: (close: (reason?: R) => void) => ReactNode;
 }): ResponsivePane {
   const wide = useMediaQuery('(min-width: 48rem)');
   const sheet = useOverlayIntent<R>({ onClose });
-  const paneRef = useRef<HTMLElement>(null);
-  const focusRef = useRef<Focusable>(null);
+  const paneRef = useRef<FocusAreaHandle>(null);
 
   const handleClose = (reason?: R) => (wide ? onClose(reason) : sheet.close(reason));
 
   const toggle = () => {
     if (wide) {
-      if (paneRef.current!.contains(document.activeElement)) handleClose();
-      else focusRef.current!.focus();
+      if (paneRef.current!.hasFocus()) handleClose();
+      else paneRef.current!.focus();
     } else if (sheet.isOpen) sheet.close();
     else sheet.show();
   };
 
-  const children = cloneElement(content(handleClose), { ref: focusRef });
+  const children = content(handleClose);
 
   const node = wide ? (
     <SidePane ref={paneRef} className={sidePaneClassName} label={label} onDismiss={handleClose}>

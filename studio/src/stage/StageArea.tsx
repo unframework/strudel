@@ -1,24 +1,12 @@
 import clsx from 'clsx';
-import type { Ref } from 'react';
 import { CodeEditor } from '../editor/CodeEditor.tsx';
-import type { Focusable } from '../editor/focusable.ts';
 import { SubmitArea } from '../interaction/keyAreas.tsx';
 import type { PatternStore } from '../patterns/patternStore.ts';
 import { useSessionDeck, useSessionDeckBoot, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
 import { useSnapshot } from '../useSnapshot.ts';
 import type { Stage } from './stage.ts';
 
-export function StageArea({
-  stage,
-  store,
-  editorRef,
-  className,
-}: {
-  stage: Stage;
-  store: PatternStore;
-  editorRef?: Ref<Focusable>;
-  className?: string;
-}) {
+export function StageArea({ stage, store, className }: { stage: Stage; store: PatternStore; className?: string }) {
   const patterns = useSnapshot(store);
   const pattern = useSnapshot(stage);
   const boot = useSessionDeckBoot();
@@ -33,7 +21,7 @@ export function StageArea({
     <SubmitArea onSubmit={go}>
       <main className={clsx('flex flex-col', className)}>
         <div className="focus-region min-h-0 flex-1">
-          <CodeEditor key={pattern.id} ref={editorRef} initialCode={pattern.code} onChange={stage.edit} />
+          <CodeEditor key={pattern.id} initialCode={pattern.code} onChange={stage.edit} />
         </div>
         {playing !== undefined && (
           <div role="status" className="bg-warning px-2 text-xs text-warning-content">

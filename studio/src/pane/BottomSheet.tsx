@@ -8,7 +8,7 @@ import {
   useRole,
 } from '@floating-ui/react';
 import type { ReactNode } from 'react';
-import { DismissArea } from '../interaction/keyAreas.tsx';
+import { FocusArea } from '../interaction/focusArea.tsx';
 import { paneButtonClass } from './SidePane.tsx';
 
 export function BottomSheet({
@@ -38,8 +38,8 @@ export function BottomSheet({
   return (
     <FloatingPortal>
       <FloatingOverlay lockScroll className="z-30 flex flex-col justify-end bg-black/40">
-        <DismissArea onDismiss={onDismiss}>
-          <FloatingFocusManager context={context} modal visuallyHiddenDismiss>
+        <FocusArea autoFocus onDismiss={onDismiss}>
+          <FloatingFocusManager context={context} modal initialFocus={-1} visuallyHiddenDismiss>
             <div
               ref={refs.setFloating}
               aria-label={label}
@@ -48,7 +48,7 @@ export function BottomSheet({
             >
               <header className="flex items-center border-b border-base-300 bg-base-200 px-2">
                 <span className="flex-1 font-display text-xl uppercase">{label}</span>
-                {/* keyboard dismisses with Esc; keeps initial focus on the content */}
+                {/* keyboard dismisses with Esc; kept out of the tab order */}
                 <button className={paneButtonClass} tabIndex={-1} onClick={() => onDismiss()}>
                   [close]
                 </button>
@@ -56,7 +56,7 @@ export function BottomSheet({
               <div className="min-h-0 flex-1">{children}</div>
             </div>
           </FloatingFocusManager>
-        </DismissArea>
+        </FocusArea>
       </FloatingOverlay>
     </FloatingPortal>
   );
