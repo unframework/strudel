@@ -5,7 +5,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { PatternStore, StoredPattern } from '../patterns/patternStore.ts';
 import { PatternStoreProvider } from '../patterns/PatternStoreProvider.tsx';
-import { useStage } from './useStage.ts';
+import { useStage, type StageState } from './useStage.ts';
 
 afterEach(cleanup);
 
@@ -30,37 +30,31 @@ function renderStage(initialId: string | undefined) {
   return { patterns, loads, ...hook };
 }
 
-const submitted = (stage: ReturnType<typeof useStage>) => {
-  let submission: [string, string] | null = null;
-  stage.submit((code, source) => (submission = [code, source]));
-  return submission;
-};
+const current = (stage: StageState) => (stage.status === 'ready' ? [stage.getCurrentCode(), stage.id] : null);
 
 test('stages nothing without a wanted pattern', () => {
   const { result, loads } = renderStage(undefined);
   assert.equal(result.current.pattern, undefined);
-  assert.equal(result.current.loading, null);
+  assert.equal(result.current.status, 'empty');
   assert.equal(loads.length, 0);
-  assert.equal(submitted(result.current), null);
 });
 
-test('holds back submits until the first pattern arrives', async () => {
+test('is ready once the first pattern arrives', async () => {
   const { result, loads } = renderStage('a');
-  assert.deepEqual(result.current.loading, { id: 'a', error: undefined });
-  assert.equal(submitted(result.current), null);
+  assert.equal(result.current.status, 'loading');
+  assert.equal(current(result.current), null);
 
   await act(async () => loads[0].resolve());
   assert.equal(result.current.pattern?.name, 'kick');
-  assert.equal(result.current.loading, null);
-  assert.deepEqual(submitted(result.current), ['s("bd")', 'a']);
+  assert.deepEqual(current(result.current), ['s("bd")', 'a']);
 });
 
-test('submits edits without saving them', async () => {
+test('reads edits as the current code without saving them', async () => {
   const { result, loads, patterns } = renderStage('a');
   await act(async () => loads[0].resolve());
 
   result.current.edit('s("bd*2")');
-  assert.deepEqual(submitted(result.current), ['s("bd*2")', 'a']);
+  assert.deepEqual(current(result.current), ['s("bd*2")', 'a']);
   assert.equal(patterns.get('a')!.code, 's("bd")');
 
   await act(async () => result.current.save());
@@ -69,13 +63,12 @@ test('submits edits without saving them', async () => {
 
 test('keeps its callbacks across renders', async () => {
   const { result, loads, rerender } = renderStage('a');
-  const { edit, save, submit } = result.current;
+  const { edit, save } = result.current;
   await act(async () => loads[0].resolve());
   rerender({ id: 'b' });
 
   assert.equal(result.current.edit, edit);
   assert.equal(result.current.save, save);
-  assert.equal(result.current.submit, submit);
 });
 
 test('keeps the previous pattern on stage while the next one is pending', async () => {
@@ -85,12 +78,12 @@ test('keeps the previous pattern on stage while the next one is pending', async 
 
   rerender({ id: 'b' });
   assert.equal(result.current.pattern?.id, 'a');
-  assert.deepEqual(result.current.loading, { id: 'b', error: undefined });
-  assert.equal(submitted(result.current), null);
+  assert.equal(result.current.status, 'loading');
+  assert.equal(current(result.current), null);
 
   await act(async () => loads[1].resolve());
   assert.equal(result.current.pattern?.name, 'bass');
-  assert.deepEqual(submitted(result.current), ['note("c2")', 'b']);
+  assert.deepEqual(current(result.current), ['note("c2")', 'b']);
 });
 
 test('keeps the previous pattern on stage and reports the error when a load fails', async () => {
@@ -100,9 +93,9 @@ test('keeps the previous pattern on stage and reports the error when a load fail
   rerender({ id: 'b' });
   await act(async () => loads[1].reject(new Error('offline')));
   assert.equal(result.current.pattern?.id, 'a');
-  assert.equal(result.current.loading?.id, 'b');
-  assert.equal(result.current.loading?.error?.message, 'offline');
-  assert.equal(submitted(result.current), null);
+  assert.equal(result.current.status, 'failed');
+  assert.equal(result.current.status === 'failed' && result.current.error.message, 'offline');
+  assert.equal(current(result.current), null);
 });
 
 test('ignores a superseded load', async () => {
@@ -113,6 +106,5 @@ test('ignores a superseded load', async () => {
   rerender({ id: 'a' });
   await act(async () => loads[2].resolve());
   await act(async () => loads[1].resolve());
-  assert.equal(result.current.pattern?.id, 'a');
-  assert.equal(result.current.loading, null);
+  assert.deepEqual(current(result.current), ['s("bd")', 'a']);
 });

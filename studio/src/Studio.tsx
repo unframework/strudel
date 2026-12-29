@@ -5,6 +5,7 @@ import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useWindowKeymap } from './interaction/keyboard.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
+import { useDeck } from './session/SessionDeckProvider.tsx';
 import { StageArea } from './stage/StageArea.tsx';
 import { StatusFooter } from './stage/StatusFooter.tsx';
 import { useStage } from './stage/useStage.ts';
@@ -29,15 +30,23 @@ export function Studio() {
     content: (close) => <Finder loadedId={stage.pattern?.id} onLoad={(id) => close({ load: id })} />,
   });
 
+  const deck = useDeck();
+  const onGo =
+    deck.isReady && stage.status === 'ready' ? () => void deck.play(stage.getCurrentCode(), stage.id) : undefined;
+
   useWindowKeymap({
     'Mod-p': finderPane.toggle,
+    'Mod-enter': () => onGo?.(),
+    'Mod-.': () => {
+      if (deck.isReady) deck.stop();
+    },
   });
 
   return (
     <div className="flex h-full flex-col bg-base-100 text-base-content">
       <header className="flex items-center gap-4 border-b border-base-300 bg-base-200 px-2 py-1">
         <span className="font-display text-2xl leading-none">studio</span>
-        <TransportControls stage={stage} />
+        <TransportControls onGo={onGo} />
         <div className="ml-auto flex gap-2">
           <button className={paneButtonClass} onClick={finderPane.toggle}>
             [find]

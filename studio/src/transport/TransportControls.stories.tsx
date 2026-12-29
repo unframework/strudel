@@ -2,27 +2,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { bootedFakeDeck } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
-import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
-import { createMockPatternStore } from '../patterns/patternStore.ts';
-import { PatternStoreProvider } from '../patterns/PatternStoreProvider.tsx';
-import { seedPatterns } from '../patterns/seed.ts';
-import { useStage } from '../stage/useStage.ts';
+import { SessionDeckProvider, useDeck } from '../session/SessionDeckProvider.tsx';
 import { TransportControls } from './TransportControls.tsx';
 
-function StagedTransportControls() {
-  const stage = useStage(seedPatterns[0].id);
-  return <TransportControls stage={stage} />;
+function DeckTransportControls() {
+  const { isReady, play } = useDeck();
+  return <TransportControls onGo={isReady ? () => void play('s("bd")', 'p1') : undefined} />;
 }
 
 function TransportControlsWith({ boot }: { boot: () => Promise<SessionDeck> }) {
   const [sessionDeckBoot] = useState(boot);
-  const [store] = useState(() => createMockPatternStore(seedPatterns, () => 0));
   return (
-    <PatternStoreProvider store={store}>
-      <SessionDeckProvider boot={sessionDeckBoot}>
-        <StagedTransportControls />
-      </SessionDeckProvider>
-    </PatternStoreProvider>
+    <SessionDeckProvider boot={sessionDeckBoot}>
+      <DeckTransportControls />
+    </SessionDeckProvider>
   );
 }
 

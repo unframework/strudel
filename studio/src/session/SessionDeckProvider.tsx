@@ -1,30 +1,63 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { useAsync, type AsyncState } from '../helpers/async.ts';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { useAsync } from '../helpers/async.ts';
 import { useOptionalSnapshot } from '../helpers/useSnapshot.ts';
-import type { Session, SessionSnapshot } from './session.ts';
+import type { InternalTransport } from '../transport/internalTransport.ts';
+import type { SessionSnapshot } from './session.ts';
 import type { SessionDeck } from './sessionDeck.ts';
 
-const SessionDeckBoot = createContext<AsyncState<SessionDeck> | null>(null);
+export interface Deck {
+  isReady: boolean;
+  bootError: Error | undefined;
+  /** Throws until the deck has booted. */
+  play: (code: string, source: string) => Promise<void>;
+  /** Throws until the deck has booted. */
+  stop: () => void;
+}
+
+export interface SessionState extends SessionSnapshot {
+  transport: InternalTransport | null;
+}
+
+const DeckContext = createContext<{ deck: Deck; sessionDeck: SessionDeck | null } | null>(null);
 
 const noSession: SessionSnapshot = { live: false, pending: false, source: null, error: null };
 
-export function useSessionDeckBoot(): AsyncState<SessionDeck> {
-  const boot = useContext(SessionDeckBoot);
-  if (boot === null) throw new Error('no SessionDeckProvider');
-  return boot;
+function useDeckContext() {
+  const context = useContext(DeckContext);
+  if (context === null) throw new Error('no SessionDeckProvider');
+  return context;
 }
 
-export const useSessionDeck = (): SessionDeck | null => useSessionDeckBoot()[0] ?? null;
+export const useDeck = (): Deck => useDeckContext().deck;
 
-export const useSession = (): Session | null => useOptionalSnapshot(useSessionDeck(), null);
+export function useSessionState(): SessionState {
+  const session = useOptionalSnapshot(useDeckContext().sessionDeck, null);
+  const snapshot = useOptionalSnapshot(session, noSession);
+  return useMemo(() => ({ ...snapshot, transport: session?.transport ?? null }), [snapshot, session]);
+}
 
-export const useSessionSnapshot = (): SessionSnapshot => useOptionalSnapshot(useSession(), noSession);
+function booted(sessionDeck: SessionDeck | undefined): SessionDeck {
+  if (sessionDeck === undefined) throw new Error('session deck has not booted');
+  return sessionDeck;
+}
 
 export function SessionDeckProvider({ boot, children }: { boot: Promise<SessionDeck>; children: ReactNode }) {
-  const state = useAsync(() => boot, [boot]);
-  const [deck] = state;
+  const [sessionDeck, bootError] = useAsync(() => boot, [boot]);
 
-  useEffect(() => () => deck?.stop(), [deck]);
+  useEffect(() => () => sessionDeck?.stop(), [sessionDeck]);
 
-  return <SessionDeckBoot value={state}>{children}</SessionDeckBoot>;
+  const context = useMemo(
+    () => ({
+      deck: {
+        isReady: sessionDeck !== undefined,
+        bootError,
+        play: (code: string, source: string) => booted(sessionDeck).go(code, source),
+        stop: () => booted(sessionDeck).stop(),
+      },
+      sessionDeck: sessionDeck ?? null,
+    }),
+    [sessionDeck, bootError],
+  );
+
+  return <DeckContext value={context}>{children}</DeckContext>;
 }
