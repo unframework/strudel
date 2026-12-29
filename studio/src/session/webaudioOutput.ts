@@ -1,6 +1,8 @@
 import { evalScope } from '@strudel/core';
 import {
   aliasBank,
+  getMasterAnalyser,
+  getMasterAnalyserData,
   initAudio,
   registerSynthSounds,
   registerZZFXSounds,
@@ -13,6 +15,14 @@ import { getWebaudioClock } from './webaudioClock.ts';
 const doughSamples = 'https://raw.githubusercontent.com/felixroos/dough-samples/main';
 const uzuDrumkit = 'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main';
 const todepondSamples = 'https://raw.githubusercontent.com/todepond/samples/main';
+
+function readLevel() {
+  getMasterAnalyser();
+  const samples = getMasterAnalyserData();
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.sqrt(sum / samples.length);
+}
 
 let outputPromise: Promise<Output> | undefined;
 
@@ -36,6 +46,7 @@ async function load(): Promise<Output> {
   return {
     onSchedule: webaudioOutput,
     activate: clock.activate,
+    readLevel,
   };
 }
 

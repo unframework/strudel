@@ -27,6 +27,8 @@ declare module '@strudel/webaudio' {
   export function registerZZFXSounds(): Promise<void>;
   export function samples(url: string): Promise<void>;
   export function aliasBank(url: string): Promise<void>;
+  export function getMasterAnalyser(): AnalyserNode;
+  export function getMasterAnalyserData(): Float32Array;
 }
 
 declare module '@strudel/mini';

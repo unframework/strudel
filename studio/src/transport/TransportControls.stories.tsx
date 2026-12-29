@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { bootedFakeDeck } from '../session/fakeSession.ts';
+import { bootedFakeDeck, failedBoot } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider, useDeck } from '../session/SessionDeckProvider.tsx';
 import { TransportControls } from './TransportControls.tsx';
@@ -27,6 +27,10 @@ export default meta;
 
 export const Booting: StoryObj = {
   render: () => <TransportControlsWith boot={() => new Promise<SessionDeck>(() => {})} />,
+};
+
+export const BootFailed: StoryObj = {
+  render: () => <TransportControlsWith boot={() => failedBoot('could not load sample map')} />,
 };
 
 export const Stopped: StoryObj = {

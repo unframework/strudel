@@ -15,7 +15,7 @@ import './index.css';
 
 async function loadSessionDeck() {
   const [runtime, output] = await Promise.all([loadRuntime(), loadWebaudioOutput()]);
-  return new SessionDeck(() => new Session(runtime, new InternalTransport(getWebaudioClock()), output));
+  return new SessionDeck(output, (output) => new Session(runtime, new InternalTransport(getWebaudioClock()), output));
 }
 
 const sessionDeckBoot = loadSessionDeck();

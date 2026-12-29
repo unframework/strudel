@@ -39,7 +39,7 @@ export const Live: StoryObj = {
   render: () => {
     liveBoot ??= Promise.all([loadRuntime(), loadWebaudioOutput()]).then(
       ([runtime, output]) =>
-        new SessionDeck(() => new Session(runtime, new InternalTransport(getWebaudioClock()), output)),
+        new SessionDeck(output, (output) => new Session(runtime, new InternalTransport(getWebaudioClock()), output)),
     );
     return <StudioWith boot={liveBoot} />;
   },

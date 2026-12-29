@@ -20,6 +20,7 @@ export interface Clock {
 export interface Output {
   onSchedule: (hap: unknown, time: number, cps: number) => void;
   activate(): void;
+  readLevel(): number;
 }
 
 export interface Runtime {

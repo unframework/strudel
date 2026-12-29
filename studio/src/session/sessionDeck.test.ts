@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fakeSession } from './fakeSession.ts';
+import { fakeSession, silentOutput } from './fakeSession.ts';
 import { SessionDeck } from './sessionDeck.ts';
 
 function fakeDeck() {
   let created = 0;
-  const deck = new SessionDeck(() => {
+  const deck = new SessionDeck(silentOutput, () => {
     created++;
     return fakeSession().session;
   });

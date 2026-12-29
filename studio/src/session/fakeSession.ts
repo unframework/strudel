@@ -8,14 +8,16 @@ export function deferred() {
   return { promise, resolve };
 }
 
-export function fakeSession({ evaluating = Promise.resolve() }: { evaluating?: Promise<void> } = {}) {
+export const silentOutput: Output = { onSchedule: () => {}, activate: () => {}, readLevel: () => 0 };
+
+export function fakeSession({
+  evaluating = Promise.resolve(),
+  output,
+}: { evaluating?: Promise<void>; output?: Output } = {}) {
   const calls: string[] = [];
   let push: (state: ReplState) => void = () => {};
 
-  const output: Output = {
-    onSchedule: () => {},
-    activate: () => calls.push('activate'),
-  };
+  output ??= { ...silentOutput, activate: () => calls.push('activate') };
 
   const runtime: Runtime = {
     createRepl(_transport, _output, onUpdateState) {
@@ -49,7 +51,11 @@ export function bootedFakeDeck({
   source = 'p1',
   evaluating,
 }: { code?: string; source?: string; evaluating?: Promise<void> } = {}) {
-  const deck = new SessionDeck(() => fakeSession({ evaluating }).session);
+  const output: Output = {
+    ...silentOutput,
+    readLevel: () => (deck.getSnapshot()?.getSnapshot().live ? 0.15 + 0.1 * Math.sin(performance.now() / 120) : 0),
+  };
+  const deck = new SessionDeck(output, (output) => fakeSession({ evaluating, output }).session);
   if (code !== undefined) void deck.go(code, source);
   return Promise.resolve(deck);
 }

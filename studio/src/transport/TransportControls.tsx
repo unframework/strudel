@@ -1,47 +1,24 @@
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
-import { useSnapshot } from '../helpers/useSnapshot.ts';
+import { useOptionalSnapshot } from '../helpers/useSnapshot.ts';
 import { useDeck, useSessionState } from '../session/SessionDeckProvider.tsx';
-import type { InternalTransport } from './internalTransport.ts';
+import { BeatDisplay } from './BeatDisplay.tsx';
+import { LevelMeter } from './LevelMeter.tsx';
 
-function CycleReadout({ getCycle }: { getCycle: () => number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    let frame = 0;
-    const render = () => {
-      ref.current!.textContent = getCycle().toFixed(1);
-      frame = requestAnimationFrame(render);
-    };
-    render();
-    return () => cancelAnimationFrame(frame);
-  }, [getCycle]);
+function BpmReadout() {
+  const { live, transport } = useSessionState();
+  const { cps } = useOptionalSnapshot(live ? transport : null, { cps: null });
 
   return (
-    <span>
-      cycle <span ref={ref} className="tabular-nums" />
+    <span className={clsx('tabular-nums', cps === null && 'text-base-content/40')}>
+      <span className="inline-block w-[3ch] text-right">{cps === null ? '---' : Math.round(cps * 240)}</span> bpm
     </span>
-  );
-}
-
-function TransportReadout({ transport }: { transport: InternalTransport }) {
-  const { cps } = useSnapshot(transport);
-
-  return (
-    <>
-      <span>{cps * 60} cpm</span>
-      <CycleReadout getCycle={transport.currentCycle} />
-    </>
   );
 }
 
 const buttonClass = 'btn btn-xs px-1 font-display text-xl font-normal uppercase';
 
 export function TransportControls({ onGo }: { onGo: (() => void) | undefined }) {
-  const { isReady, bootError, stop } = useDeck();
-  const { live, pending, transport } = useSessionState();
-
-  if (bootError !== undefined) return null;
+  const { isReady, stop } = useDeck();
 
   return (
     <div className="flex items-center gap-4">
@@ -53,13 +30,9 @@ export function TransportControls({ onGo }: { onGo: (() => void) | undefined }) 
           [stop]
         </button>
       </div>
-      {isReady ? (
-        <span className={clsx(live ? 'text-base-content' : 'text-secondary')}>{live ? '● playing' : '○ stopped'}</span>
-      ) : (
-        <span className="animate-pulse text-secondary">○ loading…</span>
-      )}
-      {pending && <span className="animate-pulse text-secondary">eval…</span>}
-      {transport !== null && live && <TransportReadout transport={transport} />}
+      <BeatDisplay />
+      <BpmReadout />
+      <LevelMeter />
     </div>
   );
 }
