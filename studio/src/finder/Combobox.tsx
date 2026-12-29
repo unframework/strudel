@@ -4,7 +4,6 @@ import { useAutoFocus } from '../interaction/focusArea.tsx';
 import { useKeyScope } from '../interaction/keyboard.tsx';
 import type { DebouncedInput } from '../interaction/useDebouncedInput.ts';
 import type { ListSelector } from '../interaction/useListSelector.ts';
-import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
 
 export type Search<Item> = (query: string) => Promise<readonly Item[]>;
 
@@ -38,7 +37,6 @@ export function Combobox<Item extends { id: string }>({
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<HTMLLIElement>(null);
-  const showPending = usePendingIndicator(pending);
   const { selected } = selector;
   const optionId = (id: string) => `${listId}-${id}`;
 
@@ -49,7 +47,7 @@ export function Combobox<Item extends { id: string }>({
   }, [selected?.id]);
 
   const onKeyDown = useKeyScope(
-    pending || selected === undefined
+    selected === undefined
       ? {}
       : { arrowdown: () => selector.step(1), arrowup: () => selector.step(-1), enter: onNext },
   );
@@ -69,7 +67,7 @@ export function Combobox<Item extends { id: string }>({
           {...inputProps}
           onKeyDown={onKeyDown}
         />
-        {showPending ? (
+        {pending ? (
           <span
             aria-hidden
             className="pointer-events-none absolute inset-y-0 right-2 flex animate-pulse items-center text-secondary"
@@ -93,7 +91,7 @@ export function Combobox<Item extends { id: string }>({
         id={listId}
         role="listbox"
         aria-busy={pending}
-        className={clsx('min-h-0 flex-1 overflow-y-auto py-1', showPending && 'opacity-50')}
+        className={clsx('min-h-0 flex-1 overflow-y-auto py-1', pending && 'opacity-50')}
         onMouseDown={(event) => {
           event.preventDefault();
           if ((event.target as Element).closest('[role=option]') === null) inputRef.current!.focus();
@@ -111,7 +109,6 @@ export function Combobox<Item extends { id: string }>({
               item === selected ? 'bg-base-content/25' : 'hover:bg-base-300',
             )}
             onClick={() => {
-              if (pending) return;
               selector.select(item.id);
               onNext();
             }}

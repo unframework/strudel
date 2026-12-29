@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { test, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { useAction, useAsync, type Action, type AsyncState } from './async.ts';
+import { useAction, useAsync, useDebouncedAsync, type Action, type AsyncState } from './async.ts';
 
 afterEach(cleanup);
 
@@ -201,4 +201,105 @@ test('useAction ignores a settle after unmount', async () => {
   unmount();
   await act(async () => d.resolve('late'));
   assert.deepEqual(dones, []);
+});
+
+describe('useDebouncedAsync', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const done = (value: string): AsyncState<string> => [value, undefined, false];
+  const failed = (message: string): AsyncState<string> => [undefined, new Error(message), false];
+  const running = (): AsyncState<string> => [undefined, undefined, true];
+
+  function renderDebounced(initial: AsyncState<string>) {
+    const hook = renderHook(({ state }) => useDebouncedAsync(state), { initialProps: { state: initial } });
+    return { result: hook.result, set: (state: AsyncState<string>) => hook.rerender({ state }) };
+  }
+
+  test('a fast run never shows as pending', () => {
+    const { result, set } = renderDebounced(done('a'));
+
+    set(running());
+    assert.deepEqual(result.current, done('a'));
+
+    act(() => vi.advanceTimersByTime(100));
+    set(done('b'));
+    assert.deepEqual(result.current, done('b'));
+
+    act(() => vi.advanceTimersByTime(500));
+    assert.deepEqual(result.current, done('b'));
+  });
+
+  test('a slow run shows as pending after the warm-up', () => {
+    const { result, set } = renderDebounced(done('a'));
+
+    set(running());
+    act(() => vi.advanceTimersByTime(150));
+    assert.equal(result.current[2], true);
+  });
+
+  test('holds pending for the minimum time before the outcome shows', () => {
+    const { result, set } = renderDebounced(done('a'));
+
+    set(running());
+    act(() => vi.advanceTimersByTime(150));
+    act(() => vi.advanceTimersByTime(100));
+    set(done('b'));
+    assert.equal(result.current[2], true);
+
+    act(() => vi.advanceTimersByTime(299));
+    assert.equal(result.current[2], true);
+
+    act(() => vi.advanceTimersByTime(1));
+    assert.deepEqual(result.current, done('b'));
+  });
+
+  test('an outcome past the minimum shows at once', () => {
+    const { result, set } = renderDebounced(done('a'));
+
+    set(running());
+    act(() => vi.advanceTimersByTime(150));
+    act(() => vi.advanceTimersByTime(1000));
+    set(failed('index offline'));
+    act(() => vi.advanceTimersByTime(0));
+    assert.equal(result.current[1]?.message, 'index offline');
+    assert.equal(result.current[2], false);
+  });
+
+  test('a new run during the hold keeps the clock running', () => {
+    const { result, set } = renderDebounced(done('a'));
+
+    set(running());
+    act(() => vi.advanceTimersByTime(150));
+    act(() => vi.advanceTimersByTime(200));
+    set(done('b'));
+    set(running());
+    act(() => vi.advanceTimersByTime(200));
+    set(done('c'));
+    act(() => vi.advanceTimersByTime(0));
+    assert.deepEqual(result.current, done('c'));
+  });
+
+  test('a superseding run does not restart the warm-up', () => {
+    const { result, set } = renderDebounced(done('a'));
+
+    set(running());
+    act(() => vi.advanceTimersByTime(100));
+    set(running());
+    act(() => vi.advanceTimersByTime(50));
+    assert.equal(result.current[2], true);
+  });
+
+  test('warms up on mount too', () => {
+    const { result } = renderDebounced(running());
+    assert.equal(result.current[2], false);
+
+    act(() => vi.advanceTimersByTime(150));
+    assert.equal(result.current[2], true);
+  });
 });

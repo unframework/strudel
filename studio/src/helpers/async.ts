@@ -67,6 +67,38 @@ export function useAsync<T>(operation: (() => Promise<T>) | null, deps: Dependen
   return useSyncExternalStore(launch.subscribe, launch.getSnapshot);
 }
 
+const WARM_UP_MS = 150;
+const MIN_PENDING_MS = 400;
+
+/**
+ * `state` with its pending phase smoothed against blinking: a run that settles within
+ * the warm-up never shows as pending (the previous outcome stays), and once pending
+ * shows, it holds for a minimum time before the next outcome replaces it.
+ */
+export function useDebouncedAsync<T>(state: AsyncState<T>): AsyncState<T> {
+  const [shown, setShown] = useState<AsyncState<T>>(state[2] ? IDLE : state);
+  const latestRef = useRef(state);
+  latestRef.current = state;
+  const pendingSince = useRef(0);
+  const pending = state[2];
+  const shownPending = shown[2];
+
+  // a settled run with no pending on screen passes straight through
+  if (!pending && !shownPending && state !== shown) setShown(state);
+
+  useEffect(() => {
+    if (pending === shownPending) return;
+    const delay = pending ? WARM_UP_MS : pendingSince.current + MIN_PENDING_MS - Date.now();
+    const timer = setTimeout(() => {
+      if (pending) pendingSince.current = Date.now();
+      setShown(latestRef.current);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [pending, shownPending]);
+
+  return !pending && !shownPending ? state : shown;
+}
+
 type ActionOutcome<T> =
   { status: 'idle' } | { status: 'pending' } | { status: 'done'; value: T } | { status: 'error'; error: Error };
 

@@ -5,9 +5,8 @@ import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { SubmitArea } from '../interaction/keyboard.tsx';
 import { useDebouncedInput } from '../interaction/useDebouncedInput.ts';
 import { useListSelector } from '../interaction/useListSelector.ts';
-import { useAsync } from '../helpers/async.ts';
+import { useAsync, useDebouncedAsync } from '../helpers/async.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
-import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
 import { paneButtonClass } from '../pane/SidePane.tsx';
 import type { LoadPattern } from '../patterns/loadPattern.ts';
 import { Combobox, type Search } from './Combobox.tsx';
@@ -32,10 +31,10 @@ function PatternPreview({
   onHeaderPress: () => void;
   onLoad: () => void;
 }) {
-  const loading = useAsync(() => loadPattern(result.id), [loadPattern, result.id]);
+  const rawLoading = useAsync(() => loadPattern(result.id), [loadPattern, result.id]);
+  const loading = useDebouncedAsync(rawLoading);
   const [, error, pending] = loading;
   const pattern = useLastAsyncValue(loading);
-  const showPending = usePendingIndicator(pending);
 
   return (
     <section aria-label={result.name} aria-busy={pending} className="focus-region flex min-h-0 flex-1 flex-col">
@@ -47,7 +46,7 @@ function PatternPreview({
         }}
       >
         <span className="flex-1 truncate">{result.name}</span>
-        {showPending && <span className="animate-pulse text-secondary">loading…</span>}
+        {pending && <span className="animate-pulse text-secondary">loading…</span>}
         <button className={paneButtonClass} onClick={onLoad}>
           [load]
         </button>
@@ -74,18 +73,18 @@ export function Finder({
   const queryRef = useRef<FocusAreaHandle>(null);
   const previewRef = useRef<FocusAreaHandle>(null);
 
-  const { value: query, settling, inputProps } = useDebouncedInput('');
+  const { value: query, inputProps } = useDebouncedInput('');
 
-  const searching = useAsync(async () => ({ query, items: await search(query) }), [search, query]);
-  const [, error, searchPending] = searching;
-  const pending = settling || searchPending;
+  const rawSearching = useAsync(async () => ({ query, items: await search(query) }), [search, query]);
+  const searching = useDebouncedAsync(rawSearching);
+  const [, error, pending] = searching;
 
   const results = useLastAsyncValue(searching);
   const selector = useListSelector(results?.items);
   const { selected } = selector;
 
   return (
-    <SubmitArea onSubmit={() => !pending && selected !== undefined && onLoad(selected.id)}>
+    <SubmitArea onSubmit={() => selected !== undefined && onLoad(selected.id)}>
       <div className="flex h-full flex-col">
         <FocusArea ref={queryRef} autoFocus>
           <Combobox
