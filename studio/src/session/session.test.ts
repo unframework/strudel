@@ -92,6 +92,7 @@ describe('Session', () => {
       code: 's("bd")',
       version: 1,
       locations: [{ from: 3, to: 5 }],
+      mounts: [],
     });
   });
 

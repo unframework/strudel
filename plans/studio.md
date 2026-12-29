@@ -84,6 +84,7 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 - Transport UI: a clock-source picker (internal, MIDI clock follow) and operator tempo (tap or typed BPM). Open question: whether shell tempo or `setcpm` in code wins; for live use the shell probably should, with code tempo as a default and a visible mismatch indicator.
 - Pattern store: content-addressed immutable revisions per pattern, with a head pointer; IndexedDB locally, synced to a small endpoint by exchanging missing revisions.
 - Pattern search: a local full-text index over code and metadata, plus structural facets from the transpiler's parse (functions, sounds and banks used)
+- Widgets from mounts: evaluations return `mounts` (`{ from, to, model }` per call site that ran, live until the next successful evaluation), so widgets show what the evaluation actually read, e.g. the aligned value and pending countdown of a computed `IN(n)`. Next: an editor extension that maps them through edits like hap highlights and marks touched ones stale, with syntax-tree drafts for calls not yet evaluated (muted, learnable).
 - Widgets: the transpiler already emits `{type, from, to, index, id}` records and the pattern method hands over an element via `setWidget`, so placement is the shell's choice. Inline for small ones (sliders); anchored pop-outs for larger ones (pianoroll, plots, scope), either in a right-margin lane with a leader line to the call site or floating over the editor, with pinning or collapsing. Needs the widget element factory moved out of `@strudel/codemirror`, which currently patches `Pattern.prototype` and creates DOM elements.
 - Other features from `website/src/repl/useReplContext.jsx`
 
@@ -98,7 +99,7 @@ What an eval writes today, and where:
 - `$:` / `.p(id)`, `all`, `each`, `hush`: `pPatterns`, `anonymousIndex`, `allTransforms` and `eachTransform` in the repl closure. They are already reset on every eval, so they map directly onto draft fields.
 - `setcpm` / `setcps`: `scheduler.setCps` live and immediately, so a later error in the same eval still changes the tempo of the old pattern. The draft would record the requested cps and `install` would apply it in the same synchronous step as `setPattern` (same Cyclist tick; NeoCyclist's async `setPattern` can still land a tick apart).
 - Reads have to go through the draft too: `cpm` divides by `scheduler.cps` during construction, so `setcpm(30); $: s("bd").cpm(60)` would need `draft.cps ?? scheduler.cps`.
-- linectrl declarations: already scoped by the evaluation `AbortSignal`, which is the draft model.
+- linectrl subscriptions: already scoped by the evaluation `AbortSignal`, which is the draft model.
 - `useRNG`: `RNG_MODE` in `pattern/signal.mjs` is read at query time, so it changes the running pattern immediately. Would be buffered like `setcpm`.
 - `setDefaultJoin`: `DEFAULT_ALIGNMENT` in `pattern/operators.mjs` is read during construction, so the draft value would have to be installed into the global for the duration of the eval and restored afterwards.
 - `samples()`, `register()`, user writes to globals: global and not draftable, but additive, so leaking them is harmless.

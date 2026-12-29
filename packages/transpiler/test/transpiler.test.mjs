@@ -6,6 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { describe, it, expect } from 'vitest';
 import { transpiler } from '../index.mjs';
+import { registerSiteFunctions } from '@strudel/core';
 
 const simple = { wrapAsync: false, addReturn: false, simpleLocs: true };
 
@@ -69,5 +70,24 @@ describe('transpiler', () => {
     const cutoffIdx = code.indexOf('5000 10000');
     expect(miniLocations).toHaveLength(2);
     expect(miniLocations[0][0]).toEqual(cutoffIdx);
+  });
+});
+
+describe('sites', () => {
+  registerSiteFunctions('IN');
+
+  it('wraps calls of site functions with their source range', () => {
+    const { output } = transpiler('s("bd").gain(IN(12))', { injectSites: true, simpleLocs: true });
+    expect(output).toBe("return s(m('bd', 2)).gain(__site(13, 19, IN(12)));");
+  });
+
+  it('keeps code that kabelsalat serializes free of sites', () => {
+    const { output } = transpiler('K(IN(1))', { injectSites: true, simpleLocs: true });
+    expect(output).toBe("return worklet('IN(1)');");
+  });
+
+  it('leaves calls alone unless asked', () => {
+    const { output } = transpiler('gain(IN(12))', { simpleLocs: true });
+    expect(output).toBe('return gain(IN(12));');
   });
 });

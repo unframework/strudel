@@ -16,11 +16,16 @@ declare module '@strudel/core' {
     editPattern: (pattern: Pattern) => Pattern;
     getTime: () => number;
     transpiler: unknown;
+    injectSites?: boolean;
   }): {
     evaluate(code: string, autostart: boolean): Promise<Pattern | undefined>;
     start(): Promise<void>;
     stop(): void;
-    state: { miniLocations: [number, number][]; evalError?: unknown };
+    state: {
+      miniLocations: [number, number][];
+      mounts: { from: number; to: number; model: { type: string } }[];
+      evalError?: unknown;
+    };
     scheduler: {
       started: boolean;
       pattern?: Pattern;

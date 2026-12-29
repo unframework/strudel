@@ -17,6 +17,7 @@ import {
   setWakeFunc,
 } from './schedulerState.mjs';
 import { Aftertouch } from './aftertouch.mjs';
+import { SITE_BINDING, SiteMounts } from './sites.mjs';
 
 /**
  * Creates a new Repl
@@ -38,6 +39,7 @@ import { Aftertouch } from './aftertouch.mjs';
  * @param {*} options.clearInterval
  * @param {*} options.id
  * @param {*} options.mondo = false
+ * @param {*} options.injectSites = false, whether the transpiler wraps calls of registered site functions in `__site` and each evaluation collects what they mount
  * @returns {object}
  */
 export function repl({
@@ -57,6 +59,7 @@ export function repl({
   clearInterval,
   id,
   mondo = false,
+  injectSites = false,
 }) {
   if (defaultOutput) {
     throw new Error(
@@ -71,6 +74,7 @@ export function repl({
     pattern: undefined,
     miniLocations: [],
     widgets: [],
+    mounts: [],
     pending: false,
     started: false,
   };
@@ -288,7 +292,13 @@ export function repl({
       if (mondo) {
         code = `mondolang\`${code}\``;
       }
-      let { pattern, meta } = await _evaluate(code, transpiler, transpilerOptions);
+      const sites = injectSites ? new SiteMounts(evaluation.signal) : null;
+      let { pattern, meta } = await _evaluate(
+        code,
+        transpiler,
+        { ...transpilerOptions, injectSites },
+        sites ? { [SITE_BINDING]: sites.site } : {},
+      ).finally(() => sites?.commit());
       if (Object.keys(pPatterns).length) {
         let patterns = [];
         let soloActive = false;
@@ -331,6 +341,7 @@ export function repl({
         miniLocations: meta?.miniLocations || [],
         widgets: meta?.widgets || [],
         sliders: meta?.sliders || [],
+        mounts: sites?.mounts ?? [],
         activeCode: code,
         pattern,
         evalError: undefined,

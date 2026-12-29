@@ -41,6 +41,7 @@ async function load(): Promise<Runtime> {
         },
         getTime: transport.clock.now,
         transpiler,
+        injectSites: true,
       });
       repl.scheduler.setClockSource(transport);
       const unsubscribe = transport.subscribe(() => repl.scheduler.wake());
@@ -53,6 +54,7 @@ async function load(): Promise<Runtime> {
           return {
             version: versions.get(pattern)!,
             locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })),
+            mounts: repl.state.mounts,
           };
         },
         dispose() {

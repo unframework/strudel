@@ -7,10 +7,16 @@ export interface CodeRange {
   to: number;
 }
 
+/** State that a call site in the evaluated code mounted for as long as its evaluation is live. */
+export interface Mount extends CodeRange {
+  model: { type: string };
+}
+
 export interface Evaluation {
   version: number;
   /** Ranges in the evaluated code that haps can point back to. */
   locations: CodeRange[];
+  mounts: Mount[];
 }
 
 /** A hap of evaluation `version`, sounding from `start` to `end` on the transport clock. */
