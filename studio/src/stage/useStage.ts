@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAsync } from '../helpers/async.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
 import { usePatternStore } from '../patterns/PatternStoreProvider.tsx';
@@ -14,6 +14,7 @@ export type StageStatus =
 export type StageState = StageStatus & {
   /** The last loaded pattern, kept on stage while the next one loads or after it fails. */
   pattern: StoredPattern | undefined;
+  isModified: boolean;
   edit: (code: string) => void;
   /** Writes the edited buffer back to the store, e.g. before switching away. */
   save: () => void;
@@ -29,6 +30,7 @@ export function useStage(id: string | undefined): StageState {
 
   // edits do not re-render, so the buffer is read when saving or playing
   const draftRef = useRef<{ id: string; code: string }>(null);
+  const [modifiedId, setModifiedId] = useState<string | null>(null);
   const latestRef = useRef({ store, pattern });
   useLayoutEffect(() => {
     latestRef.current = { store, pattern };
@@ -49,13 +51,18 @@ export function useStage(id: string | undefined): StageState {
 
   const edit = useCallback((code: string) => {
     const { pattern } = latestRef.current;
-    if (pattern !== undefined) draftRef.current = { id: pattern.id, code };
+    if (pattern === undefined) return;
+    draftRef.current = { id: pattern.id, code };
+    setModifiedId(pattern.id);
   }, []);
 
   const save = useCallback(() => {
     const draft = draftRef.current;
-    if (draft !== null) void latestRef.current.store.save(draft.id, draft.code);
+    if (draft === null) return;
+    void latestRef.current.store.save(draft.id, draft.code);
+    setModifiedId((id) => (id === draft.id ? null : id));
   }, []);
 
-  return useMemo(() => ({ ...status, pattern, edit, save }), [status, pattern, edit, save]);
+  const isModified = modifiedId === pattern?.id;
+  return useMemo(() => ({ ...status, pattern, isModified, edit, save }), [status, pattern, isModified, edit, save]);
 }

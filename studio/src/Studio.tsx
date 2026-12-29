@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMatch, useNavigate } from 'react-router';
 import { Finder } from './finder/Finder.tsx';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
@@ -33,10 +33,25 @@ export function Studio() {
 
   const deck = useDeck();
   const onGo =
-    deck.isReady && stage.status === 'ready' ? () => void deck.play(stage.getCurrentCode(), stage.id) : undefined;
+    deck.isReady && stage.status === 'ready'
+      ? () => {
+          stage.save();
+          void deck.play(stage.getCurrentCode(), stage.id);
+        }
+      : undefined;
+
+  const { save } = stage;
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [save]);
 
   useWindowKeymap({
     'Mod-p': finderPane.toggle,
+    'Mod-s': save,
     'Mod-enter': () => onGo?.(),
     'Mod-.': () => {
       if (deck.isReady) deck.stop();

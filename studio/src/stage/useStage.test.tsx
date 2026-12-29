@@ -53,12 +53,28 @@ test('reads edits as the current code without saving them', async () => {
   const { result, loads, patterns } = renderStage('a');
   await act(async () => loads[0].resolve());
 
-  result.current.edit('s("bd*2")');
+  assert.equal(result.current.isModified, false);
+
+  act(() => result.current.edit('s("bd*2")'));
   assert.deepEqual(current(result.current), ['s("bd*2")', 'a']);
+  assert.equal(result.current.isModified, true);
   assert.equal(patterns.get('a')!.code, 's("bd")');
 
   await act(async () => result.current.save());
   assert.equal(patterns.get('a')!.code, 's("bd*2")');
+  assert.equal(result.current.isModified, false);
+});
+
+test('reports edits as modified only for the pattern they were made on', async () => {
+  const { result, loads, rerender } = renderStage('a');
+  await act(async () => loads[0].resolve());
+  act(() => result.current.edit('s("bd*2")'));
+
+  rerender({ id: 'b' });
+  assert.equal(result.current.isModified, true);
+
+  await act(async () => loads[1].resolve());
+  assert.equal(result.current.isModified, false);
 });
 
 test('keeps its callbacks across renders', async () => {
