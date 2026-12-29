@@ -14,10 +14,22 @@
 
 ## Tasks
 
-- MIDI controller bespoke surface
+- [live MIDI inputs](plans/midi-inputs.md): controller state outside the sketch, read by ambient controls
+  - ✅ `IN`/`BTN`/`PUSH`/`RADIO` controls with bar-aligned changes and pending-change LEDs, `MidiInput` slimmed to connection and raw I/O
+  - ✅ top-bar status widgets: meters on one shared frame loop, chip/popover widgets for MIDI clock and controller with device picker and resync
+  - ✅ in-editor MIDI learn: inline value + learn widget on each control call, writing the next CC/note number into the code
+  - ✅ deck mirrors the device: only `IN` and `BIN` remain, every CC and note is tracked and persisted without registration
+  - ✅ evaluation declares the alignments in use, so blinking ends as soon as a re-evaluation drops one; lights split from deck bookkeeping
 - [cued ramps](plans/cued-changes.md): `enter`/`exit` signals that ramp 0→1 or 1→0 from evaluation time or the next aligned cycle, with shorthands like `exit4`, composed with `range`, `mgain`, `mask` or `xfade`; state is an id in code plus in-memory timing for the current run
 - [preview orbits](plans/preview.md): headphone-only preview for SuperDirt, with orbits 15–19 (`.orbit(-1)` to `-5`) on scsynth outputs 3–4; engine side done in drone-server, PipeWire routing to the headphone device next
+- [aftertouch](plans/aftertouch.md): knobs and sliders update the controls of queued and sounding notes without waiting for the lookahead, via recompute closures carried on haps; superdough and SuperDirt done with push-on-change, superdough filter envelopes next
+- [visualizer data feeds](plans/vis.md): push source, highlight activations and other live data to a separate visualizer (TouchDesigner or custom Godot) as timetagged OSC through the stock bridge; highlights measured at a few KB/s; source and highlight feed plus `pnpm vis-tty` terminal reference visualizer built on `nm/vis`; the visualizer may also drive stage lights over sACN/Art-Net
 - Continuation mode: after a tab refresh or an accidental stop, resume evaluation at the right moment by preserving clock time instead of restarting from cycle 0
+- Clean up [RIG.md](RIG.md): it has grown section by section from separate notes, so tighten it into one coherent guide
+- [patches](plans/patches.md): replace the `nm/*` branches and `restack.py` with a plain patch stack (one prefixed commit per feature) merged into `main`, which takes over `dev`'s role and is never rewritten; compaction merges have a zero diff, intakes replay the stack onto a new upstream
+- TBD: [X-TOUCH layout constant](plans/xtouch.md): `XT.ch3.fader`-style names for every control, accepted by `IN`, with widgets, learn and autocomplete
+- TBD: [driven controls](plans/midi-inputs.md#driven-controls-idea): a signal feeds a control and the hardware follows it until taken over by hand, gliding back to automation on release
+- TBD: [aftertouch for ramps](plans/cued-changes.md#later): long notes follow `enter`/`exit` while they sound, via a periodic push tick
 
 ## TBD
 
