@@ -35,9 +35,15 @@ main (first-parent line = the timeline)
 - For now, a feature's plan changes can live in that feature's patch, which keeps compaction simple. This may change, e.g. to a single plan patch that all plan changes get compacted into.
 - `git log --first-parent main` reads as the narrative, and `git blame --first-parent` attributes lines to the original work commits, or to an intake merge for lines that changed in it.
 
+## Migration (done 2026-12-29)
+
+- Each `restack: merge nm/<x>` commit on the last restack's first-parent line already held the stack up to that branch, so `S1` was written with `git commit-tree` from those trees: no rebasing, and old merge resolutions carried over. Prefixes are the branch names.
+- The later `dev` commits and the studio branch were folded in with a scripted `rebase -i`: fixups under their features, `fraction`, `remotion` and `studio` as new patches. Studio's engine changes went into `midi` and `linectrl-controls`, which now uses call sites directly instead of the `beginEvaluation`/`endEvaluation` it used to add.
+- `claude`, `bank-fix` and `fraction` moved to the bottom. The result was merged into `main` (not `dev`) as the first compaction, `1aeddc997`.
+- The `restack:` patch is left holding PLAN.md task lines once `restack.py` is gone; fold them into `claude:` or their features at the next compaction.
+
 ## Later
 
-- The first likely artifact is a project skill file describing the three operations, so compaction and intake can be done by hand with an agent before any tooling exists.
+- [PATCHES.md](../PATCHES.md) describes the operations so compaction and intake can be done by hand with an agent; it may become a project skill later.
 - A small script for the bookkeeping: write the merge, check the empty diff for compactions, show the range-diff for intakes. Not needed until doing this by hand gets tedious.
-- Migration: squash each `nm/*` branch's own diff (between consecutive branch tips) into one prefixed commit to build the first stack, then merge it into `dev` as the first compaction. `main` then takes over `dev`'s role.
 - Maybe stamp every patch with the compaction date by rewriting all of them each time. Not doing this for now: the feature prefix is enough identity, and leaving untouched patches alone is simpler.

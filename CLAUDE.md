@@ -60,7 +60,7 @@ pnpm jsdoc-json     # Generate JSDoc JSON (required before build/test)
 
 ### Branch Workflow
 
-New feature and fix commits go onto the `dev` branch by default. Every so often the user re-sorts those commits into the existing `nm/*` feature branches and restacks, which rebuilds `dev` on top of them.
+The fork is a stack of feature patches on an upstream base, merged into `main`. New feature and fix commits go onto `main` by default, as ordinary commits; `main` is never rewritten. Every so often the user compacts them into the patch stack or takes in a new upstream base. See [PATCHES.md](PATCHES.md) for how, when asked to do either.
 
 ## Architecture & Patterns
 

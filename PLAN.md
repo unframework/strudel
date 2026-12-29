@@ -26,7 +26,7 @@
 - [visualizer data feeds](plans/vis.md): push source, highlight activations and other live data to a separate visualizer (TouchDesigner or custom Godot) as timetagged OSC through the stock bridge; highlights measured at a few KB/s; source and highlight feed plus `pnpm vis-tty` terminal reference visualizer built on `nm/vis`; the visualizer may also drive stage lights over sACN/Art-Net
 - Continuation mode: after a tab refresh or an accidental stop, resume evaluation at the right moment by preserving clock time instead of restarting from cycle 0
 - Clean up [RIG.md](RIG.md): it has grown section by section from separate notes, so tighten it into one coherent guide
-- [patches](plans/patches.md): replace the `nm/*` branches and `restack.py` with a plain patch stack (one prefixed commit per feature) merged into `main`, which takes over `dev`'s role and is never rewritten; compaction merges have a zero diff, intakes replay the stack onto a new upstream
+- ✅ [patches](plans/patches.md): replace the `nm/*` branches and `restack.py` with a plain patch stack (one prefixed commit per feature) merged into `main`, which takes over `dev`'s role and is never rewritten; compaction merges have a zero diff, intakes replay the stack onto a new upstream
 - [studio](plans/studio.md): ground-up REPL shell as a new `studio/` app (Vite, React, Tailwind + DaisyUI, Storybook) on the unchanged engine, keyboard first, eventually with Go/Stop gating output while the transport keeps running
   - M0: empty app with vanilla CodeMirror, then webaudio engine + session + Go/Stop buttons, then keyboard model, then transport/output split with restart and status
   - TBD: hap highlighting, pop-out widgets, transport UI with tap tempo, versioned pattern store with sync and search

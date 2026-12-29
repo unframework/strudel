@@ -33,22 +33,22 @@ A personal guide to performing with this fork: what the pieces are, how they con
 
 ## Feature map
 
-Feature branches are replayed onto upstream in layers by `restack.py` (its `REPLAY` list is the authoritative order), and the fork's `main` and `dev` sit on the merged head of all of them, so a show build is just `dev`. Roughly: helpers and repo tooling first, then the top bar and MIDI basics, then the SuperDirt foundation, then features that each carry their own superdough, OSC and SuperDirt pieces, with the controller controls on top. `nm/sample-cues` sits outside the stack for now and has to be merged in by hand.
+Features are carried as a stack of patches on upstream, one commit per feature named by its prefix (see [PATCHES.md](PATCHES.md)), and `main` always has all of them, so a show build is just `main`. Roughly: repo tooling and standalone fixes first, then helpers, the top bar and MIDI basics, then the SuperDirt foundation, then features that each carry their own superdough, OSC and SuperDirt pieces, with the controller controls on top. `nm/sample-cues` is an old branch outside the stack for now and has to be merged in by hand.
 
-| Feature | Where | Used live for |
+| Feature | Patch | Used live for |
 | --- | --- | --- |
-| `at`, `above`, `below`, `lstep`, `mgain`, `tr`/`trl`, `setBpm` helpers | `nm/linectrl` | everyday pattern shorthand in sketches |
-| Supabase private pattern sync | `nm/supasync` | same sketches on every device |
-| Offline audio and keyframed code video renders | `nm/record` | turning sessions into finished pieces |
-| Top bar: level meter, beat display, orbit chips, MIDI clock follow | `nm/midi` | locking to other gear, knowing where the bar is |
-| Snippets tab | `nm/snippets` | searchable library of patterns to copy into the stage sketch |
-| Screen wake lock while playing | `nm/deploy-tweaks` | OSC-only sessions where the browser makes no sound |
-| OSC bridge URL setting, safe control encoding, dirt-patches, parity harness | `nm/superdirt` | pointing the REPL at the engine box, SuperDirt sounding like the browser, drone voices, orbit FX |
-| `plot` / `plot1` | `nm/plot` | checking slow modulators before letting them loose |
-| `enter`/`exit` cued ramps, `x`, `go` | `nm/cues` | edits that land on the bar and ease in instead of jumping |
-| Visualizer feed (source, highlights, plots over OSC) | `nm/vis` | driving visuals from the playing sketch |
-| Aftertouch: knob moves reshape sounding notes | `nm/aftertouch` | drones and long notes that follow the controller |
-| `IN`/`BIN`, MIDI learn, controller widget | `nm/linectrl-controls` | hands-on mixing and bar-cued toggles |
+| `at`, `above`, `below`, `lstep`, `mgain`, `tr`/`trl`, `setBpm` helpers | `linectrl` | everyday pattern shorthand in sketches |
+| Supabase private pattern sync | `supasync` | same sketches on every device |
+| Offline audio and keyframed code video renders | `record` | turning sessions into finished pieces |
+| Top bar: level meter, beat display, orbit chips, MIDI clock follow | `midi` | locking to other gear, knowing where the bar is |
+| Snippets tab | `snippets` | searchable library of patterns to copy into the stage sketch |
+| Screen wake lock while playing | `deploy-tweaks` | OSC-only sessions where the browser makes no sound |
+| OSC bridge URL setting, safe control encoding, dirt-patches, parity harness | `superdirt` | pointing the REPL at the engine box, SuperDirt sounding like the browser, drone voices, orbit FX |
+| `plot` / `plot1` | `plot` | checking slow modulators before letting them loose |
+| `enter`/`exit` cued ramps, `x`, `go` | `cues` | edits that land on the bar and ease in instead of jumping |
+| Visualizer feed (source, highlights, plots over OSC) | `vis` | driving visuals from the playing sketch |
+| Aftertouch: knob moves reshape sounding notes | `aftertouch` | drones and long notes that follow the controller |
+| `IN`/`BIN`, MIDI learn, controller widget | `linectrl-controls` | hands-on mixing and bar-cued toggles |
 | `markers`, `beatsync`, `beatwarp`, `cue`, `fitbpm` | `nm/sample-cues` | voice and recorded material locked to the grid |
 
 ## Traveling rig
@@ -116,7 +116,7 @@ A browser keeps localStorage per origin, so deploying the same build under two d
 
 Things to work out:
 
-- Timing between tabs. Each tab runs its own clock, so a prep tab won't share a downbeat with the stage tab. To align them, both tabs could follow one MIDI clock source (the clock follower is in `nm/midi`), or the prep tab could stay loose since it's only for headphones.
+- Timing between tabs. Each tab runs its own clock, so a prep tab won't share a downbeat with the stage tab. To align them, both tabs could follow one MIDI clock source (the clock follower is in the `midi` patch), or the prep tab could stay loose since it's only for headphones.
 - Two tabs on one origin share the controller deck and settings. That's another reason to use separate domains rather than two tabs of the same deploy.
 - If both tabs ever send OSC, keep them on separate orbits so their orbit FX (daverb, duck, grit) don't overwrite each other.
 
