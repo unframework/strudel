@@ -21,23 +21,56 @@ function writeLearned(view, dom, num) {
   call && view.dispatch({ changes: call.edit(num) });
 }
 
-class ControlWidget extends WidgetType {
-  constructor(kind, num) {
+function progressToBoundary(now, align) {
+  return align > 0 ? (now % align) / align : 0;
+}
+
+/**
+ * Inline value and learn button for one control. With an alignment it shows what a reader with that
+ * alignment hears and a ring filling up to the boundary where a pending change lands, without one the latest value.
+ */
+export class ControlWidget extends WidgetType {
+  /**
+   * Widget for one control call
+   * @param {'cc' | 'note'} kind
+   * @param {number | null} num null for a call without a number yet
+   * @param {object} [options]
+   * @param {number | null} [options.align] alignment of the reader shown, null for the latest value
+   * @param {boolean} [options.isStale] whether the call was edited since it was evaluated
+   */
+  constructor(kind, num, { align = null, isStale = false } = {}) {
     super();
     this.kind = kind;
     this.num = num;
+    this.align = align;
+    this.isStale = isStale;
   }
 
+  /**
+   * Same control shown the same way, so the DOM is kept
+   * @param {ControlWidget} other
+   * @returns {boolean}
+   */
   eq(other) {
-    return other.kind === this.kind && other.num === this.num;
+    return (
+      other.kind === this.kind && other.num === this.num && other.align === this.align && other.isStale === this.isStale
+    );
   }
 
+  /**
+   * Builds the widget, which then follows the deck every frame until removed
+   * @param {EditorView} view
+   * @returns {HTMLElement}
+   */
   toDOM(view) {
     const wrap = document.createElement('span');
     wrap.className = 'cm-linectrl';
+    wrap.classList.toggle('cm-linectrl-stale', this.isStale);
     const value = wrap.appendChild(document.createElement('span'));
     value.className = 'cm-linectrl-value';
     Object.assign(value.style, valueBoxes[this.kind]);
+    const ring = wrap.appendChild(document.createElement('span'));
+    ring.className = 'cm-linectrl-ring';
     const button = wrap.appendChild(document.createElement('button'));
     button.className = 'cm-linectrl-learn';
     button.textContent = '●';
@@ -55,14 +88,22 @@ class ControlWidget extends WidgetType {
     });
 
     const isSwitch = this.kind === 'note';
+    const read = this.num === null || this.align === null ? null : deck.reader(this.kind, this.num, this.align);
     const render = () => {
-      const current = this.num === null ? null : deck.value(this.kind, this.num);
-      const text = current === null ? '–' : formats[this.kind](current);
+      const latest = this.num === null ? null : deck.value(this.kind, this.num);
+      const now = deck.now();
+      const heard = read === null || now === null ? latest : read(now);
+      const text = heard === null ? '–' : formats[this.kind](heard);
       if (value.textContent !== text) {
         value.textContent = text;
       }
-      value.classList.toggle('cm-linectrl-on', isSwitch && current > 0);
-      value.classList.toggle('cm-linectrl-off', isSwitch && !current);
+      value.classList.toggle('cm-linectrl-on', isSwitch && heard > 0);
+      value.classList.toggle('cm-linectrl-off', isSwitch && !heard);
+      const isPending = heard !== latest;
+      ring.style.display = isPending ? '' : 'none';
+      if (isPending) {
+        ring.style.setProperty('--progress', `${progressToBoundary(now, this.align)}turn`);
+      }
       button.classList.toggle('cm-linectrl-armed', learner.isArmed);
       button.style.opacity = learner.isArmed && (Date.now() / BLINK_MS) % 2 < 1 ? 0.3 : '';
     };
@@ -79,6 +120,10 @@ class ControlWidget extends WidgetType {
     return wrap;
   }
 
+  /**
+   * The editor ignores clicks on the learn button
+   * @returns {boolean}
+   */
   ignoreEvent() {
     return true;
   }
@@ -110,6 +155,15 @@ const theme = EditorView.baseTheme({
     border: '1px solid color-mix(in srgb, currentColor 30%, transparent)',
     borderRadius: '3px',
   },
+  '.cm-linectrl-stale': {
+    opacity: '0.4',
+  },
+  '.cm-linectrl-ring': {
+    width: '0.8em',
+    height: '0.8em',
+    borderRadius: '50%',
+    background: 'conic-gradient(currentColor var(--progress), color-mix(in srgb, currentColor 25%, transparent) 0)',
+  },
   '.cm-linectrl-value': {
     position: 'relative',
     display: 'inline-block',
@@ -135,6 +189,19 @@ const theme = EditorView.baseTheme({
   },
 });
 
+/** Theme and Escape-to-disarm for `ControlWidget`, however the widgets are placed */
+export const controlWidgetSupport = [
+  Prec.highest(
+    keymap.of([
+      {
+        key: 'Escape',
+        run: () => controller.isLearning() && (controller.stopLearning(), true),
+      },
+    ]),
+  ),
+  theme,
+];
+
 /**
  * Inline widgets after `IN(…)` and `BIN(…)` calls: the control's current value
  * and a learn button that writes the next CC or note number from the controller into the call. Escape disarms it.
@@ -154,13 +221,5 @@ export const controlWidgets = [
     },
     { decorations: (plugin) => plugin.decorations },
   ),
-  Prec.highest(
-    keymap.of([
-      {
-        key: 'Escape',
-        run: () => controller.isLearning() && (controller.stopLearning(), true),
-      },
-    ]),
-  ),
-  theme,
+  controlWidgetSupport,
 ];

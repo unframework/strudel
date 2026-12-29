@@ -26,7 +26,7 @@ export const evalScope = async (...args) => {
   return modules;
 };
 
-function safeEval(str, options = {}) {
+function safeEval(str, options = {}, bindings = {}) {
   const { wrapExpression = true, wrapAsync = true } = options;
   if (wrapExpression) {
     str = `{${str}}`;
@@ -35,10 +35,10 @@ function safeEval(str, options = {}) {
     str = `(async ()=>${str})()`;
   }
   const body = `"use strict";return (${str})`;
-  return Function(body)();
+  return Function(...Object.keys(bindings), body)(...Object.values(bindings));
 }
 
-export const evaluate = async (code, transpiler, transpilerOptions) => {
+export const evaluate = async (code, transpiler, transpilerOptions, bindings) => {
   let meta = {};
 
   if (transpiler) {
@@ -49,6 +49,6 @@ export const evaluate = async (code, transpiler, transpilerOptions) => {
   }
   // if no transpiler is given, we expect a single instruction (!wrapExpression)
   const options = { wrapExpression: !!transpiler };
-  let evaluated = await safeEval(code, options);
+  let evaluated = await safeEval(code, options, bindings);
   return { mode: 'javascript', pattern: evaluated, meta };
 };

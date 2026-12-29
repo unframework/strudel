@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ControlLog } from '../controls/log.mjs';
 import { Deck } from '../controls/deck.mjs';
 import { Surface, lightFor } from '../controls/surface.mjs';
-import { beginEvaluation, deck, endEvaluation } from '../controls/rig.mjs';
+import { deck } from '../controls/rig.mjs';
 import { BIN, IN } from '../controls/index.mjs';
-import { s, setIsStarted, setTime } from '@strudel/core';
+import { Pattern, s, setIsStarted, setTime, SiteMounts } from '@strudel/core';
 
 // a new run whenever the transport starts, like the scheduler
 function createClock(cycle) {
@@ -85,7 +85,7 @@ describe('lightFor', () => {
 describe('Deck', () => {
   it('maps CC to 0-1 values', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('cc', 12, 0, AbortSignal.abort());
+    const read = deck.reader('cc', 12, 0);
     clock.cycle = 1.2;
     deck.receive('cc', 12, 127);
     expect(read(1.25)).toBe(1);
@@ -95,7 +95,7 @@ describe('Deck', () => {
 
   it('toggles a button on the next bar, and a second press before it cancels', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    const read = deck.reader('note', 1, 1);
     clock.cycle = 2.3;
     deck.receive('noteon', 1, 127);
     deck.receive('noteoff', 1, 0);
@@ -108,8 +108,8 @@ describe('Deck', () => {
 
   it('lets readers with different alignments hear the same press', () => {
     const { deck, clock } = createDeck();
-    const now = deck.reader('note', 1, 0, AbortSignal.abort());
-    const nextBar = deck.reader('note', 1, 1, AbortSignal.abort());
+    const now = deck.reader('note', 1, 0);
+    const nextBar = deck.reader('note', 1, 1);
     clock.cycle = 2.3;
     deck.receive('noteon', 1, 127);
     expect(now(2.4)).toBe(1);
@@ -128,7 +128,7 @@ describe('Deck', () => {
 
   it('applies input immediately while the transport is stopped', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    const read = deck.reader('note', 1, 1);
     clock.cycle = null;
     deck.receive('noteon', 1, 127);
     clock.cycle = 0.1;
@@ -137,7 +137,7 @@ describe('Deck', () => {
 
   it('settles pending changes when the transport restarts', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    const read = deck.reader('note', 1, 1);
     clock.cycle = 7.5;
     deck.receive('noteon', 1, 127);
     clock.cycle = null;
@@ -148,7 +148,7 @@ describe('Deck', () => {
 
   it('settles pending changes when the transport restarts unseen', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    const read = deck.reader('note', 1, 1);
     clock.cycle = 7.5;
     deck.receive('noteon', 1, 127);
     clock.cycle = null;
@@ -158,7 +158,7 @@ describe('Deck', () => {
 
   it('settles pending changes when the clock jumps while running', () => {
     const { deck, clock } = createDeck();
-    const read = deck.reader('note', 1, 1, AbortSignal.abort());
+    const read = deck.reader('note', 1, 1);
     clock.cycle = 7.5;
     deck.receive('noteon', 1, 127);
     clock.restart();
@@ -168,33 +168,33 @@ describe('Deck', () => {
 
   it('restores and persists values, dropping unknown keys', () => {
     const { deck, clock, storage } = createDeck({ 'cc:12': 0.5, 'note:3': 1, 'radio:3,4': 1 });
-    expect(deck.reader('cc', 12, 0, AbortSignal.abort())(0)).toBe(0.5);
+    expect(deck.reader('cc', 12, 0)(0)).toBe(0.5);
     expect(deck.value('note', 3)).toBe(1);
     clock.cycle = 1;
     deck.receive('noteon', 3, 127);
     expect(storage.values).toEqual({ 'cc:12': 0.5, 'note:3': 0 });
   });
 
-  it('declares alignments until their signal aborts', () => {
+  it('subscribes alignments until their signal aborts', () => {
     const { deck, clock } = createDeck();
     const first = new AbortController();
-    deck.reader('note', 4, 4, first.signal);
+    deck.subscribe('note', 4, 4, first.signal);
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
     expect(deck.isPending('note', 4)).toBe(true);
 
     const second = new AbortController();
-    deck.reader('note', 4, 0, second.signal);
+    deck.subscribe('note', 4, 0, second.signal);
     expect(deck.isPending('note', 4)).toBe(true);
     first.abort();
     expect(deck.isPending('note', 4)).toBe(false);
   });
 
-  it('keeps an alignment declared again under a later signal', () => {
+  it('keeps an alignment subscribed again under a later signal', () => {
     const { deck, clock } = createDeck();
     const first = new AbortController();
-    deck.reader('note', 4, 4, first.signal);
-    deck.reader('note', 4, 4, new AbortController().signal);
+    deck.subscribe('note', 4, 4, first.signal);
+    deck.subscribe('note', 4, 4, new AbortController().signal);
     first.abort();
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
@@ -204,20 +204,21 @@ describe('Deck', () => {
   it('keeps an evaluation-time boundary for readers made by a later evaluation', () => {
     const { deck, clock } = createDeck();
     const first = new AbortController();
-    deck.reader('note', 4, 4, first.signal);
+    deck.subscribe('note', 4, 4, first.signal);
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
 
-    const read = deck.reader('note', 4, 4, new AbortController().signal);
+    deck.subscribe('note', 4, 4, new AbortController().signal);
+    const read = deck.reader('note', 4, 4);
     first.abort();
     expect(read(3.9)).toBe(0);
     expect(read(4)).toBe(1);
     expect(deck.isPending('note', 4)).toBe(true);
   });
 
-  it('keeps declared alignments while the transport is stopped', () => {
+  it('keeps subscribed alignments while the transport is stopped', () => {
     const { deck, clock } = createDeck();
-    deck.reader('note', 4, 1, new AbortController().signal);
+    deck.subscribe('note', 4, 1, new AbortController().signal);
     clock.cycle = null;
     deck.receive('noteon', 4, 127);
     expect(deck.isPending('note', 4)).toBe(false);
@@ -227,9 +228,9 @@ describe('Deck', () => {
     expect(deck.isPending('note', 4)).toBe(true);
   });
 
-  it('ignores readers made under an aborted signal', () => {
+  it('ignores mounts made under an aborted signal', () => {
     const { deck, clock } = createDeck();
-    deck.reader('note', 4, 1, AbortSignal.abort());
+    deck.subscribe('note', 4, 1, AbortSignal.abort());
     clock.cycle = 1.2;
     deck.receive('noteon', 4, 127);
     expect(deck.isPending('note', 4)).toBe(false);
@@ -249,11 +250,11 @@ describe('Surface', () => {
     surface.detach();
   });
 
-  it('pulses a light until its longest declared alignment hears the change', () => {
+  it('pulses a light until its longest subscribed alignment hears the change', () => {
     const { deck, surface, clock, sent, output } = createDeck();
     const evaluation = new AbortController();
-    deck.reader('note', 4, 0, evaluation.signal);
-    deck.reader('note', 4, 1, evaluation.signal);
+    deck.subscribe('note', 4, 0, evaluation.signal);
+    deck.subscribe('note', 4, 1, evaluation.signal);
     clock.cycle = 1.05;
     surface.attach(output);
     deck.receive('noteon', 4, 127);
@@ -302,16 +303,17 @@ describe('IN and BIN', () => {
     expect(hap.live.read().gain).toBe(1 - hap.value.gain);
   });
 
-  it('declares their alignment only during an evaluation', () => {
+  it('mount their alignment at a call site while the evaluation runs', () => {
     setIsStarted(true);
     setTime(() => 0.2);
     const evaluation = new AbortController();
-    beginEvaluation(evaluation.signal);
-    BIN(37, 1);
-    endEvaluation();
-    BIN(38, 1);
+    const sites = new SiteMounts(evaluation.signal);
+    expect(sites.site(0, 9, BIN(37, 1))).toBeInstanceOf(Pattern);
+    sites.commit();
+    sites.site(10, 19, BIN(38, 1));
     deck.receive('noteon', 37, 127);
     deck.receive('noteon', 38, 127);
+    expect(sites.mounts).toEqual([{ from: 0, to: 9, model: { type: 'control', kind: 'note', num: 37, align: 1 } }]);
     expect(deck.isPending('note', 37)).toBe(true);
     expect(deck.isPending('note', 38)).toBe(false);
 

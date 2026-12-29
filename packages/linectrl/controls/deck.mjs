@@ -26,24 +26,36 @@ export class Deck {
   }
 
   /**
-   * A reader for one control, declaring its alignment until the signal aborts
+   * A reader for one control
    * @param {'cc' | 'note'} kind
    * @param {number} num CC or note number
    * @param {number} align cycles to align changes to, 0 for immediate
-   * @param {AbortSignal} signal lifetime of the declaration, already aborted to declare nothing
    * @returns {function(number): number} cycle → value
    */
-  reader(kind, num, align, signal) {
-    const { log, subscriptions } = this._ensureControl(kind, num);
-    if (!signal.aborted) {
-      const subscription = { align };
-      subscriptions.add(subscription);
-      signal.addEventListener('abort', () => subscriptions.delete(subscription), { once: true });
-    }
+  reader(kind, num, align) {
+    const { log } = this._ensureControl(kind, num);
     return (cycle) => {
       this._syncRun();
       return log.valueAt(cycle, align);
     };
+  }
+
+  /**
+   * Subscribes a live evaluation to a control with an alignment, until the signal aborts
+   * @param {'cc' | 'note'} kind
+   * @param {number} num CC or note number
+   * @param {number} align cycles to align changes to, 0 for immediate
+   * @param {AbortSignal} signal lifetime of the subscription
+   * @returns {void}
+   */
+  subscribe(kind, num, align, signal) {
+    const { subscriptions } = this._ensureControl(kind, num);
+    if (signal.aborted) {
+      return;
+    }
+    const subscription = { align };
+    subscriptions.add(subscription);
+    signal.addEventListener('abort', () => subscriptions.delete(subscription), { once: true });
   }
 
   /**
@@ -77,7 +89,7 @@ export class Deck {
    * Whether a control has a change that some reader has not heard yet
    * @param {'cc' | 'note'} kind
    * @param {number} num
-   * @returns {boolean} whether a declared alignment has yet to hear the latest change
+   * @returns {boolean} whether a subscribed alignment has yet to hear the latest change
    */
   isPending(kind, num) {
     const now = this._syncRun();

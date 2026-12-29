@@ -35,6 +35,7 @@ export function transpiler(input, options = {}) {
     addReturn: true,
     emitMiniLocations: true,
     emitWidgets: true,
+    injectSites: false,
     ...options,
   };
 

@@ -30,6 +30,7 @@
 - [studio](plans/studio.md): ground-up REPL shell as a new `studio/` app (Vite, React, Tailwind + DaisyUI, Storybook) on the unchanged engine, keyboard first, eventually with Go/Stop gating output while the transport keeps running
   - M0: empty app with vanilla CodeMirror, then webaudio engine + session + Go/Stop buttons, then keyboard model, then transport/output split with restart and status
   - TBD: hap highlighting, pop-out widgets, transport UI with tap tempo, versioned pattern store with sync and search
+  - TBD: re-add MIDI support
 - TBD: [X-TOUCH layout constant](plans/xtouch.md): `XT.ch3.fader`-style names for every control, accepted by `IN`, with widgets, learn and autocomplete
 - TBD: [driven controls](plans/midi-inputs.md#driven-controls-idea): a signal feeds a control and the hardware follows it until taken over by hand, gliding back to automation on release
 - TBD: [aftertouch for ramps](plans/cued-changes.md#later): long notes follow `enter`/`exit` while they sound, via a periodic push tick

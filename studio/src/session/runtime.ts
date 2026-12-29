@@ -1,0 +1,73 @@
+import * as core from '@strudel/core';
+import { transpiler } from '@strudel/transpiler';
+import type { Repl, Runtime, ScheduledHap } from './session.ts';
+
+const toScheduledHap = (hap: core.Hap, version: number, time: number, cps: number): ScheduledHap | null =>
+  hap.whole === undefined || hap.context.locations === undefined
+    ? null
+    : {
+        version,
+        start: time,
+        end: time + hap.duration.valueOf() / cps,
+        locations: hap.context.locations.map(({ start, end }) => ({ from: start, to: end })),
+        color: hap.value?.color,
+        markcss: hap.value?.markcss,
+      };
+
+let runtimePromise: Promise<Runtime> | undefined;
+
+async function load(): Promise<Runtime> {
+  await core.evalScope(core, import('@strudel/mini'), import('@strudel/tonal'), import('@strudel/linectrl'));
+
+  let live: Repl | null = null;
+
+  return {
+    createRepl(transport, output, onScheduled) {
+      if (live) throw new Error('previous repl is still live');
+
+      const versions = new WeakMap<core.Pattern, number>();
+      let lastVersion = 0;
+
+      const repl = core.repl({
+        onSchedule(hap, time, cps) {
+          output.onSchedule(hap, time, cps);
+          const version = versions.get(repl.scheduler.pattern!)!;
+          const scheduled = toScheduledHap(hap, version, time, cps);
+          if (scheduled !== null) onScheduled(scheduled);
+        },
+        editPattern(pattern) {
+          versions.set(pattern, ++lastVersion);
+          return pattern;
+        },
+        getTime: transport.clock.now,
+        transpiler,
+        injectSites: true,
+      });
+      repl.scheduler.setClockSource(transport);
+      const unsubscribe = transport.subscribe(() => repl.scheduler.wake());
+
+      const handle: Repl = {
+        async evaluate(code) {
+          const pattern = await repl.evaluate(code, false);
+          if (pattern === undefined) throw repl.state.evalError;
+          if (live === handle && !repl.scheduler.started) await repl.start();
+          return {
+            version: versions.get(pattern)!,
+            locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })),
+            mounts: repl.state.mounts,
+          };
+        },
+        dispose() {
+          if (live !== handle) return;
+          live = null;
+          unsubscribe();
+          repl.stop();
+        },
+      };
+      live = handle;
+      return handle;
+    },
+  };
+}
+
+export const loadRuntime = () => (runtimePromise ??= load());
