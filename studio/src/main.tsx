@@ -1,9 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { createMockPatternStore, randomLatency } from './patterns/patternStore.ts';
+import { openSyncedPatternStore } from './patterns/syncedPatternStore.ts';
 import { PatternStoreProvider } from './patterns/PatternStoreProvider.tsx';
-import { seedPatterns } from './patterns/seed.ts';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
 import { SessionDeck } from './session/sessionDeck.ts';
@@ -20,7 +19,7 @@ async function loadSessionDeck() {
 }
 
 const sessionDeckBoot = loadSessionDeck();
-const patternStore = createMockPatternStore(seedPatterns, randomLatency);
+const patternStore = openSyncedPatternStore();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
