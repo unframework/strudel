@@ -18,6 +18,7 @@
     "@codemirror/commands": "catalog:",
     "@codemirror/lang-javascript": "catalog:",
     "@codemirror/language": "catalog:",
+    "@codemirror/search": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
     "@floating-ui/react": "^0.27.20",
