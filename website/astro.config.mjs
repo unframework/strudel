@@ -67,11 +67,35 @@ export default defineConfig({
       experimental: { directoryAndTrailingSlashHandler: true },
       registerType: 'prompt', // see pwa.ts
       injectRegister: 'auto',
+      useCredentials: true, // manifest fetch omits basic auth otherwise
       workbox: {
         maximumFileSizeToCacheInBytes: 4194304, // 4MB
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,wav,mp3,ogg,ttf,woff2,TTF,otf}'],
         globIgnores: ['img/**', '_astro/csound*.js'],
         runtimeCaching: [
+          {
+            // Sample-pack manifests change upstream; serve cached fast
+            // but always revalidate in the background.
+            urlPattern: ({ url }) =>
+              url.pathname.endsWith('.json') &&
+              [
+                /^https:\/\/raw\.githubusercontent\.com\/.*/i,
+                /^https:\/\/freesound\.org\/.*/i,
+                /^https:\/\/cdn\.freesound\.org\/.*/i,
+                /^https:\/\/shabda\.ndre\.gr\/.*/i,
+              ].some((regex) => regex.test(url.href)),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'external-sample-manifests',
+              expiration: {
+                maxEntries: 500,
+                maxAgeSeconds: 60 * 60 * 24,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: ({ url }) =>
               [
