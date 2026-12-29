@@ -8,12 +8,11 @@ const placeholder = '// SELECT PATTERN';
 
 export function StageArea({ stage, className }: { stage: StageState; className?: string }) {
   const { pattern } = stage;
-  const { live, source, playing, queryHaps } = useSessionState();
-  const playingAnother = live && source !== pattern?.id;
-  const highlights = useMemo(
-    () => (live && playing !== null && playing.source === pattern?.id ? { ...playing, queryHaps } : null),
-    [live, playing, pattern?.id, queryHaps],
-  );
+  const session = useSessionState();
+  const playing = session.live ? session.pattern : null;
+  const playingHere = playing !== null && playing.id === pattern?.id;
+  const { queryHaps } = session;
+  const highlights = useMemo(() => (playingHere ? { ...playing, queryHaps } : null), [playingHere, playing, queryHaps]);
 
   return (
     <main className={clsx('flex flex-col', className)}>
@@ -26,7 +25,7 @@ export function StageArea({ stage, className }: { stage: StageState; className?:
           onChange={stage.edit}
         />
       </div>
-      {playingAnother && (
+      {playing !== null && !playingHere && (
         <div role="status" className="bg-warning px-2 text-xs text-warning-content">
           another pattern is playing
         </div>

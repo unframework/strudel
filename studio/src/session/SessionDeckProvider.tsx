@@ -10,7 +10,7 @@ export interface Deck {
   bootError: Error | undefined;
   output: Output | null;
   /** Throws until the deck has booted. */
-  play: (code: string, source: string) => Promise<void>;
+  play: (code: string, id: string) => Promise<void>;
   /** Throws until the deck has booted. */
   stop: () => void;
 }
@@ -22,7 +22,7 @@ export interface SessionState extends SessionSnapshot {
 
 const DeckContext = createContext<{ deck: Deck; sessionDeck: SessionDeck | null } | null>(null);
 
-const noSession: SessionSnapshot = { live: false, pending: false, source: null, error: null, playing: null };
+const noSession: SessionSnapshot = { live: false, pending: false, lastEval: null, pattern: null };
 
 const noHaps = (): ActiveHap[] => [];
 
@@ -59,7 +59,7 @@ export function SessionDeckProvider({ boot, children }: { boot: Promise<SessionD
         isReady: sessionDeck !== undefined,
         bootError,
         output: sessionDeck?.output ?? null,
-        play: (code: string, source: string) => booted(sessionDeck).go(code, source),
+        play: (code: string, id: string) => booted(sessionDeck).go(code, id),
         stop: () => booted(sessionDeck).stop(),
       },
       sessionDeck: sessionDeck ?? null,

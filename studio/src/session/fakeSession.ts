@@ -1,5 +1,5 @@
 import { InternalTransport } from '../transport/internalTransport.ts';
-import { Session, type CodeRange, type Output, type ReplState, type Runtime } from './session.ts';
+import { Session, type CodeRange, type Output, type Runtime } from './session.ts';
 import { SessionDeck } from './sessionDeck.ts';
 
 export function deferred() {
@@ -24,24 +24,17 @@ export function fakeSession({
   output,
 }: { evaluating?: Promise<void>; output?: Output } = {}) {
   const calls: string[] = [];
-  let push: (state: ReplState) => void = () => {};
   let locations: CodeRange[] = [];
 
   output ??= { ...silentOutput, activate: () => calls.push('activate') };
 
   const runtime: Runtime = {
-    createRepl(_transport, _output, onUpdateState) {
-      push = onUpdateState;
+    createRepl() {
       return {
         async evaluate(code) {
           calls.push(`evaluate ${code}`);
-          push({ pending: true });
           await evaluating;
-          if (code.includes('broken')) {
-            push({ pending: false, error: new SyntaxError('Unexpected token') });
-            return undefined;
-          }
-          push({ pending: false });
+          if (code.includes('broken')) throw new SyntaxError('Unexpected token');
           locations = wordsInQuotes(code);
           return { locations };
         },
@@ -52,7 +45,6 @@ export function fakeSession({
         },
         dispose() {
           calls.push('dispose');
-          push({ pending: false });
         },
       };
     },
@@ -64,15 +56,15 @@ export function fakeSession({
 
 export function bootedFakeDeck({
   code,
-  source = 'p1',
+  id = 'p1',
   evaluating,
-}: { code?: string; source?: string; evaluating?: Promise<void> } = {}) {
+}: { code?: string; id?: string; evaluating?: Promise<void> } = {}) {
   const output: Output = {
     ...silentOutput,
     readLevel: () => (deck.getSnapshot()?.getSnapshot().live ? 0.15 + 0.1 * Math.sin(performance.now() / 120) : 0),
   };
   const deck = new SessionDeck(output, (output) => fakeSession({ evaluating, output }).session);
-  if (code !== undefined) void deck.go(code, source);
+  if (code !== undefined) void deck.go(code, id);
   return Promise.resolve(deck);
 }
 

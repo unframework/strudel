@@ -41,7 +41,7 @@ test('session state follows play and stop, with the transport while there is a s
 
   await act(() => result.current.deck.play('s("bd")', 'p1'));
   assert.equal(result.current.session.live, true);
-  assert.equal(result.current.session.source, 'p1');
+  assert.equal(result.current.session.pattern?.id, 'p1');
   assert.notEqual(result.current.session.transport, null);
 
   act(() => result.current.deck.stop());

@@ -17,14 +17,13 @@ async function load(): Promise<Runtime> {
   let live: Repl | null = null;
 
   return {
-    createRepl(transport, output, onUpdateState) {
+    createRepl(transport, output) {
       if (live) throw new Error('previous repl is still live');
 
       const repl = core.repl({
         onSchedule: output.onSchedule,
         getTime: transport.clock.now,
         transpiler,
-        onUpdateState,
       });
       repl.scheduler.setClockSource(transport);
       const unsubscribe = transport.subscribe(() => repl.scheduler.wake());
@@ -32,7 +31,7 @@ async function load(): Promise<Runtime> {
       const handle: Repl = {
         async evaluate(code) {
           const pattern = await repl.evaluate(code, false);
-          if (pattern === undefined) return undefined;
+          if (pattern === undefined) throw repl.state.evalError;
           if (live === handle && !repl.scheduler.started) await repl.start();
           return { locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })) };
         },

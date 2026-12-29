@@ -5,16 +5,19 @@ describe('Session', () => {
   it('starts live and idle', () => {
     const { session } = fakeSession();
 
-    expect(session.getSnapshot()).toEqual({ live: true, pending: false, source: null, error: null, playing: null });
+    expect(session.getSnapshot()).toEqual({ live: true, pending: false, lastEval: null, pattern: null });
   });
 
-  it('records the source of its latest evaluation alongside its error', async () => {
+  it('a failed go records the error under its id and keeps the previous pattern', async () => {
     const { session } = fakeSession();
 
     await session.go('s("bd")', 'p1');
     await session.go('broken', 'p2');
 
-    expect(session.getSnapshot()).toMatchObject({ source: 'p2', error: 'Unexpected token' });
+    expect(session.getSnapshot()).toMatchObject({
+      lastEval: { id: 'p2', error: 'Unexpected token' },
+      pattern: { id: 'p1', code: 's("bd")' },
+    });
   });
 
   it('go activates the output synchronously, inside the user gesture, before evaluating', () => {
@@ -53,8 +56,7 @@ describe('Session', () => {
     expect(session.getSnapshot()).toMatchObject({
       live: true,
       pending: false,
-      source: 'p1',
-      error: 'Unexpected token',
+      lastEval: { id: 'p1', error: 'Unexpected token' },
     });
   });
 
@@ -67,8 +69,7 @@ describe('Session', () => {
     expect(session.getSnapshot()).toMatchObject({
       live: false,
       pending: false,
-      source: 'p1',
-      error: 'Unexpected token',
+      lastEval: { id: 'p1', error: 'Unexpected token' },
     });
   });
 
@@ -78,24 +79,15 @@ describe('Session', () => {
     await session.go('broken', 'p1');
     await session.go('s("bd")', 'p1');
 
-    expect(session.getSnapshot().error).toBeNull();
+    expect(session.getSnapshot().lastEval).toEqual({ id: 'p1', error: null });
   });
 
-  it('records what is playing with its code locations', async () => {
+  it('records the evaluated pattern with its code locations', async () => {
     const { session } = fakeSession();
 
     await session.go('s("bd")', 'p1');
 
-    expect(session.getSnapshot().playing).toEqual({ source: 'p1', code: 's("bd")', locations: [{ from: 3, to: 5 }] });
-  });
-
-  it('a failed go keeps the previous pattern as playing', async () => {
-    const { session } = fakeSession();
-
-    await session.go('s("bd")', 'p1');
-    await session.go('broken', 'p2');
-
-    expect(session.getSnapshot().playing).toMatchObject({ source: 'p1', code: 's("bd")' });
+    expect(session.getSnapshot().pattern).toEqual({ id: 'p1', code: 's("bd")', locations: [{ from: 3, to: 5 }] });
   });
 
   it('is pending while evaluating', async () => {
@@ -110,7 +102,7 @@ describe('Session', () => {
     expect(session.getSnapshot().pending).toBe(false);
   });
 
-  it('ignores repl updates from an evaluation that finishes after stop', async () => {
+  it('ignores an evaluation that finishes after stop', async () => {
     const evaluating = deferred();
     const { session } = fakeSession({ evaluating: evaluating.promise });
 
@@ -119,7 +111,12 @@ describe('Session', () => {
     evaluating.resolve();
     await going;
 
-    expect(session.getSnapshot()).toEqual({ live: false, pending: false, source: 'p1', error: null, playing: null });
+    expect(session.getSnapshot()).toEqual({
+      live: false,
+      pending: false,
+      lastEval: { id: 'p1', error: null },
+      pattern: null,
+    });
   });
 
   it('notifies subscribers on change', async () => {

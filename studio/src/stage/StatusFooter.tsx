@@ -5,15 +5,15 @@ import type { StageState } from './useStage.ts';
 export function StatusFooter({ stage }: { stage: StageState }) {
   const { pattern } = stage;
   const { bootError } = useDeck();
-  const { source, error } = useSessionState();
+  const { lastEval } = useSessionState();
   const showPending = usePendingIndicator(stage.status === 'loading');
   const message =
     bootError !== undefined
       ? bootError.message
       : stage.status === 'failed'
         ? `could not load: ${stage.error.message}`
-        : source === pattern?.id
-          ? error
+        : lastEval !== null && lastEval.id === pattern?.id
+          ? lastEval.error
           : null;
 
   return (

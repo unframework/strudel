@@ -2,11 +2,6 @@ import { errorMessage } from '../helpers/errorMessage.ts';
 import { Notifier } from '../helpers/notifier.ts';
 import type { InternalTransport } from '../transport/internalTransport.ts';
 
-export interface ReplState {
-  pending: boolean;
-  error?: unknown;
-}
-
 export interface CodeRange {
   from: number;
   to: number;
@@ -25,8 +20,8 @@ export interface ActiveHap {
 }
 
 export interface Repl {
-  /** Resolves to undefined when the evaluation fails. */
-  evaluate(code: string): Promise<Evaluation | undefined>;
+  /** Rejects with the evaluation error; the previous pattern keeps playing. */
+  evaluate(code: string): Promise<Evaluation>;
   queryHaps(): ActiveHap[];
   dispose(): void;
 }
@@ -43,25 +38,29 @@ export interface Output {
 }
 
 export interface Runtime {
-  createRepl(transport: InternalTransport, output: Output, onUpdateState: (state: ReplState) => void): Repl;
+  createRepl(transport: InternalTransport, output: Output): Repl;
 }
 
-export interface Playing extends Evaluation {
-  source: string;
+export interface EvaluatedPattern extends Evaluation {
+  id: string;
   code: string;
+}
+
+export interface EvaluationStatus {
+  id: string;
+  error: string | null;
 }
 
 export interface SessionSnapshot {
   live: boolean;
   pending: boolean;
-  source: string | null;
-  error: string | null;
-  /** The last successful evaluation, which keeps playing through failed ones. */
-  playing: Playing | null;
+  lastEval: EvaluationStatus | null;
+  /** The last successfully evaluated pattern, which keeps playing through failed evaluations. */
+  pattern: EvaluatedPattern | null;
 }
 
 export class Session extends Notifier {
-  private snapshot: SessionSnapshot = { live: true, pending: false, source: null, error: null, playing: null };
+  private snapshot: SessionSnapshot = { live: true, pending: false, lastEval: null, pattern: null };
   private readonly repl: Repl;
 
   constructor(
@@ -70,27 +69,21 @@ export class Session extends Notifier {
     private readonly output: Output,
   ) {
     super();
-    this.repl = runtime.createRepl(transport, output, (state) => {
-      if (!this.snapshot.live) return;
-      this.update({
-        pending: state.pending,
-        error: state.error === undefined ? null : errorMessage(state.error),
-      });
-    });
+    this.repl = runtime.createRepl(transport, output);
   }
 
   getSnapshot = (): SessionSnapshot => this.snapshot;
 
-  go = async (code: string, source: string): Promise<void> => {
+  go = async (code: string, id: string): Promise<void> => {
     if (!this.snapshot.live) throw new Error('session is stopped');
     this.output.activate();
-    this.update({ source });
+    this.update({ pending: true, lastEval: { id, error: null } });
 
     try {
       const evaluation = await this.repl.evaluate(code);
-      if (evaluation !== undefined && this.snapshot.live) this.update({ playing: { ...evaluation, source, code } });
+      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, id, code } });
     } catch (err) {
-      if (this.snapshot.live) this.update({ pending: false, error: errorMessage(err) });
+      if (this.snapshot.live) this.update({ pending: false, lastEval: { id, error: errorMessage(err) } });
     }
   };
 

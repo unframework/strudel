@@ -1,6 +1,4 @@
 declare module '@strudel/core' {
-  import type { ReplState } from './session.ts';
-
   export interface Hap {
     whole?: { begin: { valueOf(): number } };
     context: { locations?: { start: number; end: number }[] };
@@ -17,12 +15,11 @@ declare module '@strudel/core' {
     onSchedule: (hap: unknown, time: number, cps: number) => void;
     getTime: () => number;
     transpiler: unknown;
-    onUpdateState: (state: ReplState) => void;
   }): {
     evaluate(code: string, autostart: boolean): Promise<Pattern | undefined>;
     start(): Promise<void>;
     stop(): void;
-    state: { miniLocations: [number, number][] };
+    state: { miniLocations: [number, number][]; evalError?: unknown };
     scheduler: {
       started: boolean;
       pattern?: Pattern;

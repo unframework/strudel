@@ -13,15 +13,15 @@ export class SessionDeck extends Notifier {
 
   getSnapshot = (): Session | null => this.session;
 
-  go = async (code: string, source: string): Promise<void> => {
-    if (this.session?.getSnapshot().live) return this.session.go(code, source);
+  go = async (code: string, id: string): Promise<void> => {
+    if (this.session?.getSnapshot().live) return this.session.go(code, id);
 
     const next = this.createSession(this.output);
     this.session = next;
     this.notify();
 
-    await next.go(code, source);
-    if (next.getSnapshot().error !== null) next.stop();
+    await next.go(code, id);
+    if (next.getSnapshot().pattern === null) next.stop();
   };
 
   stop = (): void => {
