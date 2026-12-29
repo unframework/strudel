@@ -3,6 +3,7 @@ packages:
   - examples/*
   - tools/dbpatch
   - website/
+  - studio/
 
 catalog:
   '@codemirror/autocomplete': ^6.20.4

@@ -1,0 +1,95 @@
+declare module '@strudel/core' {
+  export interface Hap {
+    whole?: object;
+    duration: { valueOf(): number };
+    context: { locations?: { start: number; end: number }[] };
+    value?: { color?: string; markcss?: string };
+  }
+
+  export interface Pattern {
+    readonly _Pattern: true;
+  }
+
+  export function evalScope(...modules: unknown[]): Promise<unknown[]>;
+  export function repl(options: {
+    onSchedule: (hap: Hap, time: number, cps: number) => void;
+    editPattern: (pattern: Pattern) => Pattern;
+    getTime: () => number;
+    transpiler: unknown;
+    injectSites?: boolean;
+  }): {
+    evaluate(code: string, autostart: boolean): Promise<Pattern | undefined>;
+    start(): Promise<void>;
+    stop(): void;
+    state: {
+      miniLocations: [number, number][];
+      mounts: { from: number; to: number; model: { type: string } }[];
+      evalError?: unknown;
+    };
+    scheduler: {
+      started: boolean;
+      pattern?: Pattern;
+      setClockSource(source: object): void;
+      wake(): void;
+    };
+  };
+}
+
+declare module '@strudel/transpiler' {
+  export const transpiler: unknown;
+}
+
+declare module '@strudel/webaudio' {
+  export function webaudioOutput(hap: unknown, time: number, cps: number): void;
+  export function setAudioContext(context: AudioContext): AudioContext;
+  export function initAudio(): Promise<void>;
+  export function registerSynthSounds(): Promise<void>;
+  export function registerZZFXSounds(): Promise<void>;
+  export function samples(url: string): Promise<void>;
+  export function aliasBank(url: string): Promise<void>;
+  export function getMasterAnalyser(): AnalyserNode;
+  export function getMasterAnalyserData(): Float32Array;
+}
+
+declare module '@strudel/linectrl';
+
+declare module '@strudel/linectrl/controls/editor.mjs' {
+  import type { Extension } from '@codemirror/state';
+  import { WidgetType, type EditorView } from '@codemirror/view';
+
+  export class ControlWidget extends WidgetType {
+    constructor(kind: 'cc' | 'note', num: number | null, options?: { align?: number | null; isStale?: boolean });
+    toDOM(view: EditorView): HTMLElement;
+  }
+  export const controlWidgetSupport: Extension;
+}
+
+declare module '@strudel/linectrl/controls/rig.mjs' {
+  export type ControllerStatus =
+    | { phase: 'idle' }
+    | { phase: 'waiting' | 'connected'; device: string }
+    | { phase: 'unavailable'; device: string; error: string };
+
+  export interface ControllerMessage {
+    seq: number;
+    type: 'cc' | 'noteon' | 'noteoff';
+    channel: number;
+    num: number;
+    value: number;
+  }
+
+  export const controller: {
+    getStatus(): ControllerStatus;
+    subscribe(listener: () => void): () => void;
+    getRecentMessages(): ControllerMessage[];
+    subscribeMessages(listener: () => void): () => void;
+    setDevice(device: string): Promise<void>;
+    resync(): void;
+  };
+}
+
+declare module '@strudel/midi' {
+  export function getMidiInputNames(): Promise<string[]>;
+}
+declare module '@strudel/mini';
+declare module '@strudel/tonal';
