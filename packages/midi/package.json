@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "test": "vitest run",
     "prepublishOnly": "npm run build"
   },
   "repository": {
@@ -34,7 +35,8 @@
     "webmidi": "^3.3.1"
   },
   "devDependencies": {
-    "vite": "^6.4.6"
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=18.0.0"

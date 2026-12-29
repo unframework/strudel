@@ -9,6 +9,7 @@ import createClock from './zyklus.mjs';
 import { Pattern } from '@strudel/pattern';
 export { controls, createClock };
 export * from '@strudel/pattern';
+export * from './clocksource.mjs';
 export * from './controls.mjs';
 export * from './cyclist.mjs';
 export * from './repl.mjs';

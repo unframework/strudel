@@ -24,10 +24,12 @@ export class MidiInput {
 
     this._refs = {};
     this._refsByChan = {};
+    this._widgetListeners = [];
 
     this._loadAllStates();
 
     this.initialDevice = this._startDeviceListener();
+    this.isConnected = !!this.initialDevice;
   }
 
   /**
@@ -59,6 +61,13 @@ export class MidiInput {
           device = await this._waitForDevice();
         }
 
+        this.isConnected = true;
+        try {
+          this._widgetListeners.forEach((cb) => cb());
+        } catch (err) {
+          console.error('[midi] error in widget listener callback:', err);
+        }
+
         // Wait a bit for device to be ready to receive last state
         await new Promise((resolve) => setTimeout(resolve, 2000));
 
@@ -76,6 +85,13 @@ export class MidiInput {
 
         device.removeListener('midimessage', midiListener);
         device = null; // Clear var to trigger wait for connection
+
+        this.isConnected = false;
+        try {
+          this._widgetListeners.forEach((cb) => cb());
+        } catch (err) {
+          console.error('[midi] error in widget listener callback:', err);
+        }
       }
     })();
 
@@ -190,5 +206,12 @@ export class MidiInput {
         output.sendControlChange(ccn, scaled, channel);
       }
     }
+  }
+
+  registerWidgetListener(callback) {
+    // TODO clean up (elsewhere?)
+    this._widgetListeners.push(callback);
+
+    callback();
   }
 }

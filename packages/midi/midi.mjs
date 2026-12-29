@@ -25,6 +25,7 @@ import { getAudioContext, getClockBridge } from '@strudel/webaudio';
 import { scheduleAtTime, ensureMinimalOutput } from '../superdough/helpers.mjs';
 import { getMidiDeviceNamesString, getDevice } from './util.mjs';
 import { MidiInput } from './input.mjs';
+import { setWidget } from '../codemirror/widget.mjs';
 
 // if you use WebMidi from outside of this package, make sure to import that instance:
 export const { WebMidi } = _WebMidi;
@@ -68,6 +69,11 @@ export function enableWebMidi(options = {}) {
       { sysex: true },
     );
   });
+}
+
+export async function getMidiInputNames() {
+  await enableWebMidi();
+  return WebMidi.inputs.map((input) => input.name);
 }
 
 // send start/stop messages to outputs when repl starts/stops
@@ -547,7 +553,33 @@ const midiInputs = {};
 export async function midin(input) {
   const instance = await _initializeInput(input);
 
-  return instance.createCC.bind(instance);
+  const cc = instance.createCC.bind(instance);
+  cc._midiInput = instance;
+
+  return cc;
+}
+
+// Show a connection status box for the midi input as the widget with the given id
+function createMidiInputWidget(id, instance) {
+  const rootNode = document.createElement('div');
+  rootNode.style.border = '1px solid #888';
+  rootNode.style.height = '2em';
+
+  instance.registerWidgetListener(() => {
+    rootNode.style.borderColor = instance.isConnected ? '#0f0' : '#f00';
+    rootNode.innerText = `MIDI Input: ${instance.input} | Connected?: ${JSON.stringify(instance.isConnected)}`;
+  });
+
+  setWidget(id, rootNode);
+}
+
+export async function midinWithID(id, input) {
+  const cc = await midin(input);
+  const instance = cc._midiInput;
+
+  createMidiInputWidget(id, instance);
+
+  return cc;
 }
 
 /**
