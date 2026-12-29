@@ -1,7 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { openSyncedPatternStore } from './patterns/syncedPatternStore.ts';
+import { openPatternStore } from './patterns/openPatternStore.ts';
+import { PatternSyncProvider } from './patterns/PatternSyncProvider.tsx';
 import { PatternStoreProvider } from './patterns/PatternStoreProvider.tsx';
 import { loadRuntime } from './session/runtime.ts';
 import { Session } from './session/session.ts';
@@ -19,15 +20,17 @@ async function loadSessionDeck() {
 }
 
 const sessionDeckBoot = loadSessionDeck();
-const patternStore = openSyncedPatternStore();
+const patterns = openPatternStore();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <PatternStoreProvider store={patternStore}>
-        <SessionDeckProvider boot={sessionDeckBoot}>
-          <Studio />
-        </SessionDeckProvider>
+      <PatternStoreProvider store={patterns.store}>
+        <PatternSyncProvider sync={patterns.sync}>
+          <SessionDeckProvider boot={sessionDeckBoot}>
+            <Studio />
+          </SessionDeckProvider>
+        </PatternSyncProvider>
       </PatternStoreProvider>
     </BrowserRouter>
   </StrictMode>,

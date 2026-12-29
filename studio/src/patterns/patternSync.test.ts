@@ -1,8 +1,9 @@
+// @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { LocalPatternStore, type PatternRow, type RevisionRow } from './localPatternStore.ts';
-import { SyncQueue, syncPatterns, type PatternRemote } from './patternSync.ts';
+import { PatternSync, SyncQueue, syncPatterns, type PatternRemote } from './patternSync.ts';
 
 function createMemoryRemote() {
   const patterns = new Map<string, PatternRow>();
@@ -176,4 +177,48 @@ test('an import moves a head it set before', async () => {
   );
 
   assert.equal((await device.get('p')).code, 'newer');
+});
+
+test('without a remote, sync stays in error and counts edits as unsynced', async () => {
+  const device = openDevice();
+  const sync = new PatternSync(device, null);
+  await addPattern(device, 'p', 'one');
+  await device.save('p', 'two');
+
+  await vi.waitFor(() => assert.equal(sync.getSnapshot().unsyncedCount, 2));
+  assert.equal(sync.getSnapshot().error, 'sync is not configured');
+});
+
+test('a local edit syncs and the unsynced count returns to zero', async () => {
+  const { remote, patterns } = createMemoryRemote();
+  const device = openDevice();
+  const sync = new PatternSync(device, remote);
+  await addPattern(device, 'p', 'one');
+
+  await vi.waitFor(() => assert.equal(patterns.get('p')?.id, 'p'));
+  await vi.waitFor(() => {
+    const { running, unsyncedCount, lastSyncedAt, error } = sync.getSnapshot();
+    assert.deepEqual({ running, unsyncedCount, error }, { running: false, unsyncedCount: 0, error: null });
+    assert.notEqual(lastSyncedAt, undefined);
+  });
+});
+
+test('a sync error stays until a later run succeeds', async () => {
+  const { remote } = createMemoryRemote();
+  let failing = true;
+  const flaky: PatternRemote = {
+    ...remote,
+    async pullPatternsSince(time) {
+      if (failing) throw new Error('offline');
+      return remote.pullPatternsSince(time);
+    },
+  };
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const sync = new PatternSync(openDevice(), flaky);
+
+  await vi.waitFor(() => assert.equal(sync.getSnapshot().error, 'offline'));
+  failing = false;
+  sync.request();
+  await vi.waitFor(() => assert.equal(sync.getSnapshot().error, null));
+  assert.notEqual(sync.getSnapshot().lastSyncedAt, undefined);
 });

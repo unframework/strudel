@@ -5,6 +5,7 @@ import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useWindowKeymap } from './interaction/keyboard.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
+import { SyncIndicator } from './patterns/SyncIndicator.tsx';
 import { useDeck } from './session/SessionDeckProvider.tsx';
 import { StageArea } from './stage/StageArea.tsx';
 import { StatusFooter } from './stage/StatusFooter.tsx';
@@ -48,6 +49,7 @@ export function Studio() {
         <span className="font-display text-2xl leading-none">studio</span>
         <TransportControls onGo={onGo} />
         <div className="ml-auto flex gap-2">
+          <SyncIndicator />
           <button className={paneButtonClass} onClick={finderPane.toggle}>
             [find]
           </button>

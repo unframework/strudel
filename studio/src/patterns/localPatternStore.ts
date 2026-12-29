@@ -115,6 +115,11 @@ export class LocalPatternStore extends Notifier implements PatternStore {
     return (await db.getAllFromIndex('revisions', 'dirty')).map(clean);
   }
 
+  async unsyncedRevisionCount() {
+    const db = await this.dbReady;
+    return db.countFromIndex('revisions', 'dirty');
+  }
+
   async dirtyPatterns() {
     const db = await this.dbReady;
     return (await db.getAllFromIndex('patterns', 'dirty')).map(clean);
