@@ -31,5 +31,6 @@ declare module '@strudel/webaudio' {
   export function getMasterAnalyserData(): Float32Array;
 }
 
+declare module '@strudel/linectrl';
 declare module '@strudel/mini';
 declare module '@strudel/tonal';

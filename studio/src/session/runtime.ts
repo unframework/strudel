@@ -5,7 +5,7 @@ import type { Repl, Runtime } from './session.ts';
 let runtimePromise: Promise<Runtime> | undefined;
 
 async function load(): Promise<Runtime> {
-  await core.evalScope(core, import('@strudel/mini'), import('@strudel/tonal'));
+  await core.evalScope(core, import('@strudel/mini'), import('@strudel/tonal'), import('@strudel/linectrl'));
 
   let live: Repl | null = null;
 

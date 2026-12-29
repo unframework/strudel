@@ -7,8 +7,27 @@ export interface ReplState {
   error?: unknown;
 }
 
+export interface CodeRange {
+  from: number;
+  to: number;
+}
+
+export interface Evaluation {
+  /** Ranges in the evaluated code that haps can point back to. */
+  locations: CodeRange[];
+}
+
+export interface ActiveHap {
+  begin: number;
+  locations: CodeRange[];
+  color?: string;
+  markcss?: string;
+}
+
 export interface Repl {
-  evaluate(code: string): Promise<unknown>;
+  /** Resolves to undefined when the evaluation fails. */
+  evaluate(code: string): Promise<Evaluation | undefined>;
+  activeHaps(): ActiveHap[];
   dispose(): void;
 }
 
@@ -27,15 +46,22 @@ export interface Runtime {
   createRepl(transport: InternalTransport, output: Output, onUpdateState: (state: ReplState) => void): Repl;
 }
 
+export interface Playing extends Evaluation {
+  source: string;
+  code: string;
+}
+
 export interface SessionSnapshot {
   live: boolean;
   pending: boolean;
   source: string | null;
   error: string | null;
+  /** The last successful evaluation, which keeps playing through failed ones. */
+  playing: Playing | null;
 }
 
 export class Session extends Notifier {
-  private snapshot: SessionSnapshot = { live: true, pending: false, source: null, error: null };
+  private snapshot: SessionSnapshot = { live: true, pending: false, source: null, error: null, playing: null };
   private readonly repl: Repl;
 
   constructor(
@@ -61,11 +87,14 @@ export class Session extends Notifier {
     this.update({ source });
 
     try {
-      await this.repl.evaluate(code);
+      const evaluation = await this.repl.evaluate(code);
+      if (evaluation !== undefined && this.snapshot.live) this.update({ playing: { ...evaluation, source, code } });
     } catch (err) {
       if (this.snapshot.live) this.update({ pending: false, error: errorMessage(err) });
     }
   };
+
+  activeHaps = (): ActiveHap[] => this.repl.activeHaps();
 
   stop = (): void => {
     if (!this.snapshot.live) return;
