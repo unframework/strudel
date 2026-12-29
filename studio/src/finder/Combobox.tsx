@@ -1,74 +1,58 @@
 import clsx from 'clsx';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
 import { useKeyScope } from '../interaction/keyboard.tsx';
-import { useAsync } from '../helpers/async.ts';
-import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
+import type { ListSelector } from '../interaction/useListSelector.ts';
 import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
 
-export type Search<Hit> = (query: string) => Promise<readonly Hit[]>;
+export type Search<Item> = (query: string) => Promise<readonly Item[]>;
 
-export function Combobox<Hit extends { id: string }>({
-  search,
+export interface SearchResults<Item> {
+  query: string;
+  items: readonly Item[];
+}
+
+export function Combobox<Item extends { id: string }>({
+  query,
+  onQueryChange,
+  results,
+  error,
+  pending,
+  selector,
   placeholder,
   emptyText,
-  renderHit,
-  onSelected,
-  onPick,
-  onAccept,
+  renderItem,
+  onNext,
 }: {
-  search: Search<Hit>;
+  query: string;
+  onQueryChange: (query: string) => void;
+  results: SearchResults<Item> | undefined;
+  error: Error | undefined;
+  pending: boolean;
+  selector: ListSelector<Item>;
   placeholder: string;
   emptyText: (query: string) => string;
-  renderHit: (hit: Hit) => ReactNode;
-  onSelected: (id: string | undefined) => void;
-  onPick: (hit: Hit) => void;
-  onAccept: (hit: Hit) => void;
+  renderItem: (item: Item) => ReactNode;
+  /** The user is done narrowing down and moves on with the selected item. */
+  onNext: () => void;
 }) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const activeRef = useRef<HTMLLIElement>(null);
-  const [query, setQuery] = useState('');
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const searching = useAsync(async () => ({ query, hits: await search(query) }), [search, query]);
-  const [, error, pending] = searching;
-  const results = useLastAsyncValue(searching);
-  const [seenResults, setSeenResults] = useState(results);
+  const selectedRef = useRef<HTMLLIElement>(null);
   const showPending = usePendingIndicator(pending);
-
-  if (results !== seenResults) {
-    setSeenResults(results);
-    if (pickedId !== null && !results?.hits.some((hit) => hit.id === pickedId)) setPickedId(null);
-  }
-
-  const hits = results?.hits ?? [];
-  const active = hits.find((hit) => hit.id === pickedId) ?? hits[0];
+  const { selected } = selector;
   const optionId = (id: string) => `${listId}-${id}`;
-
-  useLayoutEffect(() => {
-    onSelected(active?.id);
-  }, [onSelected, active?.id]);
 
   useAutoFocus(inputRef, (input) => input.select());
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [active?.id]);
-
-  const pick = (hit: Hit) => {
-    setPickedId(hit.id);
-    onPick(hit);
-  };
-
-  const step = (from: Hit, move: number) => {
-    const position = hits.indexOf(from);
-    setPickedId(hits[Math.max(0, Math.min(hits.length - 1, position + move))].id);
-  };
+    selectedRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [selected?.id]);
 
   const onKeyDown = useKeyScope(
-    active === undefined
+    selected === undefined
       ? {}
-      : { arrowdown: () => step(active, 1), arrowup: () => step(active, -1), enter: () => pick(active) },
+      : { arrowdown: () => selector.step(1), arrowup: () => selector.step(-1), enter: onNext },
   );
 
   return (
@@ -80,11 +64,11 @@ export function Combobox<Hit extends { id: string }>({
           aria-expanded
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={active === undefined ? undefined : optionId(active.id)}
+          aria-activedescendant={selected === undefined ? undefined : optionId(selected.id)}
           className="input input-sm w-full border-0 bg-transparent focus:outline-none"
           placeholder={placeholder}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={onKeyDown}
         />
         {showPending ? (
@@ -117,24 +101,26 @@ export function Combobox<Hit extends { id: string }>({
           if ((event.target as Element).closest('[role=option]') === null) inputRef.current!.focus();
         }}
       >
-        {hits.map((hit) => (
+        {results?.items.map((item) => (
           <li
-            key={hit.id}
-            id={optionId(hit.id)}
+            key={item.id}
+            id={optionId(item.id)}
             role="option"
-            aria-selected={hit === active}
-            ref={hit === active ? activeRef : undefined}
+            aria-selected={item === selected}
+            ref={item === selected ? selectedRef : undefined}
             className={clsx(
               'flex cursor-default gap-2 px-2',
-              hit === active ? 'bg-base-content/25' : 'hover:bg-base-300',
+              item === selected ? 'bg-base-content/25' : 'hover:bg-base-300',
             )}
-            onClick={() => pick(hit)}
-            onDoubleClick={() => onAccept(hit)}
+            onClick={() => {
+              selector.select(item.id);
+              onNext();
+            }}
           >
-            {renderHit(hit)}
+            {renderItem(item)}
           </li>
         ))}
-        {results?.hits.length === 0 && <li className="px-2 text-secondary">{emptyText(results.query)}</li>}
+        {results?.items.length === 0 && <li className="px-2 text-secondary">{emptyText(results.query)}</li>}
       </ul>
     </div>
   );

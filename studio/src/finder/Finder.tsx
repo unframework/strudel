@@ -3,6 +3,9 @@ import { useRef, useState } from 'react';
 import { CodeView } from '../editor/CodeView.tsx';
 import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { SubmitArea } from '../interaction/keyboard.tsx';
+import { useListSelector } from '../interaction/useListSelector.ts';
+import { useAsync } from '../helpers/async.ts';
+import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
 import { paneButtonClass } from '../pane/SidePane.tsx';
 import type { StoredPattern } from '../patterns/patternStore.ts';
 import { Combobox, type Search } from './Combobox.tsx';
@@ -61,17 +64,27 @@ export function Finder({
 }) {
   const queryRef = useRef<FocusAreaHandle>(null);
   const previewRef = useRef<FocusAreaHandle>(null);
-  const [selectedId, setSelectedId] = useState<string>();
+  const [query, setQuery] = useState('');
+  const searching = useAsync(async () => ({ query, items: await search(query) }), [search, query]);
+  const [, error, pending] = searching;
+  const results = useLastAsyncValue(searching);
+  const selector = useListSelector(results?.items);
+  const { selected } = selector;
 
   return (
-    <SubmitArea onSubmit={() => selectedId !== undefined && onLoad(selectedId)}>
+    <SubmitArea onSubmit={() => selected !== undefined && onLoad(selected.id)}>
       <div className="flex h-full flex-col">
         <FocusArea ref={queryRef} autoFocus>
           <Combobox
-            search={search}
+            query={query}
+            onQueryChange={setQuery}
+            results={results}
+            error={error}
+            pending={pending}
+            selector={selector}
             placeholder="find pattern"
             emptyText={(query) => (query === '' ? 'no patterns yet' : 'no patterns match')}
-            renderHit={(hit) => (
+            renderItem={(hit) => (
               <>
                 <span className="flex-1 truncate">
                   <HighlightedName name={hit.name} indices={hit.indices} />
@@ -79,17 +92,15 @@ export function Finder({
                 {hit.id === loadedId && <span className="text-secondary">active</span>}
               </>
             )}
-            onSelected={setSelectedId}
-            onPick={() => previewRef.current!.focus()}
-            onAccept={(hit) => onLoad(hit.id)}
+            onNext={() => previewRef.current!.focus()}
           />
         </FocusArea>
-        {selectedId !== undefined && (
+        {selected !== undefined && (
           <FocusArea ref={previewRef} onDismiss={() => queryRef.current!.focus()}>
             <PatternPreview
-              pattern={patterns.find((pattern) => pattern.id === selectedId)}
+              pattern={patterns.find((pattern) => pattern.id === selected.id)}
               onHeaderPress={() => previewRef.current!.focus()}
-              onLoad={() => onLoad(selectedId)}
+              onLoad={() => onLoad(selected.id)}
             />
           </FocusArea>
         )}
