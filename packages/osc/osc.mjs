@@ -6,7 +6,7 @@ This program is free software: you can redistribute it and/or modify it under th
 
 import { logger, register } from '@strudel/core';
 import { ensureMinimalOutput, getClockBridge } from '@strudel/webaudio';
-import { parseControlsFromHap } from './controls.mjs';
+import { convertToDirtUnits, isEncodable, parseControlsFromHap, touchKey } from './controls.mjs';
 
 export { decayToDirtSize, parseControlsFromHap } from './controls.mjs';
 
@@ -14,6 +14,7 @@ export const DEFAULT_OSC_URL = 'ws://localhost:8080';
 let oscUrl = DEFAULT_OSC_URL;
 
 const RETRY_MS = 1000;
+const TOUCH_INTERVAL_MS = 20;
 
 let connection; // Promise<WebSocket>
 let retryAt = 0;
@@ -147,6 +148,30 @@ export async function superdirtOutput(hap, targetTime, cps = 1) {
     });
   }
 }
+
+const pendingTouches = new Map();
+let touchFlush;
+let nextTouchFlush = 0;
+
+async function flushTouches() {
+  const touches = [...pendingTouches];
+  pendingTouches.clear();
+  touchFlush = undefined;
+  nextTouchFlush = performance.now() + TOUCH_INTERVAL_MS;
+  for (const [touchid, changes] of touches) {
+    convertToDirtUnits(changes);
+    const args = Object.entries(changes).filter(([, value]) => isEncodable(value));
+    args.length && (await sendOscFrame({ address: '/dirt/touch', args: [touchKey(touchid), ...args.flat()] }));
+  }
+}
+
+// coalesces into at most one message per touch per interval, latest values winning
+export function oscAftertouch(touchid, changes) {
+  pendingTouches.set(touchid, { ...pendingTouches.get(touchid), ...changes });
+  touchFlush ??= setTimeout(flushTouches, Math.max(0, nextTouchFlush - performance.now()));
+}
+oscOutput.aftertouch = oscAftertouch;
+superdirtOutput.aftertouch = oscAftertouch;
 
 /**
  *

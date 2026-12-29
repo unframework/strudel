@@ -15,6 +15,7 @@ import {
   setTransportFuncs,
   setWakeFunc,
 } from './schedulerState.mjs';
+import { Aftertouch } from './aftertouch.mjs';
 
 /**
  * Creates a new Repl
@@ -85,7 +86,7 @@ export function repl({
   };
 
   const schedulerOptions = {
-    onSchedule: getSchedule({ onSchedule }),
+    onSchedule: getSchedule({ onSchedule, aftertouch: new Aftertouch(getTime) }),
     getTime,
     onToggle: (started) => {
       updateState({ started });
@@ -345,15 +346,26 @@ export function repl({
   return { scheduler, evaluate, start, stop, pause, setCps, setPattern, setCode, toggle, state };
 }
 
+const touchHandlers = (hap, onSchedule, runsDefault) =>
+  [...new Set([runsDefault && onSchedule.aftertouch, hap.context.onTouch])].filter(Boolean);
+
 export const getSchedule =
-  ({ onSchedule }) =>
+  ({ onSchedule, aftertouch }) =>
   async (hap, t, cps) => {
     try {
-      if (!hap.context.onSchedule || !hap.context.dominantSchedule) {
-        await onSchedule(hap, t, cps);
+      const runsDefault = !hap.context.onSchedule || !hap.context.dominantSchedule;
+      const handlers = touchHandlers(hap, onSchedule, runsDefault);
+      const touched =
+        handlers.length && hap.live && typeof hap.value === 'object'
+          ? aftertouch.track(hap, t + hap.duration / cps + (hap.value.release ?? 0), (touchid, changes) =>
+              handlers.forEach((handler) => handler(touchid, changes)),
+            )
+          : hap;
+      if (runsDefault) {
+        await onSchedule(touched, t, cps);
       }
       if (hap.context.onSchedule) {
-        await hap.context.onSchedule(hap, t, cps);
+        await hap.context.onSchedule(touched, t, cps);
       }
     } catch (err) {
       errorLogger(err, 'getSchedule');
