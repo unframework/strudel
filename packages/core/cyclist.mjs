@@ -14,6 +14,7 @@ export class Cyclist {
     onSchedule,
     onTrigger,
     onToggle,
+    onRestart,
     onError,
     getTime,
     latency = 0.1,
@@ -40,6 +41,7 @@ export class Cyclist {
     this.lastEnd = 0; // query end of last tick
     this.getTime = getTime; // get absolute time
     this.onToggle = onToggle;
+    this.onRestart = onRestart;
     this.onSchedule = onSchedule;
     this.onError = onError;
     this.latency = latency; // fixed trigger time offset
@@ -198,6 +200,7 @@ export class Cyclist {
         const anchor = anchorCycle(source, now);
         this.clockOffset = Math.floor(anchor);
         this.lastEnd = anchor - this.clockOffset;
+        this.onRestart?.();
       }
 
       const begin = this.lastEnd;

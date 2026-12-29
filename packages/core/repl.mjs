@@ -7,6 +7,7 @@ import { errorLogger, logger, register, Pattern, isPattern, silence, stack } fro
 import {
   setClockSourceFunc,
   setCpsFunc,
+  restartRun,
   setIsStarted,
   setPattern as exposeSchedulerPattern,
   setTime,
@@ -16,6 +17,7 @@ import {
   setWakeFunc,
 } from './schedulerState.mjs';
 import { Aftertouch } from './aftertouch.mjs';
+import { SITE_BINDING, SiteMounts } from './sites.mjs';
 
 /**
  * Creates a new Repl
@@ -37,6 +39,7 @@ import { Aftertouch } from './aftertouch.mjs';
  * @param {*} options.clearInterval
  * @param {*} options.id
  * @param {*} options.mondo = false
+ * @param {*} options.injectSites = false, whether the transpiler wraps calls of registered site functions in `__site` and each evaluation collects what they mount
  * @returns {object}
  */
 export function repl({
@@ -56,6 +59,7 @@ export function repl({
   clearInterval,
   id,
   mondo = false,
+  injectSites = false,
 }) {
   if (defaultOutput) {
     throw new Error(
@@ -70,6 +74,7 @@ export function repl({
     pattern: undefined,
     miniLocations: [],
     widgets: [],
+    mounts: [],
     pending: false,
     started: false,
   };
@@ -96,6 +101,7 @@ export function repl({
         reset_state();
       }
     },
+    onRestart: restartRun,
     setInterval,
     clearInterval,
     beforeStart,
@@ -267,23 +273,32 @@ export function repl({
     });
   };
 
+  let liveEvaluation = new AbortController();
+
   const evaluate = async (code, autostart = true, shouldHush = true) => {
     if (!code) {
       throw new Error('no code to evaluate');
     }
+    const evaluation = new AbortController();
     try {
       updateState({ code, pending: true });
       await injectPatternMethods();
       setTime(() => scheduler.now()); // TODO: refactor?
       setClockTime(() => scheduler.getTime()); // TODO: refactor?
-      await beforeEval?.({ code });
+      await beforeEval?.({ code, signal: evaluation.signal });
       allTransforms = []; // reset all transforms
       shouldHush && hush();
 
       if (mondo) {
         code = `mondolang\`${code}\``;
       }
-      let { pattern, meta } = await _evaluate(code, transpiler, transpilerOptions);
+      const sites = injectSites ? new SiteMounts(evaluation.signal) : null;
+      let { pattern, meta } = await _evaluate(
+        code,
+        transpiler,
+        { ...transpilerOptions, injectSites },
+        sites ? { [SITE_BINDING]: sites.site } : {},
+      ).finally(() => sites?.commit());
       if (Object.keys(pPatterns).length) {
         let patterns = [];
         let soloActive = false;
@@ -320,10 +335,13 @@ export function repl({
 
       logger(`[eval] code updated`);
       pattern = await setPattern(pattern, autostart);
+      liveEvaluation.abort();
+      liveEvaluation = evaluation;
       updateState({
         miniLocations: meta?.miniLocations || [],
         widgets: meta?.widgets || [],
         sliders: meta?.sliders || [],
+        mounts: sites?.mounts ?? [],
         activeCode: code,
         pattern,
         evalError: undefined,
@@ -334,6 +352,9 @@ export function repl({
       afterEval?.({ code, pattern, meta });
       return pattern;
     } catch (err) {
+      if (evaluation !== liveEvaluation) {
+        evaluation.abort();
+      }
       logger(`[eval] error: ${err.message}`, 'error');
       console.error(err);
       updateState({ evalError: err, pending: false });

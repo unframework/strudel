@@ -74,6 +74,7 @@ export const defaultSettings = {
   includePrebakeScriptInShare: true,
   settingsTab: 'settings',
   midiClockInput: '',
+  controllerInput: '',
 };
 
 let search = null;

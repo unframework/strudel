@@ -1,5 +1,5 @@
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view';
-import { CUE_ID_SOURCE, cuePhase, cueRun, getIsStarted, getTime, logger } from '@strudel/core';
+import { CUE_ID_SOURCE, cuePhase, cueRun, getPlayingCycle, logger } from '@strudel/core';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RADIUS = 5;
@@ -68,7 +68,7 @@ class CueWidget extends WidgetType {
     let wasConnected = false;
     const tick = () => {
       wasConnected ||= svg.isConnected;
-      const cycle = getIsStarted() ? getTime() : null;
+      const cycle = getPlayingCycle();
       const phase = cycle === null ? { kind: 'settled' } : cuePhase(cueRun.get(this.id), cycle);
       renderPhase(arc, check, phase, cycle);
       if (phase.kind !== 'settled' && !(wasConnected && !svg.isConnected)) {

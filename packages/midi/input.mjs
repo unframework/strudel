@@ -10,8 +10,8 @@ import { getDevice } from './util.mjs';
 
 /**
  * MIDI input device wrapper that manages connection and reconnection, tracks
- * persisted CC states, etc. These instances are long-lived and are maintained as singletons
- * (keyed globally by input string/number).
+ * persisted CC states, and exposes raw message I/O. Each instance is a single-use
+ * handle: it reconnects until `close()`.
  */
 export class MidiInput {
   /**
@@ -21,15 +21,18 @@ export class MidiInput {
   constructor(input) {
     this.input = input;
     this.stateKey = typeof input === 'string' ? input : undefined; // Saved state is not tracked for numeric index inputs
+    this.isConnected = false;
+    this._currentDevice = null;
 
     this._refs = {};
     this._refsByChan = {};
-    this._widgetListeners = [];
+    this._messageListeners = new Set();
+    this._connectionListeners = new Set();
+    this._lifetime = new AbortController();
 
     this._loadAllStates();
 
     this.initialDevice = this._startDeviceListener();
-    this.isConnected = !!this.initialDevice;
   }
 
   /**
@@ -39,103 +42,175 @@ export class MidiInput {
    * @returns {Pattern}
    */
   createCC(cc, chan) {
-    const lookupMap = chan === undefined ? this._refs : this._refsByChan[chan];
-    if (!(cc in lookupMap)) {
-      const initialState = this._loadState(chan);
-      lookupMap[cc] = initialState[cc] || 0;
-    }
-
+    const lookupMap = chan === undefined ? this._refs : (this._refsByChan[chan] ??= {});
+    lookupMap[cc] ??= 0;
     return ref(() => lookupMap[cc]);
+  }
+
+  /**
+   * Subscribe to raw incoming messages. A note-on with zero velocity is reported as 'noteoff'.
+   * @param {function('cc' | 'noteon' | 'noteoff', number, number, number): void} listener
+   *   called with (type, channel, cc or note number, raw 0-127 value)
+   * @returns {function(): void} unsubscribe
+   */
+  onMessage(listener) {
+    this._messageListeners.add(listener);
+    return () => this._messageListeners.delete(listener);
+  }
+
+  /**
+   * Subscribe to connection changes. Fires once the device is ready to receive output
+   * (after the stored CC values were re-sent) and again on disconnect.
+   * @param {function(boolean): void} listener called with the new `isConnected` value
+   * @returns {function(): void} unsubscribe
+   */
+  onConnectionChange(listener) {
+    this._connectionListeners.add(listener);
+    return () => this._connectionListeners.delete(listener);
+  }
+
+  /**
+   * Send a CC message to the output port matching the connected input. No-op while disconnected.
+   * @param {number} ccNum
+   * @param {number} value raw 0-127
+   * @param {number} chan 1-16
+   */
+  sendCC(ccNum, value, chan) {
+    this._output()?.sendControlChange(ccNum, value, chan);
+  }
+
+  /**
+   * Send a note message to the output port matching the connected input; zero velocity sends
+   * note-off. No-op while disconnected.
+   * @param {number} noteNum
+   * @param {number} velocity raw 0-127
+   * @param {number} chan 1-16
+   */
+  sendNote(noteNum, velocity, chan) {
+    const output = this._output();
+    if (velocity > 0) {
+      output?.sendNoteOn(noteNum, { channels: chan, rawAttack: velocity });
+    } else {
+      output?.sendNoteOff(noteNum, { channels: chan, rawRelease: 0 });
+    }
+  }
+
+  /**
+   * Stop reconnecting and release the device. Listeners are dropped without a final disconnect call.
+   */
+  close() {
+    this._messageListeners.clear();
+    this._connectionListeners.clear();
+    this._lifetime.abort();
+  }
+
+  _output() {
+    const device = this._currentDevice;
+    return device ? WebMidi.outputs.find((o) => o.name === device.name) : undefined;
   }
 
   _startDeviceListener() {
     const initialDevice = getDevice(this.input, WebMidi.inputs);
-
-    // Background connection loop
-    (async () => {
-      const midiListener = this._onMidiMessage.bind(this);
-      let device = initialDevice;
-
-      while (true) {
-        if (!device) {
-          device = await this._waitForDevice();
-        }
-
-        this.isConnected = true;
-        try {
-          this._widgetListeners.forEach((cb) => cb());
-        } catch (err) {
-          console.error('[midi] error in widget listener callback:', err);
-        }
-
-        // Wait a bit for device to be ready to receive last state
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-
-        try {
-          // Still continue if sending did not work
-          this._sendAllStates(device);
-        } catch (err) {
-          console.error('midiin: failed to send last state on connect:', device.name, err);
-        }
-
-        // Listen for incoming MIDI messages and for disconnection
-        device.addListener('midimessage', midiListener);
-
-        await this._waitForDeviceDisconnect(device);
-
-        device.removeListener('midimessage', midiListener);
-        device = null; // Clear var to trigger wait for connection
-
-        this.isConnected = false;
-        try {
-          this._widgetListeners.forEach((cb) => cb());
-        } catch (err) {
-          console.error('[midi] error in widget listener callback:', err);
-        }
-      }
-    })();
-
+    this._runConnectionLoop(initialDevice);
     return initialDevice;
   }
 
-  // Returns a promise that resolves when the specified device is connected
+  async _runConnectionLoop(initialDevice) {
+    const { signal } = this._lifetime;
+    const midiListener = this._onMidiMessage.bind(this);
+    let device = initialDevice;
+
+    while (!signal.aborted) {
+      device ??= await this._waitForDevice();
+
+      // Wait a bit for device to be ready to receive last state
+      await abortableDelay(2000, signal);
+      if (signal.aborted) {
+        break;
+      }
+
+      this._currentDevice = device;
+      try {
+        // Still continue if sending did not work
+        this._sendAllStates();
+      } catch (err) {
+        console.error('midiin: failed to send last state on connect:', device.name, err);
+      }
+
+      device.addListener('midimessage', midiListener);
+      this._setConnected(true);
+
+      await this._waitForDeviceDisconnect(device);
+
+      this._currentDevice = null;
+      device.removeListener('midimessage', midiListener);
+      device = null; // Clear var to trigger wait for connection
+
+      this._setConnected(false);
+    }
+  }
+
+  _setConnected(isConnected) {
+    this.isConnected = isConnected;
+    for (const listener of this._connectionListeners) {
+      try {
+        listener(isConnected);
+      } catch (err) {
+        console.error('[midi] error in connection listener:', err);
+      }
+    }
+  }
+
+  // Resolves with the device once it is connected, or with null on close
   _waitForDevice() {
-    return new Promise((resolve) => {
-      const connListener = () => {
-        const device = getDevice(this.input, WebMidi.inputs);
-        if (device) {
-          logger(`[midi] device reconnected: ${device.name}`);
-
-          WebMidi.removeListener('connected', connListener);
-          resolve(device);
-        }
-      };
-
-      WebMidi.addListener('connected', connListener);
+    return waitForEvent(WebMidi, 'connected', this._lifetime.signal, () => {
+      const device = getDevice(this.input, WebMidi.inputs);
+      device && logger(`[midi] device reconnected: ${device.name}`);
+      return device;
     });
   }
 
-  // Returns a promise that resolves when the specified device is disconnected
+  // Resolves once the device is disconnected, or on close
   _waitForDeviceDisconnect(device) {
-    return new Promise((resolve) => {
-      const disconnListener = (e) => {
-        if (e.port.name === device.name) {
-          logger(`[midi] device disconnected: ${device.name}`);
-
-          WebMidi.removeListener('disconnected', disconnListener);
-          resolve();
-        }
-      };
-
-      WebMidi.addListener('disconnected', disconnListener);
+    return waitForEvent(WebMidi, 'disconnected', this._lifetime.signal, (e) => {
+      const isGone = e.port.name === device.name;
+      isGone && logger(`[midi] device disconnected: ${device.name}`);
+      return isGone;
     });
   }
 
   _onMidiMessage(e) {
-    const ccNum = e.dataBytes[0];
-    const v = e.dataBytes[1];
-    const chan = e.message.channel;
-    const scaled = v / 127;
+    const { type, channel } = e.message;
+    const [num, value] = e.dataBytes;
+
+    switch (type) {
+      case 'controlchange':
+        this._onControlChange(channel, num, value);
+        this._emit('cc', channel, num, value);
+        break;
+
+      case 'noteon':
+        this._emit(value > 0 ? 'noteon' : 'noteoff', channel, num, value);
+        break;
+
+      case 'noteoff':
+        this._emit('noteoff', channel, num, value);
+        break;
+    }
+  }
+
+  _emit(type, chan, num, value) {
+    for (const listener of this._messageListeners) {
+      try {
+        listener(type, chan, num, value);
+      } catch (err) {
+        console.error('[midi] error in message listener:', err);
+      }
+    }
+  }
+
+  _onControlChange(chan, ccNum, value) {
+    const scaled = value / 127;
 
     this._refs[ccNum] = scaled;
     this._refsByChan[chan] ??= {};
@@ -150,9 +225,12 @@ export class MidiInput {
     Object.assign(this._refs, this._loadState(undefined));
 
     for (let chan = 1; chan <= 16; chan++) {
-      this._refsByChan[chan] ??= {};
-      Object.assign(this._refsByChan[chan], this._loadState(chan));
+      this._refsByChan[chan] = this._loadState(chan);
     }
+  }
+
+  _stateStorageKey(chan) {
+    return `strudel-midin-${this.stateKey}-chan${chan !== undefined ? chan : 'all'}`;
   }
 
   _loadState(chan) {
@@ -160,9 +238,7 @@ export class MidiInput {
       return {};
     }
 
-    const initialDataRaw = localStorage.getItem(
-      `strudel-midin-${this.stateKey}-chan${chan !== undefined ? chan : 'all'}`,
-    );
+    const initialDataRaw = localStorage.getItem(this._stateStorageKey(chan));
     if (!initialDataRaw) {
       return {};
     }
@@ -186,33 +262,50 @@ export class MidiInput {
 
     const state = this._loadState(chan);
     state[cc] = value;
-    localStorage.setItem(
-      `strudel-midin-${this.stateKey}-chan${chan !== undefined ? chan : 'all'}`,
-      JSON.stringify(state),
-    );
+    localStorage.setItem(this._stateStorageKey(chan), JSON.stringify(state));
   }
 
-  // Send CC values back to device to restore encoders and motorized sliders
-  _sendAllStates(device) {
-    const output = WebMidi.outputs.find((o) => o.name === device.name);
-    if (!output) {
-      return;
-    }
-
+  // Restore encoders and motorized sliders after a fresh connection.
+  _sendAllStates() {
     for (const [chan, refs] of Object.entries(this._refsByChan)) {
-      const channel = Number(chan);
       for (const [cc, value] of Object.entries(refs)) {
-        const ccn = Number(cc);
-        const scaled = Math.round(value * 127);
-        output.sendControlChange(ccn, scaled, channel);
+        this.sendCC(Number(cc), Math.round(value * 127), Number(chan));
       }
     }
   }
+}
 
-  registerWidgetListener(callback) {
-    // TODO clean up (elsewhere?)
-    this._widgetListeners.push(callback);
+function abortableDelay(ms, signal) {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.aborted ? finish() : signal.addEventListener('abort', finish);
+  });
+}
 
-    callback();
-  }
+// Resolves with the first truthy `match(event)` result, or null once the signal aborts
+function waitForEvent(target, eventName, signal, match) {
+  return new Promise((resolve) => {
+    const finish = (result) => {
+      target.removeListener(eventName, listener);
+      signal.removeEventListener('abort', onAbort);
+      resolve(result);
+    };
+    const listener = (e) => {
+      const result = match(e);
+      result && finish(result);
+    };
+    const onAbort = () => finish(null);
+
+    if (signal.aborted) {
+      resolve(null);
+      return;
+    }
+    target.addListener(eventName, listener);
+    signal.addEventListener('abort', onAbort);
+  });
 }

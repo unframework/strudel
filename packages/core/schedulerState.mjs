@@ -9,6 +9,7 @@ let cpsFunc;
 let pattern;
 let scheduleFunc;
 let isStarted;
+let run = null;
 
 /**
  * Get the current cycle time as a number
@@ -117,6 +118,25 @@ export function getScheduleFunc() {
  */
 export function setIsStarted(val) {
   isStarted = !!val;
+  run?.abort();
+  run = isStarted ? new AbortController() : null;
+}
+
+/**
+ * Begin a new run while started, e.g. when the scheduler re-anchors to an external clock that jumped
+ */
+export function restartRun() {
+  if (isStarted) {
+    setIsStarted(true);
+  }
+}
+
+/**
+ * The uninterrupted cycle timeline in progress, aborted when the timeline restarts
+ * @returns {AbortSignal | null} null while stopped
+ */
+export function getRunSignal() {
+  return run?.signal ?? null;
 }
 
 /**

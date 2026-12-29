@@ -1,7 +1,7 @@
-import { getCps, getIsStarted, getTime } from './schedulerState.mjs';
+import { getRunSignal } from './schedulerState.mjs';
+import { getSchedulableCycle, nextBoundary } from './transport.mjs';
 import { Pattern, pure, reify, signal } from '@strudel/pattern';
 
-const LOOKAHEAD_SECONDS = 0.1;
 const ID_LENGTH = 4;
 
 export const CUE_ID_SOURCE = `#[0-9a-z]{${ID_LENGTH}}`;
@@ -16,16 +16,6 @@ export const SETTLED = Object.freeze({ armedAt: -Infinity, at: -Infinity, len: 0
  */
 export function isCueId(value) {
   return typeof value === 'string' && idRegex.test(value);
-}
-
-/**
- * The cycle a change armed at `cycle` is due at. With align 0 the change is due as soon as the scheduler can play it.
- * @param {number} cycle
- * @param {number} align
- * @returns {number}
- */
-export function nextBoundary(cycle, align) {
-  return align > 0 ? Math.ceil(cycle / align) * align : cycle;
 }
 
 /**
@@ -64,7 +54,7 @@ export function cuePhase(cue, cycle) {
 export class CueRun {
   /**
    * Creates a run with no cues pending
-   * @param {object} clock `now()` gives the cycle a change can safely start at, null while stopped
+   * @param {object} clock `now()` gives the cycle a change can safely start at and `run()` the run signal, both null while stopped
    * @param {function(): number} random
    */
   constructor(clock, random) {
@@ -74,7 +64,7 @@ export class CueRun {
     this._minted = new Set();
     this._fresh = new Set();
     this._cues = new Map();
-    this._wasStarted = false;
+    this._run = null;
   }
 
   /**
@@ -113,7 +103,7 @@ export class CueRun {
     if (!this._fresh.delete(id)) {
       return;
     }
-    const now = this._syncTransport();
+    const now = this._syncRun();
     if (now !== null) {
       this._cues.set(id, { armedAt: now, at: nextBoundary(now, align), len });
     }
@@ -125,30 +115,25 @@ export class CueRun {
    * @returns {{ armedAt: number, at: number, len: number }}
    */
   get(id) {
-    this._syncTransport();
+    this._syncRun();
     return this._cues.get(id) ?? SETTLED;
   }
 
   /**
-   * Cycle numbers restart with the transport, so pending changes settle on every start/stop
+   * Cycle numbers restart with the run, so pending changes settle whenever it ends
    * @returns {number | null} the cycle a change can safely start at, null while stopped
    */
-  _syncTransport() {
-    const now = this._clock.now();
-    const isStarted = now !== null;
-    if (isStarted !== this._wasStarted) {
-      this._cues.clear();
-      this._wasStarted = isStarted;
+  _syncRun() {
+    const run = this._clock.run();
+    if (run !== this._run) {
+      this._cues = new Map();
+      this._run = run;
     }
-    return now;
+    return this._clock.now();
   }
 }
 
-const schedulerClock = {
-  now: () => (getIsStarted() ? getTime() + LOOKAHEAD_SECONDS * getCps() : null),
-};
-
-export const cueRun = new CueRun(schedulerClock, Math.random);
+export const cueRun = new CueRun({ now: getSchedulableCycle, run: getRunSignal }, Math.random);
 
 function assertCycles(name, param, value) {
   if (typeof value !== 'number' || !(value >= 0)) {
