@@ -1,6 +1,13 @@
 import * as core from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
-import type { Repl, Runtime } from './session.ts';
+import type { ActiveHap, Repl, Runtime } from './session.ts';
+
+const toActiveHap = (hap: core.Hap): ActiveHap => ({
+  begin: hap.whole!.begin.valueOf(),
+  locations: hap.context.locations!.map(({ start, end }) => ({ from: start, to: end })),
+  color: hap.value?.color,
+  markcss: hap.value?.markcss,
+});
 
 let runtimePromise: Promise<Runtime> | undefined;
 
@@ -25,8 +32,18 @@ async function load(): Promise<Runtime> {
       const handle: Repl = {
         async evaluate(code) {
           const pattern = await repl.evaluate(code, false);
-          if (pattern !== undefined && live === handle && !repl.scheduler.started) await repl.start();
-          return pattern;
+          if (pattern === undefined) return undefined;
+          if (live === handle && !repl.scheduler.started) await repl.start();
+          return { locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })) };
+        },
+        queryHaps() {
+          const { started, pattern } = repl.scheduler;
+          if (!started || pattern === undefined) return [];
+          const now = repl.scheduler.now();
+          return pattern
+            .queryArc(now, now)
+            .filter((hap) => hap.whole !== undefined && hap.context.locations !== undefined && hap.isActive(now))
+            .map(toActiveHap);
         },
         dispose() {
           if (live !== handle) return;

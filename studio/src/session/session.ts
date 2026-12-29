@@ -27,7 +27,7 @@ export interface ActiveHap {
 export interface Repl {
   /** Resolves to undefined when the evaluation fails. */
   evaluate(code: string): Promise<Evaluation | undefined>;
-  activeHaps(): ActiveHap[];
+  queryHaps(): ActiveHap[];
   dispose(): void;
 }
 
@@ -94,7 +94,7 @@ export class Session extends Notifier {
     }
   };
 
-  activeHaps = (): ActiveHap[] => this.repl.activeHaps();
+  queryHaps = (): ActiveHap[] => this.repl.queryHaps();
 
   stop = (): void => {
     if (!this.snapshot.live) return;

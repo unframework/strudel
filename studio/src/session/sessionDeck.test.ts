@@ -23,7 +23,7 @@ describe('SessionDeck', () => {
 
     await deck.go('s("bd")', 'p1');
 
-    expect(deck.getSnapshot()?.getSnapshot()).toEqual({ live: true, pending: false, source: 'p1', error: null });
+    expect(deck.getSnapshot()?.getSnapshot()).toMatchObject({ live: true, pending: false, source: 'p1', error: null });
   });
 
   it('go re-evaluates into the live session', async () => {
@@ -58,6 +58,7 @@ describe('SessionDeck', () => {
       pending: false,
       source: 'p1',
       error: 'Unexpected token',
+      playing: null,
     });
   });
 

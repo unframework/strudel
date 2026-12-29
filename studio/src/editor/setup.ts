@@ -4,6 +4,7 @@ import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } fr
 import { EditorState, type Extension } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { hapHighlights } from './hapHighlights.ts';
 
 const monoTheme = EditorView.theme(
   {
@@ -57,6 +58,7 @@ export const editorSetup: Extension = [
   history(),
   highlightActiveLine(),
   indentOnInput(),
+  hapHighlights,
   keymap.of([...defaultKeymapWithout('Mod-Enter'), ...historyKeymap, indentWithTab]),
 ];
 

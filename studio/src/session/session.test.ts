@@ -5,7 +5,7 @@ describe('Session', () => {
   it('starts live and idle', () => {
     const { session } = fakeSession();
 
-    expect(session.getSnapshot()).toEqual({ live: true, pending: false, source: null, error: null });
+    expect(session.getSnapshot()).toEqual({ live: true, pending: false, source: null, error: null, playing: null });
   });
 
   it('records the source of its latest evaluation alongside its error', async () => {
@@ -50,7 +50,12 @@ describe('Session', () => {
     await session.go('s("bd")', 'p1');
     await session.go('s("bd" broken', 'p1');
 
-    expect(session.getSnapshot()).toEqual({ live: true, pending: false, source: 'p1', error: 'Unexpected token' });
+    expect(session.getSnapshot()).toMatchObject({
+      live: true,
+      pending: false,
+      source: 'p1',
+      error: 'Unexpected token',
+    });
   });
 
   it('keeps its last error after stopping', async () => {
@@ -59,7 +64,12 @@ describe('Session', () => {
     await session.go('broken', 'p1');
     session.stop();
 
-    expect(session.getSnapshot()).toEqual({ live: false, pending: false, source: 'p1', error: 'Unexpected token' });
+    expect(session.getSnapshot()).toMatchObject({
+      live: false,
+      pending: false,
+      source: 'p1',
+      error: 'Unexpected token',
+    });
   });
 
   it('a successful go clears the previous error', async () => {
@@ -69,6 +79,23 @@ describe('Session', () => {
     await session.go('s("bd")', 'p1');
 
     expect(session.getSnapshot().error).toBeNull();
+  });
+
+  it('records what is playing with its code locations', async () => {
+    const { session } = fakeSession();
+
+    await session.go('s("bd")', 'p1');
+
+    expect(session.getSnapshot().playing).toEqual({ source: 'p1', code: 's("bd")', locations: [{ from: 3, to: 5 }] });
+  });
+
+  it('a failed go keeps the previous pattern as playing', async () => {
+    const { session } = fakeSession();
+
+    await session.go('s("bd")', 'p1');
+    await session.go('broken', 'p2');
+
+    expect(session.getSnapshot().playing).toMatchObject({ source: 'p1', code: 's("bd")' });
   });
 
   it('is pending while evaluating', async () => {
@@ -92,7 +119,7 @@ describe('Session', () => {
     evaluating.resolve();
     await going;
 
-    expect(session.getSnapshot()).toEqual({ live: false, pending: false, source: 'p1', error: null });
+    expect(session.getSnapshot()).toEqual({ live: false, pending: false, source: 'p1', error: null, playing: null });
   });
 
   it('notifies subscribers on change', async () => {

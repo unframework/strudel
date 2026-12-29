@@ -1,6 +1,17 @@
 declare module '@strudel/core' {
   import type { ReplState } from './session.ts';
 
+  export interface Hap {
+    whole?: { begin: { valueOf(): number } };
+    context: { locations?: { start: number; end: number }[] };
+    value?: { color?: string; markcss?: string };
+    isActive(time: number): boolean;
+  }
+
+  export interface Pattern {
+    queryArc(begin: number, end: number): Hap[];
+  }
+
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function repl(options: {
     onSchedule: (hap: unknown, time: number, cps: number) => void;
@@ -8,10 +19,17 @@ declare module '@strudel/core' {
     transpiler: unknown;
     onUpdateState: (state: ReplState) => void;
   }): {
-    evaluate(code: string, autostart: boolean): Promise<unknown>;
+    evaluate(code: string, autostart: boolean): Promise<Pattern | undefined>;
     start(): Promise<void>;
     stop(): void;
-    scheduler: { started: boolean; setClockSource(source: object): void; wake(): void };
+    state: { miniLocations: [number, number][] };
+    scheduler: {
+      started: boolean;
+      pattern?: Pattern;
+      now(): number;
+      setClockSource(source: object): void;
+      wake(): void;
+    };
   };
 }
 

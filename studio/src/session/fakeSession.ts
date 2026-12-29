@@ -1,11 +1,20 @@
 import { InternalTransport } from '../transport/internalTransport.ts';
-import { Session, type Output, type ReplState, type Runtime } from './session.ts';
+import { Session, type CodeRange, type Output, type ReplState, type Runtime } from './session.ts';
 import { SessionDeck } from './sessionDeck.ts';
 
 export function deferred() {
   let resolve!: () => void;
   const promise = new Promise<void>((r) => (resolve = r));
   return { promise, resolve };
+}
+
+function wordsInQuotes(code: string): CodeRange[] {
+  return [...code.matchAll(/"[^"]*"/g)].flatMap((quoted) =>
+    [...quoted[0].matchAll(/[^\s"]+/g)].map((word) => {
+      const from = quoted.index + word.index;
+      return { from, to: from + word[0].length };
+    }),
+  );
 }
 
 export const silentOutput: Output = { onSchedule: () => {}, activate: () => {}, readLevel: () => 0 };
@@ -16,6 +25,7 @@ export function fakeSession({
 }: { evaluating?: Promise<void>; output?: Output } = {}) {
   const calls: string[] = [];
   let push: (state: ReplState) => void = () => {};
+  let locations: CodeRange[] = [];
 
   output ??= { ...silentOutput, activate: () => calls.push('activate') };
 
@@ -32,7 +42,13 @@ export function fakeSession({
             return undefined;
           }
           push({ pending: false });
-          return { pattern: code };
+          locations = wordsInQuotes(code);
+          return { locations };
+        },
+        queryHaps() {
+          if (locations.length === 0) return [];
+          const step = Math.floor(performance.now() / 250);
+          return [{ begin: step, locations: [locations[step % locations.length]] }];
         },
         dispose() {
           calls.push('dispose');
