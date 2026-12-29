@@ -1,8 +1,9 @@
 import clsx from 'clsx';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { CodeView } from '../editor/CodeView.tsx';
 import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { SubmitArea } from '../interaction/keyboard.tsx';
+import { useDebouncedInput } from '../interaction/useDebouncedInput.ts';
 import { useListSelector } from '../interaction/useListSelector.ts';
 import { useAsync } from '../helpers/async.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
@@ -72,20 +73,23 @@ export function Finder({
 }) {
   const queryRef = useRef<FocusAreaHandle>(null);
   const previewRef = useRef<FocusAreaHandle>(null);
-  const [query, setQuery] = useState('');
+
+  const { value: query, settling, inputProps } = useDebouncedInput('');
+
   const searching = useAsync(async () => ({ query, items: await search(query) }), [search, query]);
-  const [, error, pending] = searching;
+  const [, error, searchPending] = searching;
+  const pending = settling || searchPending;
+
   const results = useLastAsyncValue(searching);
   const selector = useListSelector(results?.items);
   const { selected } = selector;
 
   return (
-    <SubmitArea onSubmit={() => selected !== undefined && onLoad(selected.id)}>
+    <SubmitArea onSubmit={() => !pending && selected !== undefined && onLoad(selected.id)}>
       <div className="flex h-full flex-col">
         <FocusArea ref={queryRef} autoFocus>
           <Combobox
-            query={query}
-            onQueryChange={setQuery}
+            inputProps={inputProps}
             results={results}
             error={error}
             pending={pending}
