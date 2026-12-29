@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
 import { useKeyScope } from '../interaction/keyboard.tsx';
 import type { DebouncedInput } from '../interaction/useDebouncedInput.ts';
@@ -11,6 +11,32 @@ export interface SearchResults<Item> {
   query: string;
   items: readonly Item[];
 }
+
+interface OptionProps<Item> {
+  item: Item;
+  id: string;
+  selected: boolean;
+  selectedRef: Ref<HTMLLIElement> | undefined;
+  renderItem: (item: Item) => ReactNode;
+  onPick: (item: Item) => void;
+}
+
+function Option<Item>({ item, id, selected, selectedRef, renderItem, onPick }: OptionProps<Item>) {
+  return (
+    <li
+      id={id}
+      role="option"
+      aria-selected={selected}
+      ref={selectedRef}
+      className={clsx('flex cursor-default gap-2 px-2', selected ? 'bg-base-content/25' : 'hover:bg-base-300')}
+      onClick={() => onPick(item)}
+    >
+      {renderItem(item)}
+    </li>
+  );
+}
+
+const MemoOption = memo(Option) as typeof Option;
 
 export function Combobox<Item extends { id: string }>({
   inputProps,
@@ -30,6 +56,7 @@ export function Combobox<Item extends { id: string }>({
   selector: ListSelector<Item>;
   placeholder: string;
   emptyText: (query: string) => string;
+  /** Rows re-render only when this changes identity, so keep it stable. */
   renderItem: (item: Item) => ReactNode;
   /** The user is done narrowing down and moves on with the selected item. */
   onNext: () => void;
@@ -41,6 +68,15 @@ export function Combobox<Item extends { id: string }>({
   const optionId = (id: string) => `${listId}-${id}`;
 
   useAutoFocus(inputRef, (input) => input.select());
+
+  const latestRef = useRef({ selector, onNext });
+  useLayoutEffect(() => {
+    latestRef.current = { selector, onNext };
+  });
+  const onPick = useCallback((item: Item) => {
+    latestRef.current.selector.select(item.id);
+    latestRef.current.onNext();
+  }, []);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: 'nearest' });
@@ -98,23 +134,15 @@ export function Combobox<Item extends { id: string }>({
         }}
       >
         {results?.items.map((item) => (
-          <li
+          <MemoOption
             key={item.id}
+            item={item}
             id={optionId(item.id)}
-            role="option"
-            aria-selected={item === selected}
-            ref={item === selected ? selectedRef : undefined}
-            className={clsx(
-              'flex cursor-default gap-2 px-2',
-              item === selected ? 'bg-base-content/25' : 'hover:bg-base-300',
-            )}
-            onClick={() => {
-              selector.select(item.id);
-              onNext();
-            }}
-          >
-            {renderItem(item)}
-          </li>
+            selected={item === selected}
+            selectedRef={item === selected ? selectedRef : undefined}
+            renderItem={renderItem}
+            onPick={onPick}
+          />
         ))}
         {results?.items.length === 0 && <li className="px-2 text-secondary">{emptyText(results.query)}</li>}
       </ul>

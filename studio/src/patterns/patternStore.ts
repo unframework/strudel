@@ -4,6 +4,7 @@ import { rankByName } from '../helpers/matchName.ts';
 export interface PatternSummary {
   id: string;
   name: string;
+  editedAt: number;
 }
 
 export interface StoredPattern extends PatternSummary {
@@ -17,6 +18,9 @@ export interface PatternStore {
   get(id: string): Promise<StoredPattern>;
   save(id: string, code: string): Promise<void>;
 }
+
+export const newestFirst = <T extends { editedAt: number }>(items: readonly T[]) =>
+  [...items].sort((a, b) => b.editedAt - a.editedAt);
 
 export const randomLatency = () => 50 + Math.random() * 500;
 
@@ -32,7 +36,11 @@ export function createMockPatternStore(seed: readonly StoredPattern[], latency: 
   return {
     async search(query) {
       await sleep(latency());
-      return rankByName(query, [...patterns.values()]).map(({ item: { id, name } }) => ({ id, name }));
+      return rankByName(query, newestFirst([...patterns.values()])).map(({ item: { id, name, editedAt } }) => ({
+        id,
+        name,
+        editedAt,
+      }));
     },
     async get(id) {
       await sleep(latency());
@@ -40,7 +48,7 @@ export function createMockPatternStore(seed: readonly StoredPattern[], latency: 
     },
     async save(id, code) {
       await sleep(latency());
-      patterns.set(id, { ...find(id), code });
+      patterns.set(id, { ...find(id), code, editedAt: Date.now() });
     },
   };
 }

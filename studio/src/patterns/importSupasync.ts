@@ -23,7 +23,7 @@ export async function importSupasync(client: SupabaseClient, local: LocalPattern
     const revisionPrefix = `supasync-${id}-`;
     await local.importRevision(
       revisionPrefix + (await contentHash(code)),
-      { patternId: id, name: patternTitle(code) ?? id, code, createdAt: Date.parse(updated_at) },
+      { patternId: id, name: patternTitle(code) ?? '', code, createdAt: Date.parse(updated_at) },
       (headRevId) => headRevId.startsWith(revisionPrefix),
     );
   }

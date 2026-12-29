@@ -11,8 +11,8 @@ afterEach(cleanup);
 
 function renderStage(initialId: string | undefined) {
   const patterns = new Map<string, StoredPattern>([
-    ['a', { id: 'a', name: 'kick', code: 's("bd")' }],
-    ['b', { id: 'b', name: 'bass', code: 'note("c2")' }],
+    ['a', { id: 'a', name: 'kick', code: 's("bd")', editedAt: 0 }],
+    ['b', { id: 'b', name: 'bass', code: 'note("c2")', editedAt: 0 }],
   ]);
   const loads: { id: string; resolve: () => void; reject: (err: Error) => void }[] = [];
   const store: PatternStore = {

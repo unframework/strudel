@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { rankByName } from '../helpers/matchName.ts';
 import { Notifier } from '../helpers/notifier.ts';
-import type { PatternStore, PatternSummary, StoredPattern } from './patternStore.ts';
+import { newestFirst, type PatternStore, type PatternSummary, type StoredPattern } from './patternStore.ts';
 
 export interface PatternRow {
   id: string;
@@ -42,19 +42,36 @@ export class LocalPatternStore extends Notifier implements PatternStore {
 
   constructor(dbName = 'studio-patterns') {
     super();
-    this.dbReady = openDB<PatternDB>(dbName, 1, {
-      upgrade(db) {
-        db.createObjectStore('patterns', { keyPath: 'id' }).createIndex('dirty', 'dirty');
-        db.createObjectStore('revisions', { keyPath: 'id' }).createIndex('dirty', 'dirty');
-        db.createObjectStore('meta');
+    this.dbReady = openDB<PatternDB>(dbName, 2, {
+      async upgrade(db, oldVersion, _newVersion, tx) {
+        if (oldVersion < 1) {
+          db.createObjectStore('patterns', { keyPath: 'id' }).createIndex('dirty', 'dirty');
+          db.createObjectStore('revisions', { keyPath: 'id' }).createIndex('dirty', 'dirty');
+          db.createObjectStore('meta');
+        }
+        if (oldVersion === 1) {
+          // untitled imports were named by id
+          for await (const cursor of tx.objectStore('patterns')) {
+            if (cursor.value.name === cursor.value.id) await cursor.update({ ...cursor.value, name: '' });
+          }
+        }
       },
     });
   }
 
   async search(query: string): Promise<PatternSummary[]> {
     const db = await this.dbReady;
-    const patterns = await db.getAll('patterns');
-    return rankByName(query, patterns).map(({ item: { id, name } }) => ({ id, name }));
+    const tx = db.transaction(['patterns', 'revisions']);
+    const revisions = tx.objectStore('revisions');
+    const patterns = await tx.objectStore('patterns').getAll();
+    const summaries = await Promise.all(
+      patterns.map(async ({ id, name, headRevId, modifiedAt }) => ({
+        id,
+        name,
+        editedAt: (await revisions.get(headRevId))?.createdAt ?? modifiedAt,
+      })),
+    );
+    return rankByName(query, newestFirst(summaries)).map(({ item }) => item);
   }
 
   async get(id: string): Promise<StoredPattern> {
@@ -63,7 +80,7 @@ export class LocalPatternStore extends Notifier implements PatternStore {
     if (pattern === undefined) throw new Error(`no pattern ${id}`);
     const head = await db.get('revisions', pattern.headRevId);
     if (head === undefined) throw new Error(`pattern ${id} is not synced yet`);
-    return { id, name: pattern.name, code: head.code };
+    return { id, name: pattern.name, code: head.code, editedAt: head.createdAt };
   }
 
   async save(id: string, code: string) {

@@ -1,11 +1,12 @@
 import clsx from 'clsx';
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { CodeView } from '../editor/CodeView.tsx';
 import { FocusArea, type FocusAreaHandle } from '../interaction/focusArea.tsx';
 import { SubmitArea } from '../interaction/keyboard.tsx';
 import { useDebouncedInput } from '../interaction/useDebouncedInput.ts';
 import { useListSelector } from '../interaction/useListSelector.ts';
 import { useAsync, useDebouncedAsync } from '../helpers/async.ts';
+import { DateTimeText } from '../helpers/DateTimeText.tsx';
 import { matchName } from '../helpers/matchName.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
 import { paneButtonClass } from '../pane/SidePane.tsx';
@@ -42,7 +43,11 @@ function PatternPreview({
   const pattern = useLastAsyncValue(loading);
 
   return (
-    <section aria-label={result.name} aria-busy={pending} className="focus-region flex min-h-0 flex-1 flex-col">
+    <section
+      aria-label={result.name || 'untitled'}
+      aria-busy={pending}
+      className="focus-region flex min-h-0 flex-1 flex-col"
+    >
       <header
         className="flex items-center gap-2 border-b border-base-300 px-2"
         onMouseDown={(event) => {
@@ -50,8 +55,9 @@ function PatternPreview({
           onHeaderPress();
         }}
       >
-        <span className="flex-1 truncate">{result.name}</span>
+        <span className="flex-1 truncate">{result.name || '[untitled]'}</span>
         {pending && <span className="animate-pulse text-secondary">loading…</span>}
+        <DateTimeText time={result.editedAt} className="shrink-0 text-base-content/60" />
         <button className={paneButtonClass} onClick={onLoad}>
           [load]
         </button>
@@ -82,6 +88,19 @@ export function Finder({ loadedId, onLoad }: { loadedId: string | undefined; onL
   const searching = useDebouncedAsync(rawSearching);
   const [, error, pending] = searching;
 
+  const renderResult = useCallback(
+    (result: PatternResult) => (
+      <>
+        <span className="flex-1 truncate">
+          {result.name === '' ? '[untitled]' : <HighlightedName name={result.name} indices={result.indices} />}
+        </span>
+        {result.id === loadedId && <span className="text-secondary">active</span>}
+        <DateTimeText time={result.editedAt} className="shrink-0 text-base-content/60" />
+      </>
+    ),
+    [loadedId],
+  );
+
   const results = useLastAsyncValue(searching);
   const selector = useListSelector(results?.items);
   const { selected } = selector;
@@ -98,14 +117,7 @@ export function Finder({ loadedId, onLoad }: { loadedId: string | undefined; onL
             selector={selector}
             placeholder="find pattern"
             emptyText={(query) => (query === '' ? 'no patterns yet' : 'no patterns match')}
-            renderItem={(result) => (
-              <>
-                <span className="flex-1 truncate">
-                  <HighlightedName name={result.name} indices={result.indices} />
-                </span>
-                {result.id === loadedId && <span className="text-secondary">active</span>}
-              </>
-            )}
+            renderItem={renderResult}
             onNext={() => previewRef.current!.focus()}
           />
         </FocusArea>
