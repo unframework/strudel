@@ -12,11 +12,12 @@ import {
   lineNumbers,
 } from '@codemirror/view';
 import { persistentAtom } from '@nanostores/persistent';
-import { registerControl, repl } from '@strudel/core';
+import { cueRun, registerControl, repl } from '@strudel/core';
 import { cleanupDraw, Drawer } from '@strudel/draw';
 
 import { isAutoCompletionEnabled } from './autocomplete.mjs';
 import { basicSetup } from './basicSetup.mjs';
+import { cuePlugin, insertCueIds } from './cues.mjs';
 import { flash, isFlashEnabled } from './flash.mjs';
 import { highlightMiniLocations, isPatternHighlightingEnabled, updateMiniLocations } from './highlight.mjs';
 import { editorActions, keybindings } from './keybindings.mjs';
@@ -95,6 +96,7 @@ export function initEditor({ initialCode = '', onChange, onEvaluate, onStop, roo
         bracketMatching: { brackets: ['(', '[', '{', "'", '"', '<'] },
       }),
       sliderPlugin,
+      cuePlugin,
       widgetPlugin,
       // indentOnInput(), // works without. already brought with javascript
       // extension? bracketMatching(), // does not do anything
@@ -184,6 +186,7 @@ export class StrudelMirror {
     }, drawTime);
 
     this.prebaked = prebake();
+    cueRun.isMinting = true;
     autodraw && this.drawFirstFrame();
     this.repl = repl({
       ...replOptions,
@@ -221,6 +224,7 @@ export class StrudelMirror {
         const widgets = this.widgets.filter((w) => w.type !== 'slider');
         updateWidgets(this.editor, widgets);
         updateMiniLocations(this.editor, this.miniLocations);
+        insertCueIds(this.editor, options);
         replOptions?.afterEval?.(options);
         // if no painters are set (.onPaint was not called), then we only need
         // the present moment (for highlighting)

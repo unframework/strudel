@@ -1,4 +1,4 @@
-import { registerControl } from '@strudel/core';
+import { registerControl, registerCurves } from '@strudel/core';
 
 /**
  * Orbit-wide resonant low-pass that runs after `grit` and ahead of delay and reverb, so unlike `lpf` it also reaches the drone voices (`dsaw` etc).
@@ -71,3 +71,9 @@ export const { obpf, obp } = registerControl('obpf', 'obp');
  * s("dsaw").freq(58.27).obpf(1200).obpq(4)
  */
 export const { obpq } = registerControl('obpq');
+
+registerCurves({
+  olpf: { neutral: 20000, floor: 20 },
+  ohpf: { neutral: 20, floor: 20 },
+  obpf: { floor: 20 },
+});
