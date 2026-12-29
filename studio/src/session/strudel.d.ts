@@ -1,18 +1,19 @@
 declare module '@strudel/core' {
   export interface Hap {
-    whole?: { begin: { valueOf(): number } };
+    whole?: object;
+    duration: { valueOf(): number };
     context: { locations?: { start: number; end: number }[] };
     value?: { color?: string; markcss?: string };
-    isActive(time: number): boolean;
   }
 
   export interface Pattern {
-    queryArc(begin: number, end: number): Hap[];
+    readonly _Pattern: true;
   }
 
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function repl(options: {
-    onSchedule: (hap: unknown, time: number, cps: number) => void;
+    onSchedule: (hap: Hap, time: number, cps: number) => void;
+    editPattern: (pattern: Pattern) => Pattern;
     getTime: () => number;
     transpiler: unknown;
   }): {
@@ -23,7 +24,6 @@ declare module '@strudel/core' {
     scheduler: {
       started: boolean;
       pattern?: Pattern;
-      now(): number;
       setClockSource(source: object): void;
       wake(): void;
     };

@@ -9,13 +9,14 @@ import {
   type Transaction,
 } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from '@codemirror/view';
-import type { ActiveHap, CodeRange } from '../session/session.ts';
+import type { CodeRange, ScheduledHap } from '../session/session.ts';
 
-/** Haps of a pattern evaluated from `code`, pointing back into it. */
+/** Haps of evaluation `version` of `code` point back into it. */
 export interface HighlightFeed {
   code: string;
+  version: number;
   locations: CodeRange[];
-  queryHaps: () => ActiveHap[];
+  queryHaps: () => ScheduledHap[];
 }
 
 type Styles = Map<string, string>;
@@ -60,12 +61,12 @@ const highlights = EditorView.decorations.compute([locations, styles], (state) =
   return builder.finish();
 });
 
-function stylesOf(haps: ActiveHap[]): Styles {
-  const latest = new Map<string, ActiveHap>();
+function stylesOf(haps: ScheduledHap[]): Styles {
+  const latest = new Map<string, ScheduledHap>();
   for (const hap of haps) {
     for (const range of hap.locations) {
       const id = rangeId(range);
-      if ((latest.get(id)?.begin ?? -Infinity) < hap.begin) latest.set(id, hap);
+      if ((latest.get(id)?.start ?? -Infinity) < hap.start) latest.set(id, hap);
     }
   }
   return new Map(
@@ -83,7 +84,7 @@ const framePoller = ViewPlugin.define((view) => {
     frame = requestAnimationFrame(poll);
     const feed = view.state.facet(feedFacet);
     if (feed === null) return;
-    const next = stylesOf(feed.queryHaps());
+    const next = stylesOf(feed.queryHaps().filter(({ version }) => version === feed.version));
     if (!sameStyles(next, view.state.field(styles))) view.dispatch({ effects: showStyles.of(next) });
   });
   return { destroy: () => cancelAnimationFrame(frame) };

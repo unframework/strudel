@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { waitFor } from '@testing-library/react';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
-import type { ActiveHap } from '../session/session.ts';
+import type { ScheduledHap } from '../session/session.ts';
 import { hapHighlights, highlightFeed, type HighlightFeed } from './hapHighlights.ts';
 
 let view: EditorView | undefined;
@@ -25,35 +25,51 @@ function mount(doc: string, feed: HighlightFeed) {
 const outlined = (view: EditorView) =>
   [...view.contentDOM.querySelectorAll<HTMLElement>('[style*="outline"]')].map((mark) => mark.textContent);
 
-const feedOf = (haps: ActiveHap[]): HighlightFeed => ({ code, locations: [bd, sd], queryHaps: () => haps });
+const feedOf = (haps: ScheduledHap[]): HighlightFeed => ({
+  code,
+  version: 1,
+  locations: [bd, sd],
+  queryHaps: () => haps,
+});
+
+const sounding = (hap: Partial<ScheduledHap>): ScheduledHap => ({
+  version: 1,
+  start: 0,
+  end: 1,
+  locations: [],
+  ...hap,
+});
 
 test('outlines the locations of active haps', async () => {
-  const view = mount(code, feedOf([{ begin: 0, locations: [sd] }]));
+  const view = mount(code, feedOf([sounding({ locations: [sd] })]));
 
   await waitFor(() => assert.deepEqual(outlined(view), ['sd']));
 });
 
 test('marks follow edits made after the evaluation', async () => {
-  const view = mount(code, feedOf([{ begin: 0, locations: [sd] }]));
+  const view = mount(code, feedOf([sounding({ locations: [sd] })]));
   view.dispatch({ changes: { from: 0, insert: '// x\n' } });
 
   await waitFor(() => assert.deepEqual(outlined(view), ['sd']));
 });
 
 test('skips a doc that differs from the evaluated code', async () => {
-  const view = mount('s("hh sd")', feedOf([{ begin: 0, locations: [sd] }]));
+  const view = mount('s("hh sd")', feedOf([sounding({ locations: [sd] })]));
 
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   assert.deepEqual(outlined(view), []);
 });
 
+test('skips haps of another evaluation', async () => {
+  const view = mount(code, feedOf([sounding({ version: 2, locations: [bd] }), sounding({ locations: [sd] })]));
+
+  await waitFor(() => assert.deepEqual(outlined(view), ['sd']));
+});
+
 test('uses the hap color, with markcss overriding the outline', async () => {
   const view = mount(
     code,
-    feedOf([
-      { begin: 0, locations: [bd], color: 'red' },
-      { begin: 0, locations: [sd], markcss: 'color: blue' },
-    ]),
+    feedOf([sounding({ locations: [bd], color: 'red' }), sounding({ locations: [sd], markcss: 'color: blue' })]),
   );
 
   await waitFor(() => assert.equal(view.contentDOM.querySelectorAll('[style*="red"], [style*="blue"]').length, 2));

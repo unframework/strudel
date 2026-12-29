@@ -87,7 +87,42 @@ describe('Session', () => {
 
     await session.go('s("bd")', 'p1');
 
-    expect(session.getSnapshot().pattern).toEqual({ id: 'p1', code: 's("bd")', locations: [{ from: 3, to: 5 }] });
+    expect(session.getSnapshot().pattern).toEqual({
+      id: 'p1',
+      code: 's("bd")',
+      version: 1,
+      locations: [{ from: 3, to: 5 }],
+    });
+  });
+
+  it('each evaluation gets a new version', async () => {
+    const { session } = fakeSession();
+
+    await session.go('s("bd")', 'p1');
+    await session.go('s("sd")', 'p1');
+
+    expect(session.getSnapshot().pattern?.version).toBe(2);
+  });
+
+  it('queries the scheduled haps sounding now', () => {
+    let now = 0;
+    const { session, schedule } = fakeSession({ clock: { now: () => now, activate: () => {} } });
+    const hap = (start: number, end: number) => ({ version: 1, start, end, locations: [] });
+
+    schedule(hap(0.5, 1));
+    schedule(hap(1, 1.5));
+    now = 1;
+
+    expect(session.queryHaps()).toEqual([hap(1, 1.5)]);
+  });
+
+  it('forgets scheduled haps on stop', () => {
+    const { session, schedule } = fakeSession();
+
+    schedule({ version: 1, start: 0, end: 1, locations: [] });
+    session.stop();
+
+    expect(session.queryHaps()).toEqual([]);
   });
 
   it('is pending while evaluating', async () => {

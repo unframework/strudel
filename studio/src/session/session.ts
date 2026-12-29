@@ -8,12 +8,16 @@ export interface CodeRange {
 }
 
 export interface Evaluation {
+  version: number;
   /** Ranges in the evaluated code that haps can point back to. */
   locations: CodeRange[];
 }
 
-export interface ActiveHap {
-  begin: number;
+/** A hap of evaluation `version`, sounding from `start` to `end` on the transport clock. */
+export interface ScheduledHap {
+  version: number;
+  start: number;
+  end: number;
   locations: CodeRange[];
   color?: string;
   markcss?: string;
@@ -22,7 +26,6 @@ export interface ActiveHap {
 export interface Repl {
   /** Rejects with the evaluation error; the previous pattern keeps playing. */
   evaluate(code: string): Promise<Evaluation>;
-  queryHaps(): ActiveHap[];
   dispose(): void;
 }
 
@@ -38,7 +41,7 @@ export interface Output {
 }
 
 export interface Runtime {
-  createRepl(transport: InternalTransport, output: Output): Repl;
+  createRepl(transport: InternalTransport, output: Output, onScheduled: (hap: ScheduledHap) => void): Repl;
 }
 
 export interface EvaluatedPattern extends Evaluation {
@@ -62,6 +65,7 @@ export interface SessionSnapshot {
 export class Session extends Notifier {
   private snapshot: SessionSnapshot = { live: true, pending: false, lastEval: null, pattern: null };
   private readonly repl: Repl;
+  private scheduled: ScheduledHap[] = [];
 
   constructor(
     runtime: Runtime,
@@ -69,7 +73,7 @@ export class Session extends Notifier {
     private readonly output: Output,
   ) {
     super();
-    this.repl = runtime.createRepl(transport, output);
+    this.repl = runtime.createRepl(transport, output, this.record);
   }
 
   getSnapshot = (): SessionSnapshot => this.snapshot;
@@ -87,12 +91,22 @@ export class Session extends Notifier {
     }
   };
 
-  queryHaps = (): ActiveHap[] => this.repl.queryHaps();
+  queryHaps = (): ScheduledHap[] => {
+    const now = this.transport.clock.now();
+    return this.scheduled.filter(({ start, end }) => start <= now && now < end);
+  };
 
   stop = (): void => {
     if (!this.snapshot.live) return;
     this.update({ live: false, pending: false });
     this.repl.dispose();
+    this.scheduled = [];
+  };
+
+  private record = (hap: ScheduledHap) => {
+    const now = this.transport.clock.now();
+    this.scheduled = this.scheduled.filter(({ end }) => now < end);
+    this.scheduled.push(hap);
   };
 
   private update(patch: Partial<SessionSnapshot>) {

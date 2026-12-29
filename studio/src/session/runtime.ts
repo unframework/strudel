@@ -1,13 +1,18 @@
 import * as core from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
-import type { ActiveHap, Repl, Runtime } from './session.ts';
+import type { Repl, Runtime, ScheduledHap } from './session.ts';
 
-const toActiveHap = (hap: core.Hap): ActiveHap => ({
-  begin: hap.whole!.begin.valueOf(),
-  locations: hap.context.locations!.map(({ start, end }) => ({ from: start, to: end })),
-  color: hap.value?.color,
-  markcss: hap.value?.markcss,
-});
+const toScheduledHap = (hap: core.Hap, version: number, time: number, cps: number): ScheduledHap | null =>
+  hap.whole === undefined || hap.context.locations === undefined
+    ? null
+    : {
+        version,
+        start: time,
+        end: time + hap.duration.valueOf() / cps,
+        locations: hap.context.locations.map(({ start, end }) => ({ from: start, to: end })),
+        color: hap.value?.color,
+        markcss: hap.value?.markcss,
+      };
 
 let runtimePromise: Promise<Runtime> | undefined;
 
@@ -17,11 +22,23 @@ async function load(): Promise<Runtime> {
   let live: Repl | null = null;
 
   return {
-    createRepl(transport, output) {
+    createRepl(transport, output, onScheduled) {
       if (live) throw new Error('previous repl is still live');
 
+      const versions = new WeakMap<core.Pattern, number>();
+      let lastVersion = 0;
+
       const repl = core.repl({
-        onSchedule: output.onSchedule,
+        onSchedule(hap, time, cps) {
+          output.onSchedule(hap, time, cps);
+          const version = versions.get(repl.scheduler.pattern!)!;
+          const scheduled = toScheduledHap(hap, version, time, cps);
+          if (scheduled !== null) onScheduled(scheduled);
+        },
+        editPattern(pattern) {
+          versions.set(pattern, ++lastVersion);
+          return pattern;
+        },
         getTime: transport.clock.now,
         transpiler,
       });
@@ -33,16 +50,10 @@ async function load(): Promise<Runtime> {
           const pattern = await repl.evaluate(code, false);
           if (pattern === undefined) throw repl.state.evalError;
           if (live === handle && !repl.scheduler.started) await repl.start();
-          return { locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })) };
-        },
-        queryHaps() {
-          const { started, pattern } = repl.scheduler;
-          if (!started || pattern === undefined) return [];
-          const now = repl.scheduler.now();
-          return pattern
-            .queryArc(now, now)
-            .filter((hap) => hap.whole !== undefined && hap.context.locations !== undefined && hap.isActive(now))
-            .map(toActiveHap);
+          return {
+            version: versions.get(pattern)!,
+            locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })),
+          };
         },
         dispose() {
           if (live !== handle) return;

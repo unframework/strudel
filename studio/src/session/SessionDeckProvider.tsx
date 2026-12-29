@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
 import { useAsync } from '../helpers/async.ts';
 import { useOptionalSnapshot } from '../helpers/useSnapshot.ts';
 import type { InternalTransport } from '../transport/internalTransport.ts';
-import type { ActiveHap, Output, SessionSnapshot } from './session.ts';
+import type { ScheduledHap, Output, SessionSnapshot } from './session.ts';
 import type { SessionDeck } from './sessionDeck.ts';
 
 export interface Deck {
@@ -17,14 +17,14 @@ export interface Deck {
 
 export interface SessionState extends SessionSnapshot {
   transport: InternalTransport | null;
-  queryHaps: () => ActiveHap[];
+  queryHaps: () => ScheduledHap[];
 }
 
 const DeckContext = createContext<{ deck: Deck; sessionDeck: SessionDeck | null } | null>(null);
 
 const noSession: SessionSnapshot = { live: false, pending: false, lastEval: null, pattern: null };
 
-const noHaps = (): ActiveHap[] => [];
+const noHaps = (): ScheduledHap[] => [];
 
 function useDeckContext() {
   const context = useContext(DeckContext);
