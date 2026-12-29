@@ -29,11 +29,11 @@ function HighlightedName({ name, indices }: { name: string; indices: number[] })
 
 function PatternPreview({
   result,
-  onHeaderPress,
+  onFooterPress,
   onLoad,
 }: {
   result: PatternResult;
-  onHeaderPress: () => void;
+  onFooterPress: () => void;
   onLoad: () => void;
 }) {
   const store = usePatternStore();
@@ -48,24 +48,22 @@ function PatternPreview({
       aria-busy={pending}
       className="focus-region flex min-h-0 flex-1 flex-col"
     >
-      <header
-        className="flex items-center gap-2 border-b border-base-300 px-2"
-        onMouseDown={(event) => {
-          event.preventDefault();
-          onHeaderPress();
-        }}
-      >
-        <span className="flex-1 truncate">{result.name || '[untitled]'}</span>
-        {pending && <span className="animate-pulse text-secondary">loading…</span>}
-        <DateTimeText time={result.editedAt} className="shrink-0 text-base-content/60" />
-        <button className={paneButtonClass} onClick={onLoad}>
-          [load]
-        </button>
-      </header>
       {error !== undefined && <p className="px-2 text-xs text-error">could not load: {error.message}</p>}
       <div className={clsx('min-h-0 flex-1', (pending || error !== undefined) && 'opacity-50')}>
         {pattern !== undefined && <CodeView code={pattern.code} />}
       </div>
+      <footer
+        className="flex items-center justify-end gap-2 border-t border-base-300 px-2"
+        onMouseDown={(event) => {
+          event.preventDefault();
+          onFooterPress();
+        }}
+      >
+        {pending && <span className="animate-pulse text-secondary">loading…</span>}
+        <button className={paneButtonClass} onClick={onLoad}>
+          [load]
+        </button>
+      </footer>
     </section>
   );
 }
@@ -125,7 +123,7 @@ export function Finder({ loadedId, onLoad }: { loadedId: string | undefined; onL
           <FocusArea ref={previewRef} onDismiss={() => queryRef.current!.focus()}>
             <PatternPreview
               result={selected}
-              onHeaderPress={() => previewRef.current!.focus()}
+              onFooterPress={() => previewRef.current!.focus()}
               onLoad={() => onLoad(selected.id)}
             />
           </FocusArea>

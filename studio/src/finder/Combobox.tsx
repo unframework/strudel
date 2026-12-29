@@ -126,6 +126,7 @@ export function Combobox<Item extends { id: string }>({
       <ul
         id={listId}
         role="listbox"
+        tabIndex={-1}
         aria-busy={pending}
         className={clsx('min-h-0 flex-1 overflow-y-auto py-1', pending && 'opacity-50')}
         onMouseDown={(event) => {
