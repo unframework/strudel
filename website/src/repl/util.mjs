@@ -102,6 +102,7 @@ export function loadModules() {
     import('@strudel/dough'),
     import('@strudel/kabelsalat'),
     import('@strudel/linectrl'),
+    import('@strudel/dirt-patches'),
   ];
   if (isTauri()) {
     modules = modules.concat([
