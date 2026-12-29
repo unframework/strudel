@@ -3,7 +3,7 @@ import { sleep } from '../helpers/sleep.ts';
 import type { Search } from './Combobox.tsx';
 import { rankByName } from './matchName.ts';
 
-export interface PatternHit {
+export interface PatternResult {
   id: string;
   name: string;
   indices: number[];
@@ -12,7 +12,7 @@ export interface PatternHit {
 export const randomLatency = () => 50 + Math.random() * 250;
 
 export const createPatternSearch =
-  (patterns: readonly StoredPattern[], latency: () => number): Search<PatternHit> =>
+  (patterns: readonly StoredPattern[], latency: () => number): Search<PatternResult> =>
   async (query) => {
     await sleep(latency());
     return rankByName(query, patterns).map(({ item, match }) => ({

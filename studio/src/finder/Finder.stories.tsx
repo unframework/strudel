@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import type { StoredPattern } from '../patterns/patternStore.ts';
+import { createPatternLoad } from '../patterns/loadPattern.ts';
+import { PatternStore, type StoredPattern } from '../patterns/patternStore.ts';
 import { seedPatterns } from '../patterns/seed.ts';
 import { Finder } from './Finder.tsx';
 import { createPatternSearch } from './patternSearch.ts';
@@ -18,13 +19,17 @@ function FinderWith({
     const searchPatterns = createPatternSearch(patterns, () => latencyMs);
     return failsWhenTyped
       ? async (query: string) => {
-          const hits = await searchPatterns(query);
+          const results = await searchPatterns(query);
           if (query !== '') throw new Error('pattern index unavailable');
-          return hits;
+          return results;
         }
       : searchPatterns;
   }, [patterns, latencyMs, failsWhenTyped]);
-  return <Finder search={search} patterns={patterns} loadedId={seedPatterns[0].id} onLoad={() => {}} />;
+  const loadPattern = useMemo(
+    () => createPatternLoad(new PatternStore(patterns), () => latencyMs),
+    [patterns, latencyMs],
+  );
+  return <Finder search={search} loadPattern={loadPattern} loadedId={seedPatterns[0].id} onLoad={() => {}} />;
 }
 
 const meta = {

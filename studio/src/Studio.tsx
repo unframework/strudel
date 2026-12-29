@@ -32,7 +32,12 @@ export function Studio({ store, loadPattern }: { store: PatternStore; loadPatter
       stageRef.current!.focus();
     },
     content: (close) => (
-      <Finder search={search} patterns={patterns} loadedId={stage.pattern?.id} onLoad={(id) => close({ load: id })} />
+      <Finder
+        search={search}
+        loadPattern={loadPattern}
+        loadedId={stage.pattern?.id}
+        onLoad={(id) => close({ load: id })}
+      />
     ),
   });
 

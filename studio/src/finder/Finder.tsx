@@ -6,10 +6,11 @@ import { SubmitArea } from '../interaction/keyboard.tsx';
 import { useListSelector } from '../interaction/useListSelector.ts';
 import { useAsync } from '../helpers/async.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
+import { usePendingIndicator } from '../helpers/usePendingIndicator.ts';
 import { paneButtonClass } from '../pane/SidePane.tsx';
-import type { StoredPattern } from '../patterns/patternStore.ts';
+import type { LoadPattern } from '../patterns/loadPattern.ts';
 import { Combobox, type Search } from './Combobox.tsx';
-import type { PatternHit } from './patternSearch.ts';
+import type { PatternResult } from './patternSearch.ts';
 
 function HighlightedName({ name, indices }: { name: string; indices: number[] }) {
   return [...name].map((char, i) => (
@@ -20,18 +21,23 @@ function HighlightedName({ name, indices }: { name: string; indices: number[] })
 }
 
 function PatternPreview({
-  pattern,
+  result,
+  loadPattern,
   onHeaderPress,
   onLoad,
 }: {
-  pattern: StoredPattern | undefined;
+  result: PatternResult;
+  loadPattern: LoadPattern;
   onHeaderPress: () => void;
   onLoad: () => void;
 }) {
-  if (pattern === undefined) return <p className="focus-region px-2 text-secondary">pattern no longer exists</p>;
+  const loading = useAsync(() => loadPattern(result.id), [loadPattern, result.id]);
+  const [, error, pending] = loading;
+  const pattern = useLastAsyncValue(loading);
+  const showPending = usePendingIndicator(pending);
 
   return (
-    <section aria-label={pattern.name} className="focus-region flex min-h-0 flex-1 flex-col">
+    <section aria-label={result.name} aria-busy={pending} className="focus-region flex min-h-0 flex-1 flex-col">
       <header
         className="flex items-center gap-2 border-b border-base-300 px-2"
         onMouseDown={(event) => {
@@ -39,13 +45,15 @@ function PatternPreview({
           onHeaderPress();
         }}
       >
-        <span className="flex-1 truncate">{pattern.name}</span>
+        <span className="flex-1 truncate">{result.name}</span>
+        {showPending && <span className="animate-pulse text-secondary">loading…</span>}
         <button className={paneButtonClass} onClick={onLoad}>
           [load]
         </button>
       </header>
-      <div className="min-h-0 flex-1">
-        <CodeView code={pattern.code} />
+      {error !== undefined && <p className="px-2 text-xs text-error">could not load: {error.message}</p>}
+      <div className={clsx('min-h-0 flex-1', (pending || error !== undefined) && 'opacity-50')}>
+        {pattern !== undefined && <CodeView code={pattern.code} />}
       </div>
     </section>
   );
@@ -53,12 +61,12 @@ function PatternPreview({
 
 export function Finder({
   search,
-  patterns,
+  loadPattern,
   loadedId,
   onLoad,
 }: {
-  search: Search<PatternHit>;
-  patterns: readonly StoredPattern[];
+  search: Search<PatternResult>;
+  loadPattern: LoadPattern;
   loadedId: string | undefined;
   onLoad: (id: string) => void;
 }) {
@@ -84,12 +92,12 @@ export function Finder({
             selector={selector}
             placeholder="find pattern"
             emptyText={(query) => (query === '' ? 'no patterns yet' : 'no patterns match')}
-            renderItem={(hit) => (
+            renderItem={(result) => (
               <>
                 <span className="flex-1 truncate">
-                  <HighlightedName name={hit.name} indices={hit.indices} />
+                  <HighlightedName name={result.name} indices={result.indices} />
                 </span>
-                {hit.id === loadedId && <span className="text-secondary">active</span>}
+                {result.id === loadedId && <span className="text-secondary">active</span>}
               </>
             )}
             onNext={() => previewRef.current!.focus()}
@@ -98,7 +106,8 @@ export function Finder({
         {selected !== undefined && (
           <FocusArea ref={previewRef} onDismiss={() => queryRef.current!.focus()}>
             <PatternPreview
-              pattern={patterns.find((pattern) => pattern.id === selected.id)}
+              result={selected}
+              loadPattern={loadPattern}
               onHeaderPress={() => previewRef.current!.focus()}
               onLoad={() => onLoad(selected.id)}
             />
