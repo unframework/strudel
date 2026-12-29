@@ -6,6 +6,14 @@ import { CodeEditor } from './CodeEditor.tsx';
 
 afterEach(cleanup);
 
+// happy-dom fires selectionchange synchronously, re-entering CodeMirror mid-update; browsers queue it
+const dispatchEvent = document.dispatchEvent.bind(document);
+document.dispatchEvent = (event) => {
+  if (event.type !== 'selectionchange') return dispatchEvent(event);
+  setTimeout(() => dispatchEvent(event));
+  return true;
+};
+
 const content = (container: HTMLElement) => container.querySelector<HTMLElement>('.cm-content')!;
 
 function Editor({ docKey, code, readOnly }: { docKey: string; code: string; readOnly: boolean }) {
