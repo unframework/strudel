@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { createPatternLoad } from '../patterns/loadPattern.ts';
-import { PatternStore, type StoredPattern } from '../patterns/patternStore.ts';
+import { createMockPatternStore, type PatternStore, type StoredPattern } from '../patterns/patternStore.ts';
+import { PatternStoreProvider } from '../patterns/PatternStoreProvider.tsx';
 import { seedPatterns } from '../patterns/seed.ts';
 import { Finder } from './Finder.tsx';
-import { createPatternSearch } from './patternSearch.ts';
 
 function FinderWith({
   patterns,
@@ -15,21 +14,23 @@ function FinderWith({
   latencyMs: number;
   failsWhenTyped?: boolean;
 }) {
-  const search = useMemo(() => {
-    const searchPatterns = createPatternSearch(patterns, () => latencyMs);
-    return failsWhenTyped
-      ? async (query: string) => {
-          const results = await searchPatterns(query);
-          if (query !== '') throw new Error('pattern index unavailable');
-          return results;
-        }
-      : searchPatterns;
+  const store = useMemo((): PatternStore => {
+    const mock = createMockPatternStore(patterns, () => latencyMs);
+    if (!failsWhenTyped) return mock;
+    return {
+      ...mock,
+      search: async (query) => {
+        const results = await mock.search(query);
+        if (query !== '') throw new Error('pattern index unavailable');
+        return results;
+      },
+    };
   }, [patterns, latencyMs, failsWhenTyped]);
-  const loadPattern = useMemo(
-    () => createPatternLoad(new PatternStore(patterns), () => latencyMs),
-    [patterns, latencyMs],
+  return (
+    <PatternStoreProvider store={store}>
+      <Finder loadedId={seedPatterns[0].id} onLoad={() => {}} />
+    </PatternStoreProvider>
   );
-  return <Finder search={search} loadPattern={loadPattern} loadedId={seedPatterns[0].id} onLoad={() => {}} />;
 }
 
 const meta = {

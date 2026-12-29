@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { createPatternLoad, randomLoadLatency } from './patterns/loadPattern.ts';
-import { PatternStore } from './patterns/patternStore.ts';
+import { createMockPatternStore, randomLatency } from './patterns/patternStore.ts';
+import { PatternStoreProvider } from './patterns/PatternStoreProvider.tsx';
 import { seedPatterns } from './patterns/seed.ts';
 import { failedBoot } from './session/fakeSession.ts';
 import { loadRuntime } from './session/runtime.ts';
@@ -18,12 +18,13 @@ const pendingBoot = new Promise<SessionDeck>(() => {});
 const rejectedBoot = failedBoot('could not load sample map');
 
 function StudioWith({ boot }: { boot: Promise<SessionDeck> }) {
-  const [store] = useState(() => new PatternStore(seedPatterns));
-  const [loadPattern] = useState(() => createPatternLoad(store, randomLoadLatency));
+  const [store] = useState(() => createMockPatternStore(seedPatterns, randomLatency));
   return (
-    <SessionDeckProvider boot={boot}>
-      <Studio store={store} loadPattern={loadPattern} />
-    </SessionDeckProvider>
+    <PatternStoreProvider store={store}>
+      <SessionDeckProvider boot={boot}>
+        <Studio />
+      </SessionDeckProvider>
+    </PatternStoreProvider>
   );
 }
 

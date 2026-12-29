@@ -1,8 +1,8 @@
-import { useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useAsync } from '../helpers/async.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
-import type { LoadPattern } from '../patterns/loadPattern.ts';
-import type { PatternStore, StoredPattern } from '../patterns/patternStore.ts';
+import { usePatternStore } from '../patterns/PatternStoreProvider.tsx';
+import type { StoredPattern } from '../patterns/patternStore.ts';
 
 export interface StageState {
   /** The last loaded pattern, kept on stage while the next one loads or after it fails. */
@@ -16,30 +16,38 @@ export interface StageState {
 }
 
 /** The pattern `id` on stage: the wanted id comes from outside (the route), its loading is observed here. */
-export function useStage(store: PatternStore, loadPattern: LoadPattern, id: string | undefined): StageState {
-  const loadState = useAsync(id === undefined ? null : () => loadPattern(id), [id]);
+export function useStage(id: string | undefined): StageState {
+  const store = usePatternStore();
+  const loadState = useAsync(id === undefined ? null : () => store.get(id), [store, id]);
   const last = useLastAsyncValue(loadState);
   const pattern = id === undefined ? undefined : last;
   const [, error, pending] = loadState;
-  const loading = id === undefined || (pattern?.id === id && !pending) ? null : { id, error };
+  const ready = id === undefined || (pattern?.id === id && !pending);
+  const loading = useMemo(() => (ready || id === undefined ? null : { id, error }), [ready, id, error]);
 
   // edits do not re-render, so the buffer is read when saving or submitting
   const draftRef = useRef<{ id: string; code: string }>(null);
+  const latestRef = useRef({ store, pattern, loading });
+  useLayoutEffect(() => {
+    latestRef.current = { store, pattern, loading };
+  });
 
-  return {
-    pattern,
-    loading,
-    edit: (next) => {
-      if (pattern !== undefined) draftRef.current = { id: pattern.id, code: next };
-    },
-    save: () => {
-      const draft = draftRef.current;
-      if (draft !== null) store.save(draft.id, draft.code);
-    },
-    submit: (go) => {
-      if (pattern === undefined || loading !== null) return;
-      const draft = draftRef.current;
-      go(draft?.id === pattern.id ? draft.code : pattern.code, pattern.id);
-    },
-  };
+  const edit = useCallback((code: string) => {
+    const { pattern } = latestRef.current;
+    if (pattern !== undefined) draftRef.current = { id: pattern.id, code };
+  }, []);
+
+  const save = useCallback(() => {
+    const draft = draftRef.current;
+    if (draft !== null) void latestRef.current.store.save(draft.id, draft.code);
+  }, []);
+
+  const submit = useCallback((go: (code: string, source: string) => void) => {
+    const { pattern, loading } = latestRef.current;
+    if (pattern === undefined || loading !== null) return;
+    const draft = draftRef.current;
+    go(draft?.id === pattern.id ? draft.code : pattern.code, pattern.id);
+  }, []);
+
+  return useMemo(() => ({ pattern, loading, edit, save, submit }), [pattern, loading, edit, save, submit]);
 }

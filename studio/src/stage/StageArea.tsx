@@ -1,19 +1,16 @@
 import clsx from 'clsx';
 import { CodeEditor } from '../editor/CodeEditor.tsx';
 import { SubmitArea } from '../interaction/keyboard.tsx';
-import type { PatternStore } from '../patterns/patternStore.ts';
 import { useSessionDeck, useSessionSnapshot } from '../session/SessionDeckProvider.tsx';
-import { useSnapshot } from '../helpers/useSnapshot.ts';
 import type { StageState } from './useStage.ts';
 
 const placeholder = '// SELECT PATTERN';
 
-export function StageArea({ stage, store, className }: { stage: StageState; store: PatternStore; className?: string }) {
-  const patterns = useSnapshot(store);
+export function StageArea({ stage, className }: { stage: StageState; className?: string }) {
   const { pattern, loading } = stage;
   const deck = useSessionDeck();
   const { live, source } = useSessionSnapshot();
-  const playing = live && source !== pattern?.id ? patterns.find((p) => p.id === source) : undefined;
+  const playingAnother = live && source !== pattern?.id;
 
   const go = () => deck && stage.submit(deck.go);
 
@@ -28,9 +25,9 @@ export function StageArea({ stage, store, className }: { stage: StageState; stor
             onChange={stage.edit}
           />
         </div>
-        {playing !== undefined && (
+        {playingAnother && (
           <div role="status" className="bg-warning px-2 text-xs text-warning-content">
-            another pattern is playing: {playing.name}
+            another pattern is playing
           </div>
         )}
       </main>

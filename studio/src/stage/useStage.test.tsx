@@ -2,22 +2,32 @@
 import { afterEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import type { LoadPattern } from '../patterns/loadPattern.ts';
-import { PatternStore, type StoredPattern } from '../patterns/patternStore.ts';
+import type { ReactNode } from 'react';
+import type { PatternStore, StoredPattern } from '../patterns/patternStore.ts';
+import { PatternStoreProvider } from '../patterns/PatternStoreProvider.tsx';
 import { useStage } from './useStage.ts';
 
 afterEach(cleanup);
 
 function renderStage(initialId: string | undefined) {
-  const store = new PatternStore([
-    { id: 'a', name: 'kick', code: 's("bd")' },
-    { id: 'b', name: 'bass', code: 'note("c2")' },
+  const patterns = new Map<string, StoredPattern>([
+    ['a', { id: 'a', name: 'kick', code: 's("bd")' }],
+    ['b', { id: 'b', name: 'bass', code: 'note("c2")' }],
   ]);
   const loads: { id: string; resolve: () => void; reject: (err: Error) => void }[] = [];
-  const loadPattern: LoadPattern = (id) =>
-    new Promise<StoredPattern>((resolve, reject) => loads.push({ id, resolve: () => resolve(store.get(id)), reject }));
-  const hook = renderHook(({ id }) => useStage(store, loadPattern, id), { initialProps: { id: initialId } });
-  return { store, loads, ...hook };
+  const store: PatternStore = {
+    search: () => Promise.resolve([]),
+    get: (id) =>
+      new Promise((resolve, reject) => loads.push({ id, resolve: () => resolve(patterns.get(id)!), reject })),
+    save: async (id, code) => {
+      patterns.set(id, { ...patterns.get(id)!, code });
+    },
+  };
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <PatternStoreProvider store={store}>{children}</PatternStoreProvider>
+  );
+  const hook = renderHook(({ id }) => useStage(id), { initialProps: { id: initialId }, wrapper });
+  return { patterns, loads, ...hook };
 }
 
 const submitted = (stage: ReturnType<typeof useStage>) => {
@@ -46,15 +56,26 @@ test('holds back submits until the first pattern arrives', async () => {
 });
 
 test('submits edits without saving them', async () => {
-  const { result, loads, store } = renderStage('a');
+  const { result, loads, patterns } = renderStage('a');
   await act(async () => loads[0].resolve());
 
   result.current.edit('s("bd*2")');
   assert.deepEqual(submitted(result.current), ['s("bd*2")', 'a']);
-  assert.equal(store.get('a').code, 's("bd")');
+  assert.equal(patterns.get('a')!.code, 's("bd")');
 
-  result.current.save();
-  assert.equal(store.get('a').code, 's("bd*2")');
+  await act(async () => result.current.save());
+  assert.equal(patterns.get('a')!.code, 's("bd*2")');
+});
+
+test('keeps its callbacks across renders', async () => {
+  const { result, loads, rerender } = renderStage('a');
+  const { edit, save, submit } = result.current;
+  await act(async () => loads[0].resolve());
+  rerender({ id: 'b' });
+
+  assert.equal(result.current.edit, edit);
+  assert.equal(result.current.save, save);
+  assert.equal(result.current.submit, submit);
 });
 
 test('keeps the previous pattern on stage while the next one is pending', async () => {

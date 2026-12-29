@@ -3,21 +3,26 @@ import { useState } from 'react';
 import { bootedFakeDeck } from '../session/fakeSession.ts';
 import { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
-import { createPatternLoad } from '../patterns/loadPattern.ts';
-import { PatternStore } from '../patterns/patternStore.ts';
+import { createMockPatternStore } from '../patterns/patternStore.ts';
+import { PatternStoreProvider } from '../patterns/PatternStoreProvider.tsx';
 import { seedPatterns } from '../patterns/seed.ts';
 import { useStage } from '../stage/useStage.ts';
 import { TransportControls } from './TransportControls.tsx';
 
+function StagedTransportControls() {
+  const stage = useStage(seedPatterns[0].id);
+  return <TransportControls stage={stage} />;
+}
+
 function TransportControlsWith({ boot }: { boot: () => Promise<SessionDeck> }) {
   const [sessionDeckBoot] = useState(boot);
-  const [store] = useState(() => new PatternStore(seedPatterns));
-  const [loadPattern] = useState(() => createPatternLoad(store, () => 0));
-  const stage = useStage(store, loadPattern, seedPatterns[0].id);
+  const [store] = useState(() => createMockPatternStore(seedPatterns, () => 0));
   return (
-    <SessionDeckProvider boot={sessionDeckBoot}>
-      <TransportControls stage={stage} />
-    </SessionDeckProvider>
+    <PatternStoreProvider store={store}>
+      <SessionDeckProvider boot={sessionDeckBoot}>
+        <StagedTransportControls />
+      </SessionDeckProvider>
+    </PatternStoreProvider>
   );
 }
 

@@ -6,11 +6,17 @@ import { SubmitArea } from '../interaction/keyboard.tsx';
 import { useDebouncedInput } from '../interaction/useDebouncedInput.ts';
 import { useListSelector } from '../interaction/useListSelector.ts';
 import { useAsync, useDebouncedAsync } from '../helpers/async.ts';
+import { matchName } from '../helpers/matchName.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
 import { paneButtonClass } from '../pane/SidePane.tsx';
-import type { LoadPattern } from '../patterns/loadPattern.ts';
-import { Combobox, type Search } from './Combobox.tsx';
-import type { PatternResult } from './patternSearch.ts';
+import type { PatternSummary } from '../patterns/patternStore.ts';
+import { usePatternStore } from '../patterns/PatternStoreProvider.tsx';
+import { Combobox } from './Combobox.tsx';
+
+interface PatternResult extends PatternSummary {
+  /** Name characters matching the query, for highlighting. */
+  indices: number[];
+}
 
 function HighlightedName({ name, indices }: { name: string; indices: number[] }) {
   return [...name].map((char, i) => (
@@ -22,16 +28,15 @@ function HighlightedName({ name, indices }: { name: string; indices: number[] })
 
 function PatternPreview({
   result,
-  loadPattern,
   onHeaderPress,
   onLoad,
 }: {
   result: PatternResult;
-  loadPattern: LoadPattern;
   onHeaderPress: () => void;
   onLoad: () => void;
 }) {
-  const rawLoading = useAsync(() => loadPattern(result.id), [loadPattern, result.id]);
+  const store = usePatternStore();
+  const rawLoading = useAsync(() => store.get(result.id), [store, result.id]);
   const loading = useDebouncedAsync(rawLoading);
   const [, error, pending] = loading;
   const pattern = useLastAsyncValue(loading);
@@ -59,23 +64,21 @@ function PatternPreview({
   );
 }
 
-export function Finder({
-  search,
-  loadPattern,
-  loadedId,
-  onLoad,
-}: {
-  search: Search<PatternResult>;
-  loadPattern: LoadPattern;
-  loadedId: string | undefined;
-  onLoad: (id: string) => void;
-}) {
+export function Finder({ loadedId, onLoad }: { loadedId: string | undefined; onLoad: (id: string) => void }) {
   const queryRef = useRef<FocusAreaHandle>(null);
   const previewRef = useRef<FocusAreaHandle>(null);
 
   const { value: query, inputProps } = useDebouncedInput('');
 
-  const rawSearching = useAsync(async () => ({ query, items: await search(query) }), [search, query]);
+  const store = usePatternStore();
+  const rawSearching = useAsync(async () => {
+    const patterns = await store.search(query);
+    const items = patterns.map((pattern): PatternResult => ({
+      ...pattern,
+      indices: matchName(query, pattern.name)?.indices ?? [],
+    }));
+    return { query, items };
+  }, [store, query]);
   const searching = useDebouncedAsync(rawSearching);
   const [, error, pending] = searching;
 
@@ -110,7 +113,6 @@ export function Finder({
           <FocusArea ref={previewRef} onDismiss={() => queryRef.current!.focus()}>
             <PatternPreview
               result={selected}
-              loadPattern={loadPattern}
               onHeaderPress={() => previewRef.current!.focus()}
               onLoad={() => onLoad(selected.id)}
             />

@@ -1,26 +1,20 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { useMatch, useNavigate } from 'react-router';
 import { Finder } from './finder/Finder.tsx';
-import { createPatternSearch, randomLatency } from './finder/patternSearch.ts';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useWindowKeymap } from './interaction/keyboard.tsx';
 import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
-import type { LoadPattern } from './patterns/loadPattern.ts';
-import type { PatternStore } from './patterns/patternStore.ts';
 import { StageArea } from './stage/StageArea.tsx';
 import { StatusFooter } from './stage/StatusFooter.tsx';
 import { useStage } from './stage/useStage.ts';
 import { TransportControls } from './transport/TransportControls.tsx';
-import { useSnapshot } from './helpers/useSnapshot.ts';
 
-export function Studio({ store, loadPattern }: { store: PatternStore; loadPattern: LoadPattern }) {
-  const patterns = useSnapshot(store);
+export function Studio() {
   const id = useMatch('/p/:id')?.params.id;
   const navigate = useNavigate();
-  const stage = useStage(store, loadPattern, id);
+  const stage = useStage(id);
   const stageRef = useRef<FocusAreaHandle>(null);
-  const search = useMemo(() => createPatternSearch(patterns, randomLatency), [patterns]);
 
   const finderPane = useResponsivePane<{ load: string }>({
     label: 'find',
@@ -32,14 +26,7 @@ export function Studio({ store, loadPattern }: { store: PatternStore; loadPatter
       }
       stageRef.current!.focus();
     },
-    content: (close) => (
-      <Finder
-        search={search}
-        loadPattern={loadPattern}
-        loadedId={stage.pattern?.id}
-        onLoad={(id) => close({ load: id })}
-      />
-    ),
+    content: (close) => <Finder loadedId={stage.pattern?.id} onLoad={(id) => close({ load: id })} />,
   });
 
   useWindowKeymap({
@@ -59,11 +46,11 @@ export function Studio({ store, loadPattern }: { store: PatternStore; loadPatter
       </header>
       <div className="flex min-h-0 flex-1">
         <FocusArea ref={stageRef} autoFocus>
-          <StageArea className="min-w-0 flex-1" stage={stage} store={store} />
+          <StageArea className="min-w-0 flex-1" stage={stage} />
         </FocusArea>
         {finderPane.node}
       </div>
-      <StatusFooter stage={stage} store={store} />
+      <StatusFooter stage={stage} />
     </div>
   );
 }
