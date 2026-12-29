@@ -116,9 +116,6 @@ export function Finder({
             />
           </FocusArea>
         )}
-        <footer className="mt-auto border-t border-base-300 bg-base-200 px-2 text-xs text-secondary">
-          enter: view code · mod-enter: load
-        </footer>
       </div>
     </SubmitArea>
   );

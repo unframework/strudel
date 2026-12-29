@@ -7,6 +7,7 @@ import { bootedFakeDeck, failedBoot } from '../session/fakeSession.ts';
 import type { SessionDeck } from '../session/sessionDeck.ts';
 import { SessionDeckProvider } from '../session/SessionDeckProvider.tsx';
 import { StageArea } from './StageArea.tsx';
+import { StatusFooter } from './StatusFooter.tsx';
 import { useStage } from './useStage.ts';
 
 const stalledLoad: LoadPattern = () => new Promise(() => {});
@@ -34,8 +35,9 @@ function StageAreaWith({
 
   return (
     <SessionDeckProvider boot={sessionDeckBoot}>
-      <div className="flex h-screen">
-        <StageArea className="min-w-0 flex-1" stage={stage} store={store} />
+      <div className="flex h-screen flex-col">
+        <StageArea className="min-h-0 flex-1" stage={stage} store={store} />
+        <StatusFooter stage={stage} store={store} />
       </div>
     </SessionDeckProvider>
   );

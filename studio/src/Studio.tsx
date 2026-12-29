@@ -9,6 +9,7 @@ import { paneButtonClass } from './pane/SidePane.tsx';
 import type { LoadPattern } from './patterns/loadPattern.ts';
 import type { PatternStore } from './patterns/patternStore.ts';
 import { StageArea } from './stage/StageArea.tsx';
+import { StatusFooter } from './stage/StatusFooter.tsx';
 import { useStage } from './stage/useStage.ts';
 import { TransportControls } from './transport/TransportControls.tsx';
 import { useSnapshot } from './helpers/useSnapshot.ts';
@@ -62,6 +63,7 @@ export function Studio({ store, loadPattern }: { store: PatternStore; loadPatter
         </FocusArea>
         {finderPane.node}
       </div>
+      <StatusFooter stage={stage} store={store} />
     </div>
   );
 }
