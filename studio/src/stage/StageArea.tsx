@@ -12,7 +12,7 @@ export function StageArea({ stage, className }: { stage: StageState; className?:
   const playing = session.live ? session.pattern : null;
   const playingHere = playing !== null && playing.id === pattern?.id;
   const { queryHaps } = session;
-  const highlights = useMemo(() => (playingHere ? { ...playing, queryHaps } : null), [playingHere, playing, queryHaps]);
+  const feed = useMemo(() => (playingHere ? { ...playing, queryHaps } : null), [playingHere, playing, queryHaps]);
 
   return (
     <main className={clsx('flex flex-col', className)}>
@@ -21,7 +21,7 @@ export function StageArea({ stage, className }: { stage: StageState; className?:
           docKey={pattern?.id ?? ''}
           initialCode={pattern?.code ?? placeholder}
           readOnly={stage.status !== 'ready'}
-          highlights={highlights}
+          playing={feed}
           onChange={stage.edit}
         />
       </div>

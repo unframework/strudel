@@ -5,7 +5,8 @@ import { waitFor } from '@testing-library/react';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import type { ScheduledHap } from '../session/session.ts';
-import { hapHighlights, highlightFeed, type HighlightFeed } from './hapHighlights.ts';
+import { hapHighlights } from './hapHighlights.ts';
+import { playing, type PlayingFeed } from './playing.ts';
 
 let view: EditorView | undefined;
 afterEach(() => view?.destroy());
@@ -14,10 +15,10 @@ const code = 's("bd sd")';
 const bd = { from: 3, to: 5 };
 const sd = { from: 6, to: 8 };
 
-function mount(doc: string, feed: HighlightFeed) {
+function mount(doc: string, feed: PlayingFeed) {
   view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: [hapHighlights, highlightFeed(feed)] }),
+    state: EditorState.create({ doc, extensions: [hapHighlights, playing(feed)] }),
   });
   return view;
 }
@@ -25,10 +26,11 @@ function mount(doc: string, feed: HighlightFeed) {
 const outlined = (view: EditorView) =>
   [...view.contentDOM.querySelectorAll<HTMLElement>('[style*="outline"]')].map((mark) => mark.textContent);
 
-const feedOf = (haps: ScheduledHap[]): HighlightFeed => ({
+const feedOf = (haps: ScheduledHap[]): PlayingFeed => ({
   code,
   version: 1,
   locations: [bd, sd],
+  mounts: [],
   queryHaps: () => haps,
 });
 

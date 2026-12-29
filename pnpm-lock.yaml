@@ -969,6 +969,9 @@ importers:
       '@strudel/linectrl':
         specifier: workspace:*
         version: link:../packages/linectrl
+      '@strudel/midi':
+        specifier: workspace:*
+        version: link:../packages/midi
       '@strudel/mini':
         specifier: workspace:*
         version: link:../packages/mini
@@ -13249,13 +13252,13 @@ snapshots:
       '@remotion/timeline-utils': 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rspack/core': 2.3.0(@swc/helpers@0.5.24)
       '@rspack/plugin-react-refresh': 2.0.2(@rspack/core@2.3.0(@swc/helpers@0.5.24))(react-refresh@0.18.0)
-      css-loader: 7.1.4(@rspack/core@2.3.0(@swc/helpers@0.5.24))(webpack@5.105.0(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.34))
+      css-loader: 7.1.4(@rspack/core@2.3.0(@swc/helpers@0.5.24))(webpack@5.105.0(lightningcss@1.33.0)(postcss@8.5.34))
       esbuild: 0.28.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-refresh: 0.18.0
       remotion: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      style-loader: 4.0.0(webpack@5.105.0(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.34))
+      style-loader: 4.0.0(webpack@5.105.0(lightningcss@1.33.0)(postcss@8.5.34))
       webpack: 5.105.0(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.34)
     transitivePeerDependencies:
       - '@minify-html/node'
@@ -15880,7 +15883,7 @@ snapshots:
 
   crypto-random-string@2.0.0: {}
 
-  css-loader@7.1.4(@rspack/core@2.3.0(@swc/helpers@0.5.24))(webpack@5.105.0(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.34)):
+  css-loader@7.1.4(@rspack/core@2.3.0(@swc/helpers@0.5.24))(webpack@5.105.0(lightningcss@1.33.0)(postcss@8.5.34)):
     dependencies:
       icss-utils: 5.1.0(postcss@8.5.34)
       postcss: 8.5.34
@@ -20880,7 +20883,7 @@ snapshots:
     dependencies:
       anynum: 1.0.1
 
-  style-loader@4.0.0(webpack@5.105.0(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.34)):
+  style-loader@4.0.0(webpack@5.105.0(lightningcss@1.33.0)(postcss@8.5.34)):
     dependencies:
       webpack: 5.105.0(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.34)
 

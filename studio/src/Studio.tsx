@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useMatch, useNavigate } from 'react-router';
+import { ControllerIndicator } from './controller/ControllerIndicator.tsx';
 import { Finder } from './finder/Finder.tsx';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useWindowKeymap } from './interaction/keyboard.tsx';
@@ -64,6 +65,7 @@ export function Studio() {
         <span className="font-display text-2xl leading-none">studio</span>
         <TransportControls onGo={onGo} />
         <div className="ml-auto flex gap-2">
+          <ControllerIndicator />
           <SyncIndicator />
           <button className={paneButtonClass} onClick={finderPane.toggle}>
             [find]

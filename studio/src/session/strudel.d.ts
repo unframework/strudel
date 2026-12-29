@@ -52,5 +52,44 @@ declare module '@strudel/webaudio' {
 }
 
 declare module '@strudel/linectrl';
+
+declare module '@strudel/linectrl/controls/editor.mjs' {
+  import type { Extension } from '@codemirror/state';
+  import { WidgetType, type EditorView } from '@codemirror/view';
+
+  export class ControlWidget extends WidgetType {
+    constructor(kind: 'cc' | 'note', num: number | null, options?: { align?: number | null; isStale?: boolean });
+    toDOM(view: EditorView): HTMLElement;
+  }
+  export const controlWidgetSupport: Extension;
+}
+
+declare module '@strudel/linectrl/controls/rig.mjs' {
+  export type ControllerStatus =
+    | { phase: 'idle' }
+    | { phase: 'waiting' | 'connected'; device: string }
+    | { phase: 'unavailable'; device: string; error: string };
+
+  export interface ControllerMessage {
+    seq: number;
+    type: 'cc' | 'noteon' | 'noteoff';
+    channel: number;
+    num: number;
+    value: number;
+  }
+
+  export const controller: {
+    getStatus(): ControllerStatus;
+    subscribe(listener: () => void): () => void;
+    getRecentMessages(): ControllerMessage[];
+    subscribeMessages(listener: () => void): () => void;
+    setDevice(device: string): Promise<void>;
+    resync(): void;
+  };
+}
+
+declare module '@strudel/midi' {
+  export function getMidiInputNames(): Promise<string[]>;
+}
 declare module '@strudel/mini';
 declare module '@strudel/tonal';

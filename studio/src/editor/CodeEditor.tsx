@@ -3,23 +3,23 @@ import { EditorView } from '@codemirror/view';
 import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
-import { highlightFeed, type HighlightFeed } from './hapHighlights.ts';
+import { playing as playingExtension, type PlayingFeed } from './playing.ts';
 import { editorSetup } from './setup.ts';
 
 const readOnlyCompartment = new Compartment();
-const highlightCompartment = new Compartment();
+const playingCompartment = new Compartment();
 
 export function CodeEditor({
   docKey,
   initialCode,
   readOnly = false,
-  highlights = null,
+  playing = null,
   onChange,
 }: {
   docKey: string;
   initialCode: string;
   readOnly?: boolean;
-  highlights?: HighlightFeed | null;
+  playing?: PlayingFeed | null;
   onChange: (code: string) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -27,8 +27,8 @@ export function CodeEditor({
   const hadFocusRef = useRef(false);
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
-  const highlightsRef = useRef(highlights);
-  highlightsRef.current = highlights;
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -40,7 +40,7 @@ export function CodeEditor({
         extensions: [
           editorSetup,
           readOnlyCompartment.of(EditorState.readOnly.of(readOnlyRef.current)),
-          highlightCompartment.of(highlightFeed(highlightsRef.current)),
+          playingCompartment.of(playingExtension(playingRef.current)),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
           }),
@@ -61,8 +61,8 @@ export function CodeEditor({
   }, [readOnly]);
 
   useEffect(() => {
-    viewRef.current!.dispatch({ effects: highlightCompartment.reconfigure(highlightFeed(highlights)) });
-  }, [highlights]);
+    viewRef.current!.dispatch({ effects: playingCompartment.reconfigure(playingExtension(playing)) });
+  }, [playing]);
 
   useAutoFocus(viewRef);
 

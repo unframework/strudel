@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
+import { connectStoredControllerDevice } from './controller/controllerDevice.ts';
 import { openPatternStore } from './patterns/openPatternStore.ts';
 import { PatternSyncProvider } from './patterns/PatternSyncProvider.tsx';
 import { PatternStoreProvider } from './patterns/PatternStoreProvider.tsx';
@@ -21,6 +22,7 @@ async function loadSessionDeck() {
 
 const sessionDeckBoot = loadSessionDeck();
 const patterns = openPatternStore();
+connectStoredControllerDevice();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

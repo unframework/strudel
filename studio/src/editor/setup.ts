@@ -12,6 +12,7 @@ import {
   rectangularSelection,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { siteWidgets } from './siteWidgets.ts';
 import { hapHighlights } from './hapHighlights.ts';
 
 const monoTheme = EditorView.theme(
@@ -94,6 +95,7 @@ export const editorSetup: Extension = [
   highlightActiveLine(),
   indentOnInput(),
   hapHighlights,
+  siteWidgets,
   keymap.of([
     ...defaultKeymapWithout('Mod-Enter'),
     ...historyKeymap,

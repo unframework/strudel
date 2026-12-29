@@ -1,37 +1,17 @@
-import {
-  Facet,
-  Prec,
-  RangeSetBuilder,
-  StateEffect,
-  StateField,
-  type EditorState,
-  type Extension,
-  type Transaction,
-} from '@codemirror/state';
+import { Prec, RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from '@codemirror/view';
 import type { CodeRange, ScheduledHap } from '../session/session.ts';
-
-/** Haps of evaluation `version` of `code` point back into it. */
-export interface HighlightFeed {
-  code: string;
-  version: number;
-  locations: CodeRange[];
-  queryHaps: () => ScheduledHap[];
-}
+import { matchingFeed, playingChanged, playingFacet } from './playing.ts';
 
 type Styles = Map<string, string>;
-
-const feedFacet = Facet.define<HighlightFeed, HighlightFeed | null>({ combine: (feeds) => feeds[0] ?? null });
 
 const showStyles = StateEffect.define<Styles>();
 
 const rangeId = ({ from, to }: CodeRange) => `${from}:${to}`;
 
-const feedChanged = (tr: Transaction) => tr.startState.facet(feedFacet) !== tr.state.facet(feedFacet);
-
 function locationMarks(state: EditorState): DecorationSet {
-  const feed = state.facet(feedFacet);
-  if (feed === null || state.doc.toString() !== feed.code) return Decoration.none;
+  const feed = matchingFeed(state);
+  if (feed === null) return Decoration.none;
   const marks = feed.locations
     .filter(({ from, to }) => from < to)
     .map((range) => Decoration.mark({ id: rangeId(range) }).range(range.from, range.to));
@@ -40,14 +20,14 @@ function locationMarks(state: EditorState): DecorationSet {
 
 const locations = StateField.define<DecorationSet>({
   create: locationMarks,
-  update: (marks, tr) => (feedChanged(tr) ? locationMarks(tr.state) : marks.map(tr.changes)),
+  update: (marks, tr) => (playingChanged(tr) ? locationMarks(tr.state) : marks.map(tr.changes)),
 });
 
 const styles = StateField.define<Styles>({
   create: () => new Map(),
   update(value, tr) {
     for (const effect of tr.effects) if (effect.is(showStyles)) return effect.value;
-    return feedChanged(tr) ? new Map() : value;
+    return playingChanged(tr) ? new Map() : value;
   },
 });
 
@@ -82,7 +62,7 @@ const sameStyles = (a: Styles, b: Styles) => a.size === b.size && [...a].every((
 const framePoller = ViewPlugin.define((view) => {
   let frame = requestAnimationFrame(function poll() {
     frame = requestAnimationFrame(poll);
-    const feed = view.state.facet(feedFacet);
+    const feed = view.state.facet(playingFacet);
     if (feed === null) return;
     const next = stylesOf(feed.queryHaps().filter(({ version }) => version === feed.version));
     if (!sameStyles(next, view.state.field(styles))) view.dispatch({ effects: showStyles.of(next) });
@@ -90,7 +70,4 @@ const framePoller = ViewPlugin.define((view) => {
   return { destroy: () => cancelAnimationFrame(frame) };
 });
 
-export const hapHighlights: Extension = Prec.highest([locations, styles, highlights]);
-
-export const highlightFeed = (feed: HighlightFeed | null): Extension =>
-  feed === null ? [] : [feedFacet.of(feed), framePoller];
+export const hapHighlights: Extension = [Prec.highest([locations, styles, highlights]), framePoller];
