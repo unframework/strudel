@@ -38,6 +38,7 @@
     "@strudel/gamepad": "workspace:*",
     "@strudel/hydra": "workspace:*",
     "@strudel/kabelsalat": "workspace:*",
+    "@strudel/linectrl": "workspace:*",
     "@strudel/midi": "workspace:*",
     "@strudel/mini": "workspace:*",
     "@strudel/mondo": "workspace:*",

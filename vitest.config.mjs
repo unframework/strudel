@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import bundleAudioWorkletPlugin from 'vite-plugin-bundle-audioworklet';
 
@@ -17,6 +18,6 @@ export default defineConfig({
       '**/shared.test.mjs',
       '.claude/**',
     ],
-    setupFiles: './vitest.setup.mjs',
+    setupFiles: fileURLToPath(new URL('./vitest.setup.mjs', import.meta.url)),
   },
 });
