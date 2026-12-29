@@ -119,7 +119,7 @@ export class Cyclist {
           });
 
         haps.forEach((hap) => {
-          const targetTime = (hap.part.begin - this.checkpoint.cycles) / this.cps + this.checkpoint.seconds;
+          const targetTime = this.checkpointTimeAt(hap.part.begin);
           if (tickEndTime < targetTime) {
             // If the targetTime exceeds the tickEndTime, this means
             // the cps has slowed down, and the latter haps from the query
@@ -211,7 +211,7 @@ export class Cyclist {
         .filter((hap) => hap.hasOnset() || hap.context.processParts);
 
       haps.forEach((hap) => {
-        const targetTime = source.timeAt(hap.part.begin + this.clockOffset) + this.latency;
+        const targetTime = this.timeAt(hap.part.begin);
         const when = catchUpTime(targetTime, this.getTime(), this.clock.minLatency);
         if (when === undefined) {
           return;
@@ -253,6 +253,16 @@ export class Cyclist {
       return;
     }
     this.clock.tick?.();
+  }
+  // seconds at a cycle on the internal clock, before latency
+  checkpointTimeAt(cycle) {
+    return (cycle - this.checkpoint.cycles) / this.cps + this.checkpoint.seconds;
+  }
+  timeAt(cycle) {
+    if (this.clockInCharge && this.clockSource) {
+      return this.clockSource.timeAt(cycle + this.clockOffset) + this.latency;
+    }
+    return this.checkpointTimeAt(cycle) + this.latency;
   }
   now() {
     if (!this.started) {
