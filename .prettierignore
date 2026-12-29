@@ -10,6 +10,7 @@ paper
 pnpm-lock.yaml
 pnpm-workspace.yaml
 **/dev-dist
+cdk-infra/cdk.out
 website/.astro
 !tidal-drum-machines.json
 !tidal-drum-machines-alias.json

@@ -67,6 +67,8 @@ export default [
       '**/jsdoc-synonyms.js',
       'packages/hs2js/src/hs2js.mjs',
       '**/samples',
+      '.claude/**',
+      'cdk-infra/cdk.out/**',
     ],
   },
   ...compat.extends('eslint:recommended').map((config) => ({
