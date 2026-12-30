@@ -975,6 +975,9 @@ importers:
       '@strudel/mini':
         specifier: workspace:*
         version: link:../packages/mini
+      '@strudel/osc':
+        specifier: workspace:*
+        version: link:../packages/osc
       '@strudel/tonal':
         specifier: workspace:*
         version: link:../packages/tonal

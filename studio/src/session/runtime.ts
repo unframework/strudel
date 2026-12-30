@@ -17,7 +17,13 @@ const toScheduledHap = (hap: core.Hap, version: number, time: number, cps: numbe
 let runtimePromise: Promise<Runtime> | undefined;
 
 async function load(): Promise<Runtime> {
-  await core.evalScope(core, import('@strudel/mini'), import('@strudel/tonal'), import('@strudel/linectrl'));
+  await core.evalScope(
+    core,
+    import('@strudel/mini'),
+    import('@strudel/tonal'),
+    import('@strudel/linectrl'),
+    import('@strudel/osc'),
+  );
 
   let live: Repl | null = null;
 

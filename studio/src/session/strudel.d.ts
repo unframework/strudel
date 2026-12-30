@@ -94,4 +94,5 @@ declare module '@strudel/midi' {
   export function getMidiInputNames(): Promise<string[]>;
 }
 declare module '@strudel/mini';
+declare module '@strudel/osc';
 declare module '@strudel/tonal';
