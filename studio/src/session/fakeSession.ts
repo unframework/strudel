@@ -38,7 +38,7 @@ export function fakeSession({
           calls.push(`evaluate ${code}`);
           await evaluating;
           if (code.includes('broken')) throw new SyntaxError('Unexpected token');
-          return { version: ++lastVersion, locations: wordsInQuotes(code), mounts: [] };
+          return { code, cueInserts: [], version: ++lastVersion, locations: wordsInQuotes(code), mounts: [] };
         },
         dispose() {
           calls.push('dispose');

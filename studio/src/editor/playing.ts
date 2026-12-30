@@ -1,8 +1,11 @@
-import { Facet, type EditorState, type Extension, type Transaction } from '@codemirror/state';
+import { Facet, type ChangeSet, type EditorState, type Extension, type Transaction } from '@codemirror/state';
 import type { EvaluatedPattern, ScheduledHap } from '../session/session.ts';
 
 /** The playing evaluation of `code`, whose ranges point into it. */
-export interface PlayingFeed extends Pick<EvaluatedPattern, 'code' | 'version' | 'locations' | 'mounts'> {
+export interface PlayingFeed extends Pick<
+  EvaluatedPattern,
+  'code' | 'cueInserts' | 'version' | 'locations' | 'mounts'
+> {
   queryHaps: () => ScheduledHap[];
 }
 
@@ -17,3 +20,14 @@ export function matchingFeed(state: EditorState): PlayingFeed | null {
 }
 
 export const playing = (feed: PlayingFeed | null): Extension => (feed === null ? [] : playingFacet.of(feed));
+
+/** The cue ids the playing evaluation wrote into its code, while the doc still holds that code as submitted. */
+export function cueIdChanges(state: EditorState, feed: PlayingFeed | null): ChangeSet | null {
+  if (feed === null || feed.cueInserts.length === 0) return null;
+
+  const added = feed.cueInserts.reduce((length, { insert }) => length + insert.length, 0);
+  if (state.doc.length + added !== feed.code.length) return null;
+
+  const changes = state.changes(feed.cueInserts);
+  return changes.apply(state.doc).toString() === feed.code ? changes : null;
+}

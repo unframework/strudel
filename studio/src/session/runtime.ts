@@ -1,5 +1,5 @@
 import * as core from '@strudel/core';
-import { transpiler } from '@strudel/transpiler';
+import { mintCueIds, transpiler } from '@strudel/transpiler';
 import { clearInterval, setInterval } from 'worker-timers';
 import type { Repl, Runtime, ScheduledHap } from './session.ts';
 
@@ -58,11 +58,14 @@ async function load(): Promise<Runtime> {
       const unsubscribe = transport.subscribe(() => repl.scheduler.wake());
 
       const handle: Repl = {
-        async evaluate(code) {
+        async evaluate(submitted) {
+          const { code, inserts } = mintCueIds(submitted);
           const pattern = await repl.evaluate(code, false);
           if (pattern === undefined) throw repl.state.evalError;
           if (live === handle && !repl.scheduler.started) await repl.start();
           return {
+            code,
+            cueInserts: inserts,
             version: versions.get(pattern)!,
             locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })),
             mounts: repl.state.mounts,

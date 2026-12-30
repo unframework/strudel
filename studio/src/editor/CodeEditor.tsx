@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
-import { playing as playingExtension, type PlayingFeed } from './playing.ts';
+import { cueIdChanges, playing as playingExtension, type PlayingFeed } from './playing.ts';
 import { editorSetup } from './setup.ts';
 
 const readOnlyCompartment = new Compartment();
@@ -61,7 +61,11 @@ export function CodeEditor({
   }, [readOnly]);
 
   useEffect(() => {
-    viewRef.current!.dispatch({ effects: playingCompartment.reconfigure(playingExtension(playing)) });
+    const view = viewRef.current!;
+    view.dispatch({
+      changes: cueIdChanges(view.state, playing) ?? undefined,
+      effects: playingCompartment.reconfigure(playingExtension(playing)),
+    });
   }, [playing]);
 
   useAutoFocus(viewRef);

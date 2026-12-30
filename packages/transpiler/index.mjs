@@ -16,4 +16,5 @@ import './plugin-cues.mjs';
 import './plugin-sites.mjs';
 
 export { registerWidgetType, getWidgetID } from './plugin-widgets.mjs';
+export { mintCueIds } from './plugin-cues.mjs';
 export const evaluate = (code, transpilerOptions) => _evaluate(code, transpiler, transpilerOptions);

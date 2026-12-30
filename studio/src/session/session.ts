@@ -12,8 +12,17 @@ export interface Mount extends CodeRange {
   model: { type: string };
 }
 
+/** An id written into a cue call before evaluation, at `from` in the submitted code. */
+export interface CueInsert {
+  from: number;
+  insert: string;
+}
+
 export interface Evaluation {
   version: number;
+  /** The submitted code with ids written into its new cue calls. */
+  code: string;
+  cueInserts: CueInsert[];
   /** Ranges in the evaluated code that haps can point back to. */
   locations: CodeRange[];
   mounts: Mount[];
@@ -52,7 +61,6 @@ export interface Runtime {
 
 export interface EvaluatedPattern extends Evaluation {
   id: string;
-  code: string;
 }
 
 export interface EvaluationStatus {
@@ -91,7 +99,7 @@ export class Session extends Notifier {
 
     try {
       const evaluation = await this.repl.evaluate(code);
-      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, id, code } });
+      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, id } });
     } catch (err) {
       if (this.snapshot.live) this.update({ pending: false, lastEval: { id, error: errorMessage(err) } });
     }

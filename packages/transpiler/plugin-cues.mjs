@@ -1,4 +1,5 @@
 import { CUE_FUNCTION_NAMES, CUE_ID_SOURCE, cueRun, isCueId } from '@strudel/core';
+import { parse } from 'acorn';
 import { walk } from 'estree-walker';
 import { registerTranspilerPlugin } from './transpiler.mjs';
 
@@ -36,14 +37,64 @@ function isBareReference(node, parent, prop) {
   return !(parent.type === 'CallExpression' && prop === 'callee') && parent.type !== 'LabeledStatement';
 }
 
+// bare references become calls, and both they and calls without an id get one inserted
+function cueReferences(program) {
+  const shadowed = declaredNames(program);
+  const names = new Set(CUE_FUNCTION_NAMES.filter((name) => !shadowed.has(name)));
+
+  return (node, parent, prop) => {
+    if (node.type === 'Identifier' && names.has(node.name) && isBareReference(node, parent, prop)) {
+      return { kind: 'bare', at: node.end, insert: (id) => `(${id})` };
+    }
+    const isCall = node.type === 'CallExpression' && node.callee.type === 'Identifier' && names.has(node.callee.name);
+    if (!isCall || isIdLiteral(node.arguments.at(-1))) {
+      return null;
+    }
+    const lastArg = node.arguments.at(-1);
+    return lastArg
+      ? { kind: 'call', at: lastArg.end, insert: (id) => `,${id}` }
+      : { kind: 'call', at: node.end - 1, insert: (id) => id };
+  };
+}
+
+/**
+ * Writes a freshly minted id into every cue reference that has none, so that the code evaluated is the code kept
+ * @param {string} code
+ * @returns {{ code: string, inserts: { from: number, insert: string }[] }} the code with ids, and where they went
+ */
+export function mintCueIds(code) {
+  const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true });
+  const references = cueReferences(program);
+  const taken = takenIds(code);
+  const inserts = [];
+  walk(program, {
+    // inner references first, for ones ending where an outer call's arguments do
+    leave(node, parent, prop) {
+      const reference = parent && references(node, parent, prop);
+      if (reference) {
+        inserts.push({ from: reference.at, insert: reference.insert(`'${cueRun.mint(taken)}'`) });
+      }
+    },
+  });
+  inserts.sort((a, b) => a.from - b.from);
+
+  let minted = '';
+  let pos = 0;
+  for (const { from, insert } of inserts) {
+    minted += code.slice(pos, from) + insert;
+    pos = from;
+  }
+  return { code: minted + code.slice(pos), inserts };
+}
+
 const cueTranspilerPlugin = {
   walk: (context) => {
     const { options, input } = context;
     const isMinting = options.emitWidgets && cueRun.isMinting;
     const taken = isMinting ? takenIds(input) : new Set();
-    let cueNames = new Set();
+    let references = () => null;
 
-    const mint = (at, insert) => {
+    const mint = ({ at, insert }) => {
       const id = cueRun.mint(taken);
       context.cueMints ??= [];
       context.cueMints.push({ id, at, insert: insert(`'${id}'`) });
@@ -53,24 +104,16 @@ const cueTranspilerPlugin = {
     return {
       enter(node, parent, prop) {
         if (node.type === 'Program') {
-          const shadowed = declaredNames(node);
-          cueNames = new Set(CUE_FUNCTION_NAMES.filter((name) => !shadowed.has(name)));
+          references = cueReferences(node);
           return;
         }
 
-        if (node.type === 'Identifier' && cueNames.has(node.name) && isBareReference(node, parent, prop)) {
-          const args = isMinting ? [mint(node.end, (id) => `(${id})`)] : [];
+        const reference = references(node, parent, prop);
+        if (reference?.kind === 'bare') {
+          const args = isMinting ? [mint(reference)] : [];
           this.replace({ type: 'CallExpression', callee: { type: 'Identifier', name: node.name }, arguments: args });
-          return;
-        }
-
-        const isCueCall =
-          node.type === 'CallExpression' && node.callee.type === 'Identifier' && cueNames.has(node.callee.name);
-        if (isMinting && isCueCall && !isIdLiteral(node.arguments.at(-1))) {
-          const lastArg = node.arguments.at(-1);
-          node.arguments.push(
-            lastArg ? mint(lastArg.end, (id) => `,${id}`) : mint(node.end - 1, (id) => id),
-          );
+        } else if (reference?.kind === 'call' && isMinting) {
+          node.arguments.push(mint(reference));
         }
       },
     };
