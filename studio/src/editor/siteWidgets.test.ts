@@ -12,7 +12,7 @@ afterEach(() => view?.destroy());
 const code = 's("bd").gain(IN(12, 1))';
 const knob = { from: 13, to: 22, model: { type: 'control', kind: 'cc', num: 12, align: 1 } };
 
-const feed: PlayingFeed = { code, cueInserts: [], version: 1, locations: [], mounts: [knob], queryHaps: () => [] };
+const feed: PlayingFeed = { code, version: 1, locations: [], mounts: [knob], queryHaps: () => [] };
 
 function mount(doc: string) {
   view = new EditorView({

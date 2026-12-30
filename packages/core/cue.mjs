@@ -85,6 +85,15 @@ export class CueRun {
   }
 
   /**
+   * Whether an id was minted in this session but no call has run it yet
+   * @param {string} id
+   * @returns {boolean}
+   */
+  isFresh(id) {
+    return this._fresh.has(id);
+  }
+
+  /**
    * Whether an id minted in this session has already been armed
    * @param {string} id
    * @returns {boolean}

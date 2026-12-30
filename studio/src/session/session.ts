@@ -12,17 +12,8 @@ export interface Mount extends CodeRange {
   model: { type: string };
 }
 
-/** An id written into a cue call before evaluation, at `from` in the submitted code. */
-export interface CueInsert {
-  from: number;
-  insert: string;
-}
-
 export interface Evaluation {
   version: number;
-  /** The submitted code with ids written into its new cue calls. */
-  code: string;
-  cueInserts: CueInsert[];
   /** Ranges in the evaluated code that haps can point back to. */
   locations: CodeRange[];
   mounts: Mount[];
@@ -55,12 +46,25 @@ export interface Output {
   readLevel(): number;
 }
 
+export interface TextInsert {
+  at: number;
+  text: string;
+}
+
+/** Code ready to submit, and what was inserted into it, e.g. ids for new cues. */
+export interface PreparedCode {
+  code: string;
+  inserts: TextInsert[];
+}
+
 export interface Runtime {
+  prepare(code: string): PreparedCode;
   createRepl(transport: InternalTransport, output: Output, onScheduled: (hap: ScheduledHap) => void): Repl;
 }
 
 export interface EvaluatedPattern extends Evaluation {
   id: string;
+  code: string;
 }
 
 export interface EvaluationStatus {
@@ -99,7 +103,7 @@ export class Session extends Notifier {
 
     try {
       const evaluation = await this.repl.evaluate(code);
-      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, id } });
+      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, id, code } });
     } catch (err) {
       if (this.snapshot.live) this.update({ pending: false, lastEval: { id, error: errorMessage(err) } });
     }

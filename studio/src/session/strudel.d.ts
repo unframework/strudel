@@ -41,7 +41,7 @@ declare module '@strudel/core' {
 
 declare module '@strudel/transpiler' {
   export const transpiler: unknown;
-  export function mintCueIds(code: string): { code: string; inserts: { from: number; insert: string }[] };
+  export function mintCueIds(code: string): { code: string; inserts: { at: number; text: string }[] };
 }
 
 declare module '@strudel/codemirror/cues.mjs' {

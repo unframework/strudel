@@ -69,6 +69,16 @@ describe('CueRun', () => {
     expect(run.get(id)).toEqual({ armedAt: 10.5, at: 12, len: 0 });
   });
 
+  it('keeps a minted id fresh until a call runs it', () => {
+    const { run } = createRun();
+    const id = run.mint(new Set());
+
+    expect(run.isFresh(id)).toBe(true);
+    run.arm(id, 1, 0);
+    expect(run.isFresh(id)).toBe(false);
+    expect(run.isFresh('#zzzz')).toBe(false);
+  });
+
   it('leaves ids from earlier runs or other sketches settled', () => {
     const { run } = createRun();
     run.arm('#abcd', 1, 0);

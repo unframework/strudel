@@ -28,7 +28,6 @@ const outlined = (view: EditorView) =>
 
 const feedOf = (haps: ScheduledHap[]): PlayingFeed => ({
   code,
-  cueInserts: [],
   version: 1,
   locations: [bd, sd],
   mounts: [],

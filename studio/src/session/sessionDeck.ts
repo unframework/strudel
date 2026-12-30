@@ -1,5 +1,7 @@
 import { Notifier } from '../helpers/notifier.ts';
-import type { Output, Session } from './session.ts';
+import type { Output, PreparedCode, Session } from './session.ts';
+
+export const unprepared = (code: string): PreparedCode => ({ code, inserts: [] });
 
 export class SessionDeck extends Notifier {
   private session: Session | null = null;
@@ -7,6 +9,7 @@ export class SessionDeck extends Notifier {
   constructor(
     readonly output: Output,
     private readonly createSession: (output: Output) => Session,
+    readonly prepare: (code: string) => PreparedCode = unprepared,
   ) {
     super();
   }

@@ -60,7 +60,7 @@ function cueReferences(program) {
 /**
  * Writes a freshly minted id into every cue reference that has none, so that the code evaluated is the code kept
  * @param {string} code
- * @returns {{ code: string, inserts: { from: number, insert: string }[] }} the code with ids, and where they went
+ * @returns {{ code: string, inserts: { at: number, text: string }[] }} the code with ids, and where they went
  */
 export function mintCueIds(code) {
   const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true });
@@ -72,17 +72,17 @@ export function mintCueIds(code) {
     leave(node, parent, prop) {
       const reference = parent && references(node, parent, prop);
       if (reference) {
-        inserts.push({ from: reference.at, insert: reference.insert(`'${cueRun.mint(taken)}'`) });
+        inserts.push({ at: reference.at, text: reference.insert(`'${cueRun.mint(taken)}'`) });
       }
     },
   });
-  inserts.sort((a, b) => a.from - b.from);
+  inserts.sort((a, b) => a.at - b.at);
 
   let minted = '';
   let pos = 0;
-  for (const { from, insert } of inserts) {
-    minted += code.slice(pos, from) + insert;
-    pos = from;
+  for (const { at, text } of inserts) {
+    minted += code.slice(pos, at) + text;
+    pos = at;
   }
   return { code: minted + code.slice(pos), inserts };
 }

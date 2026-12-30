@@ -30,6 +30,14 @@ async function load(): Promise<Runtime> {
   let live: Repl | null = null;
 
   return {
+    prepare(code) {
+      try {
+        return mintCueIds(code);
+      } catch (err) {
+        if (err instanceof SyntaxError) return { code, inserts: [] };
+        throw err;
+      }
+    },
     createRepl(transport, output, onScheduled) {
       if (live) throw new Error('previous repl is still live');
 
@@ -58,14 +66,11 @@ async function load(): Promise<Runtime> {
       const unsubscribe = transport.subscribe(() => repl.scheduler.wake());
 
       const handle: Repl = {
-        async evaluate(submitted) {
-          const { code, inserts } = mintCueIds(submitted);
+        async evaluate(code) {
           const pattern = await repl.evaluate(code, false);
           if (pattern === undefined) throw repl.state.evalError;
           if (live === handle && !repl.scheduler.started) await repl.start();
           return {
-            code,
-            cueInserts: inserts,
             version: versions.get(pattern)!,
             locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })),
             mounts: repl.state.mounts,

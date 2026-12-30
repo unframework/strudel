@@ -69,7 +69,12 @@ class CueWidget extends WidgetType {
     const tick = () => {
       wasConnected ||= svg.isConnected;
       const cycle = getPlayingCycle();
-      const phase = cycle === null ? { kind: 'settled' } : cuePhase(cueRun.get(this.id), cycle);
+      const phase =
+        cycle === null
+          ? { kind: 'settled' }
+          : cueRun.isFresh(this.id)
+            ? { kind: 'waiting', progress: 0 }
+            : cuePhase(cueRun.get(this.id), cycle);
       renderPhase(arc, check, phase, cycle);
       if (phase.kind !== 'settled' && !(wasConnected && !svg.isConnected)) {
         requestAnimationFrame(tick);

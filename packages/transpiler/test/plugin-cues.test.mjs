@@ -67,9 +67,9 @@ describe('mintCueIds', () => {
       `x.lpf(enter(4, 4,'${first}')).mul(gain(exit4('${second}').late(2))).mask(go('${third}'))`,
     );
     expect(minted.inserts).toEqual([
-      { from: 16, insert: `,'${first}'` },
-      { from: 33, insert: `('${second}')` },
-      { from: 52, insert: `'${third}'` },
+      { at: 16, text: `,'${first}'` },
+      { at: 33, text: `('${second}')` },
+      { at: 52, text: `'${third}'` },
     ]);
   });
 

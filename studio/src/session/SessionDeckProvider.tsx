@@ -2,13 +2,15 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
 import { useAsync } from '../helpers/async.ts';
 import { useOptionalSnapshot } from '../helpers/useSnapshot.ts';
 import type { InternalTransport } from '../transport/internalTransport.ts';
-import type { ScheduledHap, Output, SessionSnapshot } from './session.ts';
+import type { PreparedCode, ScheduledHap, Output, SessionSnapshot } from './session.ts';
 import type { SessionDeck } from './sessionDeck.ts';
 
 export interface Deck {
   isReady: boolean;
   bootError: Error | undefined;
   output: Output | null;
+  /** Throws until the deck has booted. */
+  prepare: (code: string) => PreparedCode;
   /** Throws until the deck has booted. */
   play: (code: string, id: string) => Promise<void>;
   /** Throws until the deck has booted. */
@@ -59,6 +61,7 @@ export function SessionDeckProvider({ boot, children }: { boot: Promise<SessionD
         isReady: sessionDeck !== undefined,
         bootError,
         output: sessionDeck?.output ?? null,
+        prepare: (code: string) => booted(sessionDeck).prepare(code),
         play: (code: string, id: string) => booted(sessionDeck).go(code, id),
         stop: () => booted(sessionDeck).stop(),
       },

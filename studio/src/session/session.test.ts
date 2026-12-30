@@ -90,7 +90,6 @@ describe('Session', () => {
     expect(session.getSnapshot().pattern).toEqual({
       id: 'p1',
       code: 's("bd")',
-      cueInserts: [],
       version: 1,
       locations: [{ from: 3, to: 5 }],
       mounts: [],
