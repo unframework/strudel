@@ -22,7 +22,6 @@ import {
 function createClock(cycle) {
   let current = cycle;
   let run = cycle === null ? null : new AbortController();
-  let start = cycle;
   return {
     get cycle() {
       return current;
@@ -31,18 +30,15 @@ function createClock(cycle) {
       if ((next === null) !== (current === null)) {
         run?.abort();
         run = next === null ? null : new AbortController();
-        start = next;
       }
       current = next;
     },
     restart() {
       run.abort();
       run = new AbortController();
-      start = current;
     },
     now: () => current,
     run: () => run?.signal ?? null,
-    runStart: () => start,
   };
 }
 
@@ -83,8 +79,8 @@ describe('CueRun', () => {
     run.describe(first, 0, 4);
     run.describe(second, 2, 0);
 
-    expect(run.get(first)).toMatchObject({ armedAt: 10.5, len: 0, align: 4 });
-    expect(run.get(second)).toMatchObject({ armedAt: 10.5, len: 2, align: 0 });
+    expect(run.get(first)).toEqual({ armedAt: 10.5, len: 0, align: 4 });
+    expect(run.get(second)).toEqual({ armedAt: 10.5, len: 2, align: 0 });
   });
 
   it('arms ids minted in a run it has not read before', () => {
@@ -120,19 +116,13 @@ describe('CueRun', () => {
     expect(run.get('#abcd')).toBe(SETTLED);
   });
 
-  it('arms ids evaluated while stopped at the start of the next run, and only that one', () => {
+  it('settles pending ids armed while stopped', () => {
     const { run, clock } = createRun();
     clock.cycle = null;
     const id = run.mint(new Set());
     run.arm();
-    run.describe(id, 4, 0);
+    run.describe(id, 1, 0);
     expect(run.isPending(id)).toBe(false);
-    expect(cuePhase(run.get(id), 0)).toEqual({ kind: 'waiting', progress: 0 });
-
-    clock.cycle = 6;
-    clock.cycle = 8;
-    expect(cuePhase(run.get(id), 8)).toEqual({ kind: 'ramping', progress: 0.5 });
-    clock.restart();
     expect(run.get(id)).toBe(SETTLED);
   });
 

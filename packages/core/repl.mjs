@@ -96,9 +96,9 @@ export function repl({
   const schedulerOptions = {
     onSchedule: getSchedule({ onSchedule, onScheduled, aftertouch: new Aftertouch(getTime) }),
     getTime,
-    onToggle: (started, startCycle) => {
+    onToggle: (started) => {
       updateState({ started });
-      setIsStarted(started, startCycle);
+      setIsStarted(started);
       onToggle?.(started);
       if (!started) {
         reset_state();

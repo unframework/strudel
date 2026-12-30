@@ -39,7 +39,6 @@ export class Cyclist {
     this.lastTick = 0; // absolute time when last tick (clock callback) happened
     this.lastBegin = 0; // query begin of last tick
     this.lastEnd = 0; // query end of last tick
-    this.runStart = 0;
     this.getTime = getTime; // get absolute time
     this.onToggle = onToggle;
     this.onRestart = onRestart;
@@ -201,8 +200,7 @@ export class Cyclist {
         const anchor = anchorCycle(source, now);
         this.clockOffset = Math.floor(anchor);
         this.lastEnd = anchor - this.clockOffset;
-        this.runStart = this.lastEnd;
-        this.onRestart?.(this.runStart);
+        this.onRestart?.();
       }
 
       const begin = this.lastEnd;
@@ -281,7 +279,7 @@ export class Cyclist {
   }
   setStarted(v) {
     this.started = v;
-    this.onToggle?.(v, this.runStart);
+    this.onToggle?.(v);
   }
   async start() {
     await this.beforeStart?.();
@@ -296,7 +294,6 @@ export class Cyclist {
       throw new Error('Scheduler: no pattern set! call .setPattern first.');
     }
     logger('[cyclist] start');
-    this.runStart = this.lastEnd;
     this.clock.start();
     this.setStarted(true);
   }

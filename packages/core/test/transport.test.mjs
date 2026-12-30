@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cyclist, getRunSignal, getRunStartCycle, nextBoundary, restartRun, setIsStarted } from '../index.mjs';
+import { Cyclist, getRunSignal, nextBoundary, restartRun, setIsStarted } from '../index.mjs';
 
 describe('nextBoundary', () => {
   it('rounds up to a multiple of align', () => {
@@ -46,28 +46,6 @@ describe('run signal', () => {
     expect(run.aborted).toBe(true);
     expect(getRunSignal().aborted).toBe(false);
   });
-
-  it('knows the cycle it started from', () => {
-    expect(getRunStartCycle()).toBe(null);
-    setIsStarted(true, 3);
-    expect(getRunStartCycle()).toBe(3);
-    restartRun(5.25);
-    expect(getRunStartCycle()).toBe(5.25);
-  });
-});
-
-describe('Cyclist', () => {
-  it('starts a run from where it was paused', async () => {
-    const onToggle = vi.fn();
-    const cyclist = new Cyclist({ getTime: () => 0, onToggle, setInterval, clearInterval });
-    cyclist.pattern = { queryArc: () => [] };
-    cyclist.lastEnd = 3;
-
-    await cyclist.start();
-    cyclist.stop();
-
-    expect(onToggle).toHaveBeenNthCalledWith(1, true, 3);
-  });
 });
 
 describe('Cyclist following an external clock', () => {
@@ -87,7 +65,6 @@ describe('Cyclist following an external clock', () => {
     cyclist.externalTick(4, 0.05, 4);
     cyclist.externalTick(4.05, 0.05, 4);
     expect(onRestart).toHaveBeenCalledTimes(1);
-    expect(onRestart).toHaveBeenCalledWith(0);
 
     source.generation++;
     cyclist.externalTick(4.1, 0.05, 4);
