@@ -4,6 +4,7 @@ declare module '@strudel/core' {
     duration: { valueOf(): number };
     context: { locations?: { start: number; end: number }[] };
     value?: { color?: string; markcss?: string };
+    hasOnset(): boolean;
   }
 
   export interface Pattern {
@@ -13,6 +14,7 @@ declare module '@strudel/core' {
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function repl(options: {
     onSchedule: (hap: Hap, time: number, cps: number) => void;
+    onScheduled?: (hap: Hap, time: number, cps: number) => void;
     editPattern: (pattern: Pattern) => Pattern;
     getTime: () => number;
     transpiler: unknown;

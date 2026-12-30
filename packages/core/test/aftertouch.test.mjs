@@ -86,4 +86,16 @@ describe('getSchedule', () => {
     expect(sent[0].touchid).toBe(0);
     expect(touches).toEqual([{ cutoff: 2000 }]);
   });
+
+  it('reports haps routed past the default output as scheduled', async () => {
+    const scheduled = [];
+    const schedule = getSchedule({
+      onSchedule: () => scheduled.push('default'),
+      onScheduled: (hap, t) => scheduled.push(t),
+      aftertouch,
+    });
+
+    await schedule(hapOf(pat.onSchedule(() => {})), 2, 1);
+    expect(scheduled).toEqual([2]);
+  });
 });

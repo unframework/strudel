@@ -24,6 +24,7 @@ import { SITE_BINDING, SiteMounts } from './sites.mjs';
  * @global
  * @param {object} options
  * @param {*} options.onSchedule
+ * @param {*} options.onScheduled
  * @param {*} options.defaultOutput
  * @param {*} options.onEvalError
  * @param {*} options.beforeEval
@@ -44,6 +45,7 @@ import { SITE_BINDING, SiteMounts } from './sites.mjs';
  */
 export function repl({
   onSchedule,
+  onScheduled,
   defaultOutput,
   onEvalError,
   beforeEval,
@@ -91,7 +93,7 @@ export function repl({
   };
 
   const schedulerOptions = {
-    onSchedule: getSchedule({ onSchedule, aftertouch: new Aftertouch(getTime) }),
+    onSchedule: getSchedule({ onSchedule, onScheduled, aftertouch: new Aftertouch(getTime) }),
     getTime,
     onToggle: (started) => {
       updateState({ started });
@@ -371,8 +373,13 @@ const touchHandlers = (hap, onSchedule, runsDefault) =>
   [...new Set([runsDefault && onSchedule.aftertouch, hap.context.onTouch])].filter(Boolean);
 
 export const getSchedule =
-  ({ onSchedule, aftertouch }) =>
+  ({ onSchedule, onScheduled, aftertouch }) =>
   async (hap, t, cps) => {
+    try {
+      onScheduled?.(hap, t, cps);
+    } catch (err) {
+      errorLogger(err, 'onScheduled');
+    }
     try {
       const runsDefault = !hap.context.onSchedule || !hap.context.dominantSchedule;
       const handlers = touchHandlers(hap, onSchedule, runsDefault);

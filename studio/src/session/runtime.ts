@@ -29,8 +29,9 @@ async function load(): Promise<Runtime> {
       let lastVersion = 0;
 
       const repl = core.repl({
-        onSchedule(hap, time, cps) {
-          output.onSchedule(hap, time, cps);
+        onSchedule: output.onSchedule,
+        onScheduled(hap, time, cps) {
+          if (!hap.hasOnset()) return;
           const version = versions.get(repl.scheduler.pattern!)!;
           const scheduled = toScheduledHap(hap, version, time, cps);
           if (scheduled !== null) onScheduled(scheduled);
