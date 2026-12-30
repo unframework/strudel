@@ -1,21 +1,32 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useLayoutEffect } from 'react';
 import { CodeEditor } from './CodeEditor.tsx';
+import { loadDoc, setReadOnly, useEditorView } from './editorView.ts';
+
+function Editor({ code, readOnly = false }: { code: string; readOnly?: boolean }) {
+  const view = useEditorView(() => {});
+  useLayoutEffect(() => {
+    if (view === null) return;
+    loadDoc(view, code);
+    setReadOnly(view, readOnly);
+  }, [view, code, readOnly]);
+
+  return <CodeEditor view={view} />;
+}
 
 const meta = {
-  component: CodeEditor,
-  args: { onChange: () => {} },
+  component: Editor,
   decorators: [(Story) => <div className="h-screen">{Story()}</div>],
-} satisfies Meta<typeof CodeEditor>;
+} satisfies Meta<typeof Editor>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = { args: { docKey: 'empty', initialCode: '' } };
+export const Empty: Story = { args: { code: '' } };
 
 export const Pattern: Story = {
   args: {
-    docKey: 'pattern',
-    initialCode: `// a drum loop
+    code: `// a drum loop
 setcpm(120 / 4)
 
 $: s("bd [~ bd] sd [bd ~]").bank('RolandTR909')

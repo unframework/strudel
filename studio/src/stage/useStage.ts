@@ -1,22 +1,32 @@
+import type { Text } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { loadDoc, rewrite, setPlaying, setReadOnly, useEditorView } from '../editor/editorView.ts';
 import { useAsync } from '../helpers/async.ts';
 import { useLastAsyncValue } from '../helpers/useLastAsyncValue.ts';
 import { usePatternStore } from '../patterns/PatternStoreProvider.tsx';
 import type { StoredPattern } from '../patterns/patternStore.ts';
+import type { TextInsert } from '../session/session.ts';
+import { useSessionState } from '../session/SessionDeckProvider.tsx';
+
+const placeholder = '// SELECT PATTERN';
 
 /** Progress of the wanted pattern `id` towards the stage. */
 export type StageStatus =
   | { status: 'empty' }
   | { status: 'loading'; id: string }
   | { status: 'failed'; id: string; error: Error }
-  | { status: 'ready'; id: string; getCurrentCode: () => string };
+  | {
+      status: 'ready';
+      id: string;
+      rewrite: (transform: (code: string) => TextInsert[]) => string;
+    };
 
 export type StageState = StageStatus & {
   /** The last loaded pattern, kept on stage while the next one loads or after it fails. */
   pattern: StoredPattern | undefined;
+  view: EditorView | null;
   isModified: boolean;
-  edit: (code: string) => void;
-  /** Writes the edited buffer back to the store, e.g. before switching away. */
   save: () => void;
 };
 
@@ -28,41 +38,50 @@ export function useStage(id: string | undefined): StageState {
   const pattern = id === undefined ? undefined : last;
   const [, error, pending] = loadState;
 
-  // edits do not re-render, so the buffer is read when saving or playing
-  const draftRef = useRef<{ id: string; code: string }>(null);
-  const [modifiedId, setModifiedId] = useState<string | null>(null);
-  const latestRef = useRef({ store, pattern });
+  const savedRef = useRef<Text>(null);
+  const [isModified, setIsModified] = useState(false);
+  const onDocChange = useCallback((doc: Text) => setIsModified(!doc.eq(savedRef.current!)), []);
+  const view = useEditorView(onDocChange);
+  const latestRef = useRef({ store, pattern, view });
   useLayoutEffect(() => {
-    latestRef.current = { store, pattern };
+    latestRef.current = { store, pattern, view };
   });
 
   const status = useMemo((): StageStatus => {
     if (id === undefined) return { status: 'empty' };
-    if (pattern?.id === id && !pending) {
-      const getCurrentCode = () => {
-        const draft = draftRef.current;
-        return draft?.id === id ? draft.code : pattern.code;
-      };
-      return { status: 'ready', id, getCurrentCode };
+    if (pattern?.id === id && !pending && view !== null) {
+      return { status: 'ready', id, rewrite: (transform) => rewrite(view, transform) };
     }
     if (error !== undefined && !pending) return { status: 'failed', id, error };
     return { status: 'loading', id };
-  }, [id, pattern, pending, error]);
+  }, [id, pattern, pending, error, view]);
 
-  const edit = useCallback((code: string) => {
-    const { pattern } = latestRef.current;
-    if (pattern === undefined) return;
-    draftRef.current = { id: pattern.id, code };
-    setModifiedId(pattern.id);
-  }, []);
+  useLayoutEffect(() => {
+    if (view === null) return;
+    loadDoc(view, pattern?.code ?? placeholder);
+    savedRef.current = view.state.doc;
+    setIsModified(false);
+  }, [view, pattern]);
+
+  const editable = status.status === 'ready';
+  useLayoutEffect(() => {
+    if (view !== null) setReadOnly(view, !editable);
+  }, [view, editable]);
+
+  const { live, pattern: playing, queryHaps } = useSessionState();
+  useLayoutEffect(() => {
+    if (view === null) return;
+    const playingHere = live && playing !== null && playing.id === pattern?.id;
+    setPlaying(view, playingHere ? { ...playing, queryHaps } : null);
+  }, [view, live, playing, pattern, queryHaps]);
 
   const save = useCallback(() => {
-    const draft = draftRef.current;
-    if (draft === null) return;
-    void latestRef.current.store.save(draft.id, draft.code);
-    setModifiedId((id) => (id === draft.id ? null : id));
+    const { store, pattern, view } = latestRef.current;
+    if (pattern === undefined || view === null || view.state.doc.eq(savedRef.current!)) return;
+    savedRef.current = view.state.doc;
+    void store.save(pattern.id, view.state.doc.toString());
+    setIsModified(false);
   }, []);
 
-  const isModified = modifiedId === pattern?.id;
-  return useMemo(() => ({ ...status, pattern, isModified, edit, save }), [status, pattern, isModified, edit, save]);
+  return useMemo(() => ({ ...status, pattern, view, isModified, save }), [status, pattern, view, isModified, save]);
 }

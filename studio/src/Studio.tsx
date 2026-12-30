@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useMatch, useNavigate } from 'react-router';
 import { ControllerIndicator } from './controller/ControllerIndicator.tsx';
-import type { CodeEditorHandle } from './editor/CodeEditor.tsx';
 import { Finder } from './finder/Finder.tsx';
 import { FocusArea, type FocusAreaHandle } from './interaction/focusArea.tsx';
 import { useWindowKeymap } from './interaction/keyboard.tsx';
@@ -19,7 +18,6 @@ export function Studio() {
   const navigate = useNavigate();
   const stage = useStage(id);
   const stageRef = useRef<FocusAreaHandle>(null);
-  const editorRef = useRef<CodeEditorHandle>(null);
 
   const finderPane = useResponsivePane<{ load: string }>({
     label: 'find',
@@ -38,7 +36,7 @@ export function Studio() {
   const onGo =
     deck.isReady && stage.status === 'ready'
       ? () => {
-          const code = editorRef.current!.rewrite(deck.prepare);
+          const code = stage.rewrite(deck.prepare);
           stage.save();
           void deck.play(code, stage.id);
         }
@@ -77,7 +75,7 @@ export function Studio() {
       </header>
       <div className="flex min-h-0 flex-1">
         <FocusArea ref={stageRef} autoFocus>
-          <StageArea className="min-w-0 flex-1" stage={stage} editorRef={editorRef} />
+          <StageArea className="min-w-0 flex-1" stage={stage} />
         </FocusArea>
         {finderPane.node}
       </div>
