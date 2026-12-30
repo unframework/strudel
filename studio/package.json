@@ -24,6 +24,7 @@
     "@floating-ui/react": "^0.27.20",
     "@fontsource/vt323": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
+    "@strudel/codemirror": "workspace:*",
     "@strudel/core": "workspace:*",
     "@strudel/dirt-patches": "workspace:*",
     "@strudel/linectrl": "workspace:*",

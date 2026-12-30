@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cueRun } from '@strudel/core';
-import { transpiler } from '../index.mjs';
+import { mintCueIds, transpiler } from '../index.mjs';
 
 const options = { wrapAsync: false, addReturn: false, simpleLocs: true };
 
@@ -52,5 +52,40 @@ describe('cue plugin', () => {
     const { output, cueMints } = transpiler('enter(2);\nexit4.late(2)', options);
     expect(cueMints).toBeUndefined();
     expect(output).toBe('enter(2);\nexit4().late(2);');
+  });
+});
+
+describe('mintCueIds', () => {
+  const ids = (code) => Array.from(code.matchAll(/'(#[0-9a-z]{4})'/g), (match) => match[1]);
+
+  it('writes an id into calls and bare references, reporting where', () => {
+    const code = 'x.lpf(enter(4, 4)).mul(gain(exit4.late(2))).mask(go())';
+    const minted = mintCueIds(code);
+    const [first, second, third] = ids(minted.code);
+
+    expect(minted.code).toBe(
+      `x.lpf(enter(4, 4,'${first}')).mul(gain(exit4('${second}').late(2))).mask(go('${third}'))`,
+    );
+    expect(minted.inserts).toEqual([
+      { at: 16, text: `,'${first}'` },
+      { at: 33, text: `('${second}')` },
+      { at: 52, text: `'${third}'` },
+    ]);
+  });
+
+  it('puts an inner id before the outer one ending at the same place', () => {
+    const { code } = mintCueIds('enter(1, exit)');
+    const [inner, outer] = ids(code);
+    expect(code).toBe(`enter(1, exit('${inner}'),'${outer}')`);
+  });
+
+  it('leaves code with ids, properties and declared names alone', () => {
+    const code = "enter('#abcd');\nx.enter;\nconst enter2 = exit4 => exit4;\nenter2(1);";
+    expect(mintCueIds(code)).toEqual({ code, inserts: [] });
+  });
+
+  it('mints ids not already in the code', () => {
+    const { code } = mintCueIds("enter('#abcd');\nexit()");
+    expect(new Set(ids(code)).size).toBe(2);
   });
 });

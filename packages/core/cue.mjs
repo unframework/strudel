@@ -7,7 +7,7 @@ const ID_LENGTH = 4;
 export const CUE_ID_SOURCE = `#[0-9a-z]{${ID_LENGTH}}`;
 const idRegex = new RegExp(`^${CUE_ID_SOURCE}$`);
 
-export const SETTLED = Object.freeze({ armedAt: -Infinity, at: -Infinity, len: 0 });
+export const SETTLED = Object.freeze({ armedAt: -Infinity, len: 0, align: 0 });
 
 /**
  * Whether a value looks like a cue id the editor writes into the code, e.g. '#k3x9'
@@ -18,42 +18,52 @@ export function isCueId(value) {
   return typeof value === 'string' && idRegex.test(value);
 }
 
+// a cue not yet armed or described has not started
+function cueStart(cue) {
+  return cue.armedAt === null || cue.len === null ? Infinity : nextBoundary(cue.armedAt, cue.align);
+}
+
 /**
  * How far a cue's ramp has come at `cycle`, from 0 before it starts to 1 once it settles
- * @param {{ at: number, len: number }} cue
+ * @param {{ armedAt: number | null, len: number | null, align: number | null }} cue
  * @param {number} cycle
  * @returns {number}
  */
 export function cueProgress(cue, cycle) {
-  if (cycle < cue.at) {
+  const start = cueStart(cue);
+  if (cycle < start) {
     return 0;
   }
-  return cue.len > 0 ? Math.min(1, (cycle - cue.at) / cue.len) : 1;
+  return cue.len > 0 ? Math.min(1, (cycle - start) / cue.len) : 1;
 }
 
 /**
  * Where a cue stands at `cycle`, for the editor widget
- * @param {{ armedAt: number, at: number, len: number }} cue
+ * @param {{ armedAt: number | null, len: number | null, align: number | null }} cue
  * @param {number} cycle
  * @returns {{ kind: 'waiting' | 'ramping', progress: number } | { kind: 'settled' }}
  */
 export function cuePhase(cue, cycle) {
-  if (cycle < cue.at) {
-    return { kind: 'waiting', progress: Math.max(0, (cycle - cue.armedAt) / (cue.at - cue.armedAt)) };
+  const start = cueStart(cue);
+  if (start === Infinity) {
+    return { kind: 'waiting', progress: 0 };
   }
-  if (cycle < cue.at + cue.len) {
+  if (cycle < start) {
+    return { kind: 'waiting', progress: Math.max(0, (cycle - cue.armedAt) / (start - cue.armedAt)) };
+  }
+  if (cycle < start + cue.len) {
     return { kind: 'ramping', progress: cueProgress(cue, cycle) };
   }
   return { kind: 'settled' };
 }
 
 /**
- * Timing of pending `enter`/`exit` ramps for the current uninterrupted transport run, keyed by the ids
- * the editor writes into the code. Ids minted in this page session are never minted again.
+ * `enter`/`exit`/`go` cues for the current uninterrupted transport run, keyed by the ids the editor writes
+ * into the code
  */
 export class CueRun {
   /**
-   * Creates a run with no cues pending
+   * Creates a run with no cues
    * @param {object} clock `now()` gives the cycle a change can safely start at and `run()` the run signal, both null while stopped
    * @param {function(): number} random
    */
@@ -61,14 +71,12 @@ export class CueRun {
     this.isMinting = false;
     this._clock = clock;
     this._random = random;
-    this._minted = new Set();
-    this._fresh = new Set();
     this._cues = new Map();
     this._run = null;
   }
 
   /**
-   * Mints an id not used before in this page session nor present in the code
+   * Mints a pending id not already a cue nor present in the code
    * @param {Set<string>} taken ids already present in the code
    * @returns {string}
    */
@@ -78,41 +86,55 @@ export class CueRun {
       id = `#${Math.floor(this._random() * 36 ** ID_LENGTH)
         .toString(36)
         .padStart(ID_LENGTH, '0')}`;
-    } while (this._minted.has(id) || taken.has(id));
-    this._minted.add(id);
-    this._fresh.add(id);
+    } while (this._cues.has(id) || taken.has(id));
+    this._cues.set(id, { armedAt: null, len: null, align: null });
     return id;
   }
 
   /**
-   * Whether an id minted in this session has already been armed
+   * Whether an id was minted but no evaluation has ended since
    * @param {string} id
    * @returns {boolean}
    */
-  isClaimed(id) {
-    return this._minted.has(id) && !this._fresh.has(id);
+  isPending(id) {
+    return this._cues.get(id)?.armedAt === null;
   }
 
   /**
-   * Starts timing a freshly minted id on its first evaluation; later evaluations keep the original timing
+   * Arms every pending id at the current cycle, or settles them while stopped
+   */
+  arm() {
+    const now = this._syncRun();
+    for (const [id, cue] of this._cues) {
+      if (cue.armedAt !== null) {
+        continue;
+      }
+      if (now === null) {
+        this._cues.delete(id);
+      } else {
+        cue.armedAt = now;
+      }
+    }
+  }
+
+  /**
+   * Sets the length and alignment of an id's ramp, measured from when it was armed
    * @param {string} id
    * @param {number} len
    * @param {number} align
    */
-  arm(id, len, align) {
-    if (!this._fresh.delete(id)) {
-      return;
-    }
-    const now = this._syncRun();
-    if (now !== null) {
-      this._cues.set(id, { armedAt: now, at: nextBoundary(now, align), len });
+  describe(id, len, align) {
+    const cue = this._cues.get(id);
+    if (cue) {
+      cue.len = len;
+      cue.align = align;
     }
   }
 
   /**
-   * The timing of an id, settled when it is unknown or the transport restarted
+   * An id's cue, settled when it is unknown or the transport restarted
    * @param {string} id
-   * @returns {{ armedAt: number, at: number, len: number }}
+   * @returns {{ armedAt: number | null, len: number | null, align: number | null }}
    */
   get(id) {
     this._syncRun();
@@ -120,13 +142,17 @@ export class CueRun {
   }
 
   /**
-   * Cycle numbers restart with the run, so pending changes settle whenever it ends
+   * Cycle numbers restart with the run, so armed cues settle whenever it ends
    * @returns {number | null} the cycle a change can safely start at, null while stopped
    */
   _syncRun() {
     const run = this._clock.run();
     if (run !== this._run) {
-      this._cues = new Map();
+      for (const [id, cue] of this._cues) {
+        if (cue.armedAt !== null) {
+          this._cues.delete(id);
+        }
+      }
       this._run = run;
     }
     return this._clock.now();
@@ -154,7 +180,7 @@ function cueSignal(name, shape, args) {
     throw new Error(`${name}() id must look like '#k3x9', got ${id}`);
   }
 
-  cueRun.arm(id, len, align);
+  cueRun.describe(id, len, align);
   return signal((t) => shape(cueProgress(cueRun.get(id), Number(t))));
 }
 
@@ -164,7 +190,8 @@ const falling = (progress) => 1 - progress;
 /**
  * A signal that rises from 0 to 1 over `len` cycles, starting when the code is evaluated, or on the next
  * multiple of `align` cycles after that. The editor writes an id into the call on first evaluation, and
- * a bare `enter` becomes a call, so the start is remembered across evaluations. Without an id it stays at 1.
+ * a bare `enter` becomes a call, so the start is remembered across evaluations, and changing `len` or `align`
+ * later reshapes the ramp around it. Without an id it stays at 1.
  *
  * `enter2`, `enter4`, `enter8`, `enter16`, `enter24` and `enter32` are shorthands with `len` fixed, taking only `align`.
  *
@@ -254,11 +281,11 @@ function playOnce(args) {
   }
   assertCycles('go', 'align', align);
 
-  cueRun.arm(id, 0, align);
+  cueRun.describe(id, 0, align);
   const firstCycle = reify(pat).filterHaps((hap) => hap.whole?.begin.gte(0) && hap.whole.begin.lt(1));
   return new Pattern((state) => {
-    const { at } = cueRun.get(id);
-    return at === -Infinity ? [] : firstCycle.late(at).query(state);
+    const start = cueStart(cueRun.get(id));
+    return Number.isFinite(start) ? firstCycle.late(start).query(state) : [];
   });
 }
 

@@ -1,5 +1,5 @@
 import * as core from '@strudel/core';
-import { transpiler } from '@strudel/transpiler';
+import { mintCueIds, transpiler } from '@strudel/transpiler';
 import { clearInterval, setInterval } from 'worker-timers';
 import type { Repl, Runtime, ScheduledHap } from './session.ts';
 
@@ -30,6 +30,14 @@ async function load(): Promise<Runtime> {
   let live: Repl | null = null;
 
   return {
+    prepare(code) {
+      try {
+        return mintCueIds(code).inserts;
+      } catch (err) {
+        if (err instanceof SyntaxError) return [];
+        throw err;
+      }
+    },
     createRepl(transport, output, onScheduled) {
       if (live) throw new Error('previous repl is still live');
 

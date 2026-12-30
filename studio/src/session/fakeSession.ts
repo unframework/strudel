@@ -1,6 +1,6 @@
 import { InternalTransport } from '../transport/internalTransport.ts';
 import { Session, type Clock, type CodeRange, type Output, type Runtime, type ScheduledHap } from './session.ts';
-import { SessionDeck } from './sessionDeck.ts';
+import { SessionDeck, unprepared } from './sessionDeck.ts';
 
 export function deferred() {
   let resolve!: () => void;
@@ -31,6 +31,7 @@ export function fakeSession({
   output ??= { ...silentOutput, activate: () => calls.push('activate') };
 
   const runtime: Runtime = {
+    prepare: unprepared,
     createRepl(_transport, _output, onScheduled) {
       schedule = onScheduled;
       return {

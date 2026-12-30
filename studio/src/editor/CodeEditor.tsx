@@ -1,10 +1,17 @@
+import { isolateHistory } from '@codemirror/commands';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { useAutoFocus } from '../interaction/focusArea.tsx';
+import type { TextInsert } from '../session/session.ts';
 import { playing as playingExtension, type PlayingFeed } from './playing.ts';
 import { editorSetup } from './setup.ts';
+
+export interface CodeEditorHandle {
+  /** Applies the inserts `transform` gives for the doc as an undo step of its own, returning the new doc. */
+  rewrite(transform: (code: string) => TextInsert[]): string;
+}
 
 const readOnlyCompartment = new Compartment();
 const playingCompartment = new Compartment();
@@ -15,12 +22,14 @@ export function CodeEditor({
   readOnly = false,
   playing = null,
   onChange,
+  ref,
 }: {
   docKey: string;
   initialCode: string;
   readOnly?: boolean;
   playing?: PlayingFeed | null;
   onChange: (code: string) => void;
+  ref?: Ref<CodeEditorHandle>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
@@ -63,6 +72,20 @@ export function CodeEditor({
   useEffect(() => {
     viewRef.current!.dispatch({ effects: playingCompartment.reconfigure(playingExtension(playing)) });
   }, [playing]);
+
+  useImperativeHandle(ref, () => ({
+    rewrite(transform) {
+      const view = viewRef.current!;
+      const inserts = transform(view.state.doc.toString());
+      if (inserts.length > 0) {
+        view.dispatch({
+          changes: inserts.map(({ at, text }) => ({ from: at, insert: text })),
+          annotations: isolateHistory.of('full'),
+        });
+      }
+      return view.state.doc.toString();
+    },
+  }));
 
   useAutoFocus(viewRef);
 

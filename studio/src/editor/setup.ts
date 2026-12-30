@@ -12,6 +12,7 @@ import {
   rectangularSelection,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { cuePlugin } from '@strudel/codemirror/cues.mjs';
 import { siteWidgets } from './siteWidgets.ts';
 import { hapHighlights } from './hapHighlights.ts';
 
@@ -83,6 +84,7 @@ const baseSetup: Extension = [
   rectangularSelection({ eventFilter: (event) => event.altKey && event.shiftKey }),
   search(),
   highlightSelectionMatches(),
+  cuePlugin,
   keymap.of(searchKeymap),
   monoTheme,
 ];

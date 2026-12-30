@@ -46,7 +46,14 @@ export interface Output {
   readLevel(): number;
 }
 
+export interface TextInsert {
+  at: number;
+  text: string;
+}
+
 export interface Runtime {
+  /** What to insert into the code before submitting it, e.g. ids for new cues. */
+  prepare(code: string): TextInsert[];
   createRepl(transport: InternalTransport, output: Output, onScheduled: (hap: ScheduledHap) => void): Repl;
 }
 

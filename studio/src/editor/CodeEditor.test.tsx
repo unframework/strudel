@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { undo } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
 import { cleanup, render } from '@testing-library/react';
-import { CodeEditor } from './CodeEditor.tsx';
+import { createRef } from 'react';
+import { CodeEditor, type CodeEditorHandle } from './CodeEditor.tsx';
 
 afterEach(cleanup);
 
@@ -53,4 +56,28 @@ test('does not take focus back from elsewhere when the next doc arrives', () => 
   rerender(<Editor docKey="b" code="b()" readOnly={false} />);
   assert.equal(document.activeElement, getByLabelText('elsewhere'));
   assert.notEqual(document.activeElement, content(container));
+});
+
+test('rewrites with inserts as an undo step of its own, reporting the change', () => {
+  const ref = createRef<CodeEditorHandle>();
+  const changes: string[] = [];
+  const { container } = render(
+    <CodeEditor docKey="a" initialCode="enter.mul(go())" onChange={(code) => changes.push(code)} ref={ref} />,
+  );
+  const view = EditorView.findFromDOM(content(container))!;
+  view.dispatch({ changes: { from: 0, insert: 'x.' }, userEvent: 'input.type' });
+
+  const rewritten = ref.current!.rewrite((code) => {
+    assert.equal(code, 'x.enter.mul(go())');
+    return [
+      { at: 7, text: "('#aaaa')" },
+      { at: 15, text: "'#bbbb'" },
+    ];
+  });
+  assert.equal(rewritten, "x.enter('#aaaa').mul(go('#bbbb'))");
+  assert.equal(view.state.doc.toString(), rewritten);
+  assert.equal(changes.at(-1), view.state.doc.toString());
+
+  undo(view);
+  assert.equal(view.state.doc.toString(), 'x.enter.mul(go())');
 });

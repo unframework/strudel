@@ -71,7 +71,7 @@ class CueWidget extends WidgetType {
       const cycle = getPlayingCycle();
       const phase = cycle === null ? { kind: 'settled' } : cuePhase(cueRun.get(this.id), cycle);
       renderPhase(arc, check, phase, cycle);
-      if (phase.kind !== 'settled' && !(wasConnected && !svg.isConnected)) {
+      if (!(wasConnected && !svg.isConnected)) {
         requestAnimationFrame(tick);
       }
     };
@@ -102,7 +102,7 @@ export const cuePlugin = ViewPlugin.fromClass(
 );
 
 export function insertCueIds(view, { code, meta, range }) {
-  const mints = (meta?.cueMints ?? []).filter((mint) => cueRun.isClaimed(mint.id));
+  const mints = (meta?.cueMints ?? []).filter((mint) => !cueRun.isPending(mint.id));
   if (!mints.length) {
     return;
   }

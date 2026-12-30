@@ -1,12 +1,20 @@
 import clsx from 'clsx';
-import { useMemo } from 'react';
-import { CodeEditor } from '../editor/CodeEditor.tsx';
+import { useMemo, type Ref } from 'react';
+import { CodeEditor, type CodeEditorHandle } from '../editor/CodeEditor.tsx';
 import { useSessionState } from '../session/SessionDeckProvider.tsx';
 import type { StageState } from './useStage.ts';
 
 const placeholder = '// SELECT PATTERN';
 
-export function StageArea({ stage, className }: { stage: StageState; className?: string }) {
+export function StageArea({
+  stage,
+  editorRef,
+  className,
+}: {
+  stage: StageState;
+  editorRef?: Ref<CodeEditorHandle>;
+  className?: string;
+}) {
   const { pattern } = stage;
   const session = useSessionState();
   const playing = session.live ? session.pattern : null;
@@ -23,6 +31,7 @@ export function StageArea({ stage, className }: { stage: StageState; className?:
           readOnly={stage.status !== 'ready'}
           playing={feed}
           onChange={stage.edit}
+          ref={editorRef}
         />
       </div>
       {playing !== null && !playingHere && (

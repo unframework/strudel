@@ -1,4 +1,5 @@
 import { NeoCyclist } from './neocyclist.mjs';
+import { cueRun } from './cue.mjs';
 import { evalScope } from './evaluate.mjs';
 import { Cyclist } from './cyclist.mjs';
 import { reset_state } from '@strudel/pattern';
@@ -335,6 +336,7 @@ export function repl({
         pattern = silence;
       }
 
+      cueRun.arm();
       logger(`[eval] code updated`);
       pattern = await setPattern(pattern, autostart);
       liveEvaluation.abort();

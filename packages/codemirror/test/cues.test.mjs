@@ -11,10 +11,10 @@ function fakeView(doc) {
   return view;
 }
 
-function mint(at, isClaimed = true) {
+function mint(at, isArmed = true) {
   const id = cueRun.mint(new Set());
-  if (isClaimed) {
-    cueRun.arm(id, 1, 0);
+  if (isArmed) {
+    cueRun.arm();
   }
   return { id, at, insert: '!' };
 }
@@ -46,7 +46,7 @@ describe('insertCueIds', () => {
     expect(view.state.doc.toString()).toBe('enter(10)');
   });
 
-  it('skips ids that no pattern used', () => {
+  it('skips ids no evaluation has armed', () => {
     const code = 'enter(1)';
     const view = fakeView(code);
 
