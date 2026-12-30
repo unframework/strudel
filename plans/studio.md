@@ -34,15 +34,7 @@ In core, "playing" is tied to the scheduler running: `evaluate(code, autostart =
 - Go: `repl.evaluate(code)`, which installs the pattern and starts the transport if it isn't running. A failed evaluation keeps the previous pattern playing. `evaluate` doesn't throw; it reports the error as `evalError` through `onUpdateState`.
 - Stop: `repl.stop()`, which stops the clock and resets the cycle position.
 
-The target is to separate the transport from the output, so the session API and snapshot should keep the two concepts apart from the start even while they move together:
-
-- Go: `repl.evaluate(code, false)`, then start the transport only if it isn't running.
-- Stop: `repl.setPattern(silence, false)`. Output goes silent while the transport keeps running, so cycle position is preserved.
-- Restart transport: a separate action (`scheduler.stop()` + `start()`) that resets the cycle position.
-
-This also fits an external MIDI clock, where the shell doesn't own the transport and Go/Stop only gate the output.
-
-Once Stop no longer stops the scheduler, repl's `onToggle(false)` cleanup (`reset_state`) only runs on a transport restart. Whatever that resets has to be checked at that point.
+The target is to separate the transport from the output, so the session API and snapshot should keep the two concepts apart from the start even while they move together. This also fits an external MIDI clock, where the shell doesn't own the transport and Go/Stop only gate the output.
 
 ## M0: minimal shell
 
@@ -81,11 +73,12 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 - Settings screen stub
 - Parity: 4-bar cycle indicator, orbit tracking UI
 - Parity: OSC output
-- Transport UI: a clock-source picker (internal, MIDI clock follow) and operator tempo (tap or typed BPM). Open question: whether shell tempo or `setcpm` in code wins; for live use the shell probably should, with code tempo as a default and a visible mismatch indicator.
+- Transport UI: a clock-source picker (internal, MIDI clock follow) and operator tempo (tap or typed BPM)
 - Pattern store: content-addressed immutable revisions per pattern, with a head pointer; IndexedDB locally, synced to a small endpoint by exchanging missing revisions.
 - Pattern search: a local full-text index over code and metadata, plus structural facets from the transpiler's parse (functions, sounds and banks used)
-- Widgets from mounts: evaluations return `mounts` (`{ from, to, model }` per call site that ran, live until the next successful evaluation), so widgets show what the evaluation actually read, e.g. the aligned value and pending countdown of a computed `IN(n)`. The stage editor places them while the doc matches the playing code, maps them through edits like hap highlights and mutes ones whose call was edited; `IN`/`BIN` widgets show what their reader hears, a ring filling to the boundary while a change is pending, and learn. A top-bar `midi:` chip picks the controller device (kept in localStorage), shows status and recent messages, and resyncs. Next: syntax-tree drafts for calls not yet evaluated (muted, learnable), as late mounts with a draft flag.
-- Widgets: the transpiler already emits `{type, from, to, index, id}` records and the pattern method hands over an element via `setWidget`, so placement is the shell's choice. Inline for small ones (sliders); anchored pop-outs for larger ones (pianoroll, plots, scope), either in a right-margin lane with a leader line to the call site or floating over the editor, with pinning or collapsing. Needs the widget element factory moved out of `@strudel/codemirror`, which currently patches `Pattern.prototype` and creates DOM elements.
+- Widgets: inline as parity and possibly pop-out mode for larger ones.
+- Parity: cues.
+- Parity: MIDI support, dirt-patches vocabulary, etc.
 - Other features from `website/src/repl/useReplContext.jsx`
 
 ## Exploration: draft eval
@@ -155,8 +148,3 @@ Clock: keep the AudioContext time base, but give it an owner. A `WebaudioClock` 
 ```
 
 Headless, the boxes swap and the arrows stay: `WebaudioClock` becomes a `PerformanceClock` (`performance.now()`, nothing to activate), the webaudio output becomes a UDP OSC output, its vocabulary becomes OSC's or none, and the shell becomes a CLI or file watcher. Known blockers today: `packages/osc/osc.mjs` imports `@strudel/webaudio` for the clock bridge, and OSC goes over a websocket to `server.js` rather than UDP.
-
-## Open questions
-
-- Package name: `studio` is a working name
-- Whether `Notifier` should become a shared package rather than a copy
