@@ -70,7 +70,8 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 - ✓ Finder: clicking a result row moves into the preview, same as Enter, instead of focusing the query
 - ✓ Hap highlighting: active-hap marks in the editor, ported from `@strudel/codemirror`'s `highlight.mjs`, shown only while the stage doc still matches the playing code at evaluation time (marks then follow edits)
 - Finder: list recently loaded patterns first when the query is empty
-- Settings screen stub
+- ✓ Settings screen stub
+- Narrow view: the top bar is too crowded (pane buttons overflow, bpm wraps)
 - Parity: 4-bar cycle indicator, orbit tracking UI
 - Parity: OSC output
 - Transport UI: a clock-source picker (internal, MIDI clock follow) and operator tempo (tap or typed BPM)

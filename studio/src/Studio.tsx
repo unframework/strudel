@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
 import { useMatch, useNavigate } from 'react-router';
 import { ControllerIndicator } from './controller/ControllerIndicator.tsx';
@@ -9,10 +10,15 @@ import { useResponsivePane } from './pane/responsivePane.tsx';
 import { paneButtonClass } from './pane/SidePane.tsx';
 import { SyncIndicator } from './patterns/SyncIndicator.tsx';
 import { useDeck } from './session/SessionDeckProvider.tsx';
+import { SettingsView } from './settings/SettingsView.tsx';
 import { StageArea } from './stage/StageArea.tsx';
 import { StatusFooter } from './stage/StatusFooter.tsx';
 import { useStage } from './stage/useStage.ts';
 import { TransportControls } from './transport/TransportControls.tsx';
+
+const paneLabels = { find: 'find', settings: 'settings' };
+type PaneView = keyof typeof paneLabels;
+const paneViews = Object.keys(paneLabels) as PaneView[];
 
 export function Studio() {
   const id = useMatch('/p/:id')?.params.id;
@@ -21,8 +27,9 @@ export function Studio() {
   const stageRef = useRef<FocusAreaHandle>(null);
   const editorRef = useRef<CodeEditorHandle>(null);
 
-  const finderPane = useResponsivePane<{ load: string }>({
-    label: 'find',
+  const pane = useResponsivePane<PaneView, { load: string }>({
+    labels: paneLabels,
+    initialTab: 'find',
     sidePaneClassName: 'w-2/5 border-l border-base-300',
     onClose: (reason) => {
       if (reason && reason.load !== id) {
@@ -31,7 +38,12 @@ export function Studio() {
       }
       stageRef.current!.focus();
     },
-    content: (close) => <Finder loadedId={stage.pattern?.id} onLoad={(id) => close({ load: id })} />,
+    content: (view, close) =>
+      view === 'find' ? (
+        <Finder loadedId={stage.pattern?.id} onLoad={(id) => close({ load: id })} />
+      ) : (
+        <SettingsView onDone={() => close()} />
+      ),
   });
 
   const deck = useDeck();
@@ -54,7 +66,8 @@ export function Studio() {
   }, [save]);
 
   useWindowKeymap({
-    'Mod-p': finderPane.toggle,
+    'Mod-p': () => pane.toggle('find'),
+    'Mod-,': () => pane.toggle('settings'),
     'Mod-s': save,
     'Mod-enter': () => onGo?.(),
     'Mod-.': () => {
@@ -70,16 +83,23 @@ export function Studio() {
         <div className="ml-auto flex gap-2">
           <ControllerIndicator />
           <SyncIndicator />
-          <button className={paneButtonClass} onClick={finderPane.toggle}>
-            [find]
-          </button>
+          {paneViews.map((view) => (
+            <button
+              key={view}
+              className={clsx(paneButtonClass, pane.selectedTab === view && 'bg-base-content text-base-100')}
+              aria-pressed={pane.selectedTab === null ? undefined : pane.selectedTab === view}
+              onClick={() => pane.toggle(view)}
+            >
+              [{paneLabels[view]}]
+            </button>
+          ))}
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
         <FocusArea ref={stageRef} autoFocus>
           <StageArea className="min-w-0 flex-1" stage={stage} editorRef={editorRef} />
         </FocusArea>
-        {finderPane.node}
+        {pane.node}
       </div>
       <StatusFooter stage={stage} />
     </div>

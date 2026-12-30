@@ -104,5 +104,8 @@ declare module '@strudel/midi' {
   export function getMidiInputNames(): Promise<string[]>;
 }
 declare module '@strudel/mini';
-declare module '@strudel/osc';
+declare module '@strudel/osc' {
+  export const DEFAULT_OSC_URL: string;
+  export function setOscUrl(url: string): void;
+}
 declare module '@strudel/tonal';

@@ -12,18 +12,16 @@ import { FocusArea } from '../interaction/focusArea.tsx';
 import { paneButtonClass } from './SidePane.tsx';
 
 export function BottomSheet({
-  open,
   label,
   onDismiss,
   children,
 }: {
-  open: boolean;
   label: string;
   onDismiss: () => void;
   children: ReactNode;
 }) {
   const { refs, context } = useFloating({
-    open,
+    open: true,
     onOpenChange: (next) => {
       if (!next) onDismiss();
     },
@@ -32,8 +30,6 @@ export function BottomSheet({
     useDismiss(context, { escapeKey: false }),
     useRole(context, { role: 'dialog' }),
   ]);
-
-  if (!open) return null;
 
   return (
     <FloatingPortal>

@@ -1,58 +1,68 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { FocusAreaHandle } from '../interaction/focusArea.tsx';
-import { useOverlayIntent } from '../interaction/overlayIntent.ts';
+import { useOverlayValue } from '../interaction/overlayIntent.ts';
 import { useMediaQuery } from '../helpers/useMediaQuery.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import { SidePane } from './SidePane.tsx';
 
-export interface ResponsivePane {
+export interface ResponsivePane<V> {
   /** Placed where the side pane sits; the narrow sheet portals out of it. */
   node: ReactNode;
-  toggle(): void;
+  /** The side pane's tab; null when narrow, where views open as a sheet instead. */
+  selectedTab: V | null;
+  toggle(view: V): void;
 }
 
 /**
- * A side pane when wide, a modal bottom sheet when narrow. Either way the pane is
- * an intent that ends in `close(reason)` and funnels into `onClose`: the sheet once
- * its history entry has left, the side pane (always shown, never open) right away.
+ * A side pane of tabbed views when wide, a modal bottom sheet opened on one view
+ * when narrow. Either way the pane is an intent that ends in `close(reason)` and
+ * funnels into `onClose`: the sheet once its history entry has left, the side pane
+ * (always shown, never open) right away.
  */
-export function useResponsivePane<R = never>({
-  label,
+export function useResponsivePane<V extends string, R = never>({
+  labels,
+  initialTab,
   sidePaneClassName,
   onClose,
   content,
 }: {
-  label: string;
+  labels: Record<V, string>;
+  initialTab: V;
   /** Places the wide side pane in the parent layout; the narrow sheet is a fixed overlay. */
   sidePaneClassName?: string;
   onClose: (reason: R | undefined) => void;
-  content: (close: (reason?: R) => void) => ReactNode;
-}): ResponsivePane {
+  content: (view: V, close: (reason?: R) => void) => ReactNode;
+}): ResponsivePane<V> {
   const wide = useMediaQuery('(min-width: 48rem)');
-  const sheet = useOverlayIntent<R>({ onClose });
+  const [tab, setTab] = useState(initialTab);
+  const sheet = useOverlayValue<V, R>({ onClose });
   const paneRef = useRef<FocusAreaHandle>(null);
 
   const handleClose = (reason?: R) => (wide ? onClose(reason) : sheet.close(reason));
 
-  const toggle = () => {
+  const toggle = (view: V) => {
     if (wide) {
-      if (paneRef.current!.hasFocus()) handleClose();
-      else paneRef.current!.focus();
-    } else if (sheet.isOpen) sheet.close();
-    else sheet.show();
+      if (view === tab && paneRef.current!.hasFocus()) {
+        handleClose();
+      } else {
+        setTab(view);
+        paneRef.current!.focus();
+      }
+    } else if (view === sheet.value) sheet.close();
+    else sheet.show(view);
   };
 
-  const children = content(handleClose);
-
   const node = wide ? (
-    <SidePane ref={paneRef} className={sidePaneClassName} label={label} onDismiss={handleClose}>
-      {children}
+    <SidePane ref={paneRef} className={sidePaneClassName} label={labels[tab]} onDismiss={handleClose}>
+      {content(tab, handleClose)}
     </SidePane>
   ) : (
-    <BottomSheet open={sheet.isOpen} label={label} onDismiss={handleClose}>
-      {children}
-    </BottomSheet>
+    sheet.value !== null && (
+      <BottomSheet key={sheet.value} label={labels[sheet.value]} onDismiss={handleClose}>
+        {content(sheet.value, handleClose)}
+      </BottomSheet>
+    )
   );
 
-  return { node, toggle };
+  return { node, selectedTab: wide ? tab : null, toggle };
 }
