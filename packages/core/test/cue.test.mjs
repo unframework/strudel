@@ -50,7 +50,7 @@ function createRun(randoms = [0.1, 0.2, 0.3]) {
 }
 
 describe('CueRun', () => {
-  it('mints ids it has not minted before and that the code does not use', () => {
+  it('mints ids that are not cues yet and that the code does not use', () => {
     const { run } = createRun([0.5, 0.5, 0.25, 0.75, 0.1]);
 
     expect(run.mint(new Set())).toBe('#i000');
@@ -58,45 +58,83 @@ describe('CueRun', () => {
     expect(run.mint(new Set(['#r000']))).toBe('#3lll');
   });
 
-  it('arms a fresh id at the next aligned boundary, once', () => {
-    const { run, clock } = createRun();
-    const id = run.mint(new Set());
-
-    run.arm(id, 0, 4);
-    clock.cycle = 11;
-    run.arm(id, 0, 1);
-
-    expect(run.get(id)).toEqual({ armedAt: 10.5, at: 12, len: 0 });
-  });
-
-  it('keeps a minted id fresh until a call runs it', () => {
+  it('keeps a minted id pending until armed, even once described', () => {
     const { run } = createRun();
     const id = run.mint(new Set());
+    run.describe(id, 1, 0);
 
-    expect(run.isFresh(id)).toBe(true);
-    run.arm(id, 1, 0);
-    expect(run.isFresh(id)).toBe(false);
-    expect(run.isFresh('#zzzz')).toBe(false);
+    expect(run.isPending(id)).toBe(true);
+    expect(cuePhase(run.get(id), 10.5)).toEqual({ kind: 'waiting', progress: 0 });
+    run.arm();
+    expect(run.isPending(id)).toBe(false);
+    expect(run.isPending('#zzzz')).toBe(false);
+  });
+
+  it('arms every pending id at once, and only once', () => {
+    const { run, clock } = createRun();
+    const [first, second] = [run.mint(new Set()), run.mint(new Set())];
+    run.arm();
+    clock.cycle = 11;
+    run.arm();
+    run.describe(first, 0, 4);
+    run.describe(second, 2, 0);
+
+    expect(run.get(first)).toMatchObject({ armedAt: 10.5, len: 0, align: 4 });
+    expect(run.get(second)).toMatchObject({ armedAt: 10.5, len: 2, align: 0 });
+  });
+
+  it('arms ids minted in a run it has not read before', () => {
+    const { run, clock } = createRun();
+    clock.restart();
+    const id = run.mint(new Set());
+    run.arm();
+    expect(run.get(id).armedAt).toBe(10.5);
+  });
+
+  it('waits while armed but not yet described', () => {
+    const { run } = createRun();
+    const id = run.mint(new Set());
+    run.arm();
+    expect(cuePhase(run.get(id), 11)).toEqual({ kind: 'waiting', progress: 0 });
+  });
+
+  it('reshapes an armed ramp around its arming cycle', () => {
+    const { run } = createRun();
+    const id = run.mint(new Set());
+    run.arm();
+    run.describe(id, 8, 0);
+    expect(cuePhase(run.get(id), 19)).toEqual({ kind: 'settled' });
+    run.describe(id, 16, 4);
+
+    expect(cuePhase(run.get(id), 20)).toEqual({ kind: 'ramping', progress: 0.5 });
   });
 
   it('leaves ids from earlier runs or other sketches settled', () => {
     const { run } = createRun();
-    run.arm('#abcd', 1, 0);
+    run.describe('#abcd', 1, 0);
+    run.arm();
     expect(run.get('#abcd')).toBe(SETTLED);
   });
 
-  it('settles fresh ids evaluated while stopped', () => {
+  it('arms ids evaluated while stopped at cycle 0 of the next run, and only that one', () => {
     const { run, clock } = createRun();
     clock.cycle = null;
     const id = run.mint(new Set());
-    run.arm(id, 1, 0);
+    run.arm();
+    run.describe(id, 4, 0);
+    expect(run.isPending(id)).toBe(false);
+
+    clock.cycle = 0.1;
+    expect(cuePhase(run.get(id), 2)).toEqual({ kind: 'ramping', progress: 0.5 });
+    clock.restart();
     expect(run.get(id)).toBe(SETTLED);
   });
 
-  it('drops pending changes when the transport stops or restarts', () => {
+  it('drops armed cues when the transport stops or restarts', () => {
     const { run, clock } = createRun();
     const id = run.mint(new Set());
-    run.arm(id, 1, 0);
+    run.arm();
+    run.describe(id, 1, 0);
 
     clock.cycle = null;
     run.get(id);
@@ -105,10 +143,11 @@ describe('CueRun', () => {
     expect(run.get(id)).toBe(SETTLED);
   });
 
-  it('drops pending changes when the transport restarts unseen', () => {
+  it('drops armed cues when the transport restarts unseen', () => {
     const { run, clock } = createRun();
     const id = run.mint(new Set());
-    run.arm(id, 1, 0);
+    run.arm();
+    run.describe(id, 1, 0);
 
     clock.cycle = null;
     clock.cycle = 0.2;
@@ -116,19 +155,22 @@ describe('CueRun', () => {
     expect(run.get(id)).toBe(SETTLED);
   });
 
-  it('drops pending changes when the clock jumps while running', () => {
+  it('drops armed cues when the clock jumps while running, keeping pending ones', () => {
     const { run, clock } = createRun();
-    const id = run.mint(new Set());
-    run.arm(id, 1, 4);
+    const armed = run.mint(new Set());
+    run.arm();
+    run.describe(armed, 1, 4);
+    const pending = run.mint(new Set());
 
     clock.restart();
 
-    expect(run.get(id)).toBe(SETTLED);
+    expect(run.get(armed)).toBe(SETTLED);
+    expect(run.isPending(pending)).toBe(true);
   });
 });
 
 describe('cuePhase', () => {
-  const cue = { armedAt: 10, at: 12, len: 2 };
+  const cue = { armedAt: 10, len: 2, align: 4 };
 
   it('counts down to the boundary, then through the ramp', () => {
     expect(cuePhase(cue, 11)).toEqual({ kind: 'waiting', progress: 0.5 });
@@ -138,13 +180,15 @@ describe('cuePhase', () => {
   });
 
   it('waits with an empty arc until an unaligned change starts', () => {
-    expect(cuePhase({ armedAt: 12, at: 12, len: 2 }, 11.9)).toEqual({ kind: 'waiting', progress: 0 });
+    expect(cuePhase({ armedAt: 12, len: 2, align: 0 }, 11.9)).toEqual({ kind: 'waiting', progress: 0 });
   });
 });
 
 function armAt(cycle, create) {
   transport.cycle = cycle;
-  return create(cueRun.mint(new Set()));
+  const created = create(cueRun.mint(new Set()));
+  cueRun.arm();
+  return created;
 }
 
 const transport = { cycle: 0 };
