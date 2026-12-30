@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab, selectLine } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, selectLine } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
@@ -101,6 +101,7 @@ export const editorSetup: Extension = [
   keymap.of([
     ...defaultKeymapWithout('Mod-Enter'),
     ...historyKeymap,
+    { key: 'Mod-Shift-z', run: redo, preventDefault: true },
     { key: 'Mod-l', run: selectLine, preventDefault: true },
     indentWithTab,
   ]),
