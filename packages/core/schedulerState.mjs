@@ -10,6 +10,7 @@ let pattern;
 let scheduleFunc;
 let isStarted;
 let run = null;
+let runStartCycle = null;
 
 /**
  * Get the current cycle time as a number
@@ -115,19 +116,22 @@ export function getScheduleFunc() {
 /**
  * start/stop the scheduler
  * @param {boolean | undefined} val
+ * @param {number} [startCycle] the cycle the run starts playing from
  */
-export function setIsStarted(val) {
+export function setIsStarted(val, startCycle = 0) {
   isStarted = !!val;
   run?.abort();
   run = isStarted ? new AbortController() : null;
+  runStartCycle = isStarted ? startCycle : null;
 }
 
 /**
  * Begin a new run while started, e.g. when the scheduler re-anchors to an external clock that jumped
+ * @param {number} startCycle the cycle the new run starts playing from
  */
-export function restartRun() {
+export function restartRun(startCycle) {
   if (isStarted) {
-    setIsStarted(true);
+    setIsStarted(true, startCycle);
   }
 }
 
@@ -137,6 +141,14 @@ export function restartRun() {
  */
 export function getRunSignal() {
   return run?.signal ?? null;
+}
+
+/**
+ * The cycle the run in progress started playing from
+ * @returns {number | null} null while stopped
+ */
+export function getRunStartCycle() {
+  return runStartCycle;
 }
 
 /**

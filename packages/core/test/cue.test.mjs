@@ -22,6 +22,7 @@ import {
 function createClock(cycle) {
   let current = cycle;
   let run = cycle === null ? null : new AbortController();
+  let start = cycle;
   return {
     get cycle() {
       return current;
@@ -30,15 +31,18 @@ function createClock(cycle) {
       if ((next === null) !== (current === null)) {
         run?.abort();
         run = next === null ? null : new AbortController();
+        start = next;
       }
       current = next;
     },
     restart() {
       run.abort();
       run = new AbortController();
+      start = current;
     },
     now: () => current,
     run: () => run?.signal ?? null,
+    runStart: () => start,
   };
 }
 
@@ -116,16 +120,18 @@ describe('CueRun', () => {
     expect(run.get('#abcd')).toBe(SETTLED);
   });
 
-  it('arms ids evaluated while stopped at cycle 0 of the next run, and only that one', () => {
+  it('arms ids evaluated while stopped at the start of the next run, and only that one', () => {
     const { run, clock } = createRun();
     clock.cycle = null;
     const id = run.mint(new Set());
     run.arm();
     run.describe(id, 4, 0);
     expect(run.isPending(id)).toBe(false);
+    expect(cuePhase(run.get(id), 0)).toEqual({ kind: 'waiting', progress: 0 });
 
-    clock.cycle = 0.1;
-    expect(cuePhase(run.get(id), 2)).toEqual({ kind: 'ramping', progress: 0.5 });
+    clock.cycle = 6;
+    clock.cycle = 8;
+    expect(cuePhase(run.get(id), 8)).toEqual({ kind: 'ramping', progress: 0.5 });
     clock.restart();
     expect(run.get(id)).toBe(SETTLED);
   });

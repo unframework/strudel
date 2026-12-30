@@ -1,4 +1,4 @@
-import { getRunSignal } from './schedulerState.mjs';
+import { getRunSignal, getRunStartCycle } from './schedulerState.mjs';
 import { getSchedulableCycle, nextBoundary } from './transport.mjs';
 import { Pattern, pure, reify, signal } from '@strudel/pattern';
 
@@ -18,7 +18,7 @@ export function isCueId(value) {
   return typeof value === 'string' && idRegex.test(value);
 }
 
-// a cue not yet armed or described has not started
+// a cue without an arming cycle or a length has not started
 function cueStart(cue) {
   return cue.armedAt === null || cue.len === null ? Infinity : nextBoundary(cue.armedAt, cue.align);
 }
@@ -64,7 +64,8 @@ export function cuePhase(cue, cycle) {
 export class CueRun {
   /**
    * Creates a run with no cues
-   * @param {object} clock `now()` gives the cycle a change can safely start at and `run()` the run signal, both null while stopped
+   * @param {object} clock `now()` gives the cycle a change can safely start at, `run()` the run signal and `runStart()` its
+   *   first cycle, all null while stopped
    * @param {function(): number} random
    */
   constructor(clock, random) {
@@ -87,7 +88,7 @@ export class CueRun {
         .toString(36)
         .padStart(ID_LENGTH, '0')}`;
     } while (this._cues.has(id) || taken.has(id));
-    this._cues.set(id, { armedAt: null, len: null, align: null, run: null });
+    this._cues.set(id, { isArmed: false, armedAt: null, run: null, len: null, align: null });
     return id;
   }
 
@@ -97,17 +98,18 @@ export class CueRun {
    * @returns {boolean}
    */
   isPending(id) {
-    return this._cues.get(id)?.armedAt === null;
+    return this._cues.get(id)?.isArmed === false;
   }
 
   /**
-   * Arms every pending id at the current cycle, or at cycle 0 of the next run while stopped
+   * Arms every pending id at the current cycle, or at the start of the next run while stopped
    */
   arm() {
     const now = this._syncRun();
     for (const cue of this._cues.values()) {
-      if (cue.armedAt === null) {
-        cue.armedAt = now ?? 0;
+      if (!cue.isArmed) {
+        cue.isArmed = true;
+        cue.armedAt = now;
         cue.run = this._run;
       }
     }
@@ -130,7 +132,7 @@ export class CueRun {
   /**
    * An id's cue, settled when it is unknown or the transport restarted
    * @param {string} id
-   * @returns {{ armedAt: number | null, len: number | null, align: number | null, run: AbortSignal | null }}
+   * @returns {{ armedAt: number | null, len: number | null, align: number | null }}
    */
   get(id) {
     this._syncRun();
@@ -145,10 +147,11 @@ export class CueRun {
     const run = this._clock.run();
     if (run !== this._run) {
       for (const [id, cue] of this._cues) {
-        if (cue.armedAt === null) {
+        if (!cue.isArmed) {
           continue;
         }
         if (cue.run === null) {
+          cue.armedAt = this._clock.runStart();
           cue.run = run;
         } else {
           this._cues.delete(id);
@@ -160,7 +163,10 @@ export class CueRun {
   }
 }
 
-export const cueRun = new CueRun({ now: getSchedulableCycle, run: getRunSignal }, Math.random);
+export const cueRun = new CueRun(
+  { now: getSchedulableCycle, run: getRunSignal, runStart: getRunStartCycle },
+  Math.random,
+);
 
 function assertCycles(name, param, value) {
   if (typeof value !== 'number' || !(value >= 0)) {
