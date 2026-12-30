@@ -1,5 +1,6 @@
 import * as core from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
+import { clearInterval, setInterval } from 'worker-timers';
 import type { Repl, Runtime, ScheduledHap } from './session.ts';
 
 const toScheduledHap = (hap: core.Hap, version: number, time: number, cps: number): ScheduledHap | null =>
@@ -48,6 +49,8 @@ async function load(): Promise<Runtime> {
           return pattern;
         },
         getTime: transport.clock.now,
+        setInterval,
+        clearInterval,
         transpiler,
         injectSites: true,
       });

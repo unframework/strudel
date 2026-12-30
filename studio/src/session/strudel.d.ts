@@ -17,6 +17,8 @@ declare module '@strudel/core' {
     onScheduled?: (hap: Hap, time: number, cps: number) => void;
     editPattern: (pattern: Pattern) => Pattern;
     getTime: () => number;
+    setInterval?: (callback: () => void, delay: number) => number;
+    clearInterval?: (id: number) => void;
     transpiler: unknown;
     injectSites?: boolean;
   }): {
