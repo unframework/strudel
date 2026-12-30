@@ -38,3 +38,4 @@
 ## TBD
 
 - `x` with a live presence (e.g. `x(cc(1), lpf(100))`) already retouches notes via aftertouch, but at presence 1 controls the source does not set stay unset, so no filter node is built and moving the knob later has nothing to retouch (gain always works); fix by having `x` write the neutral value for target controls, possibly only when presence is live, to avoid a filter on every note
+- studio: the stage owns the CodeMirror `EditorState` (a `StageDoc` created by `useStage` once the pattern is ready, with `dispatch`, `attach(view)` via `dispatchTransactions`, and `rewrite`), so programmatic edits such as cue ids go through the stage's gating instead of an editor ref, `draftRef` and `onChange` mirroring go away, and undo history and selection survive remounts and pattern switches; open points are who supplies the editor extensions (a factory from the editor module, or `appendConfig` on attach) and notifying React only when the modified flag changes
