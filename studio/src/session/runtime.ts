@@ -23,6 +23,7 @@ async function load(): Promise<Runtime> {
     import('@strudel/tonal'),
     import('@strudel/linectrl'),
     import('@strudel/osc'),
+    import('@strudel/dirt-patches'),
   );
 
   let live: Repl | null = null;

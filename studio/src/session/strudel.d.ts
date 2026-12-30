@@ -53,6 +53,7 @@ declare module '@strudel/webaudio' {
   export function getMasterAnalyserData(): Float32Array;
 }
 
+declare module '@strudel/dirt-patches';
 declare module '@strudel/linectrl';
 
 declare module '@strudel/linectrl/controls/editor.mjs' {
