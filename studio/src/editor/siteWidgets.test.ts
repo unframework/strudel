@@ -64,3 +64,44 @@ test('skips a doc that differs from the evaluated code', () => {
 
   assert.deepEqual(widgets(view), []);
 });
+
+const sliderCode = 's("bd").gain(slider(0.5, 0, 2))';
+
+function mountSlider() {
+  const set: number[] = [];
+  const model = { type: 'slider', min: 0, max: 2, get: () => 0.5, set: (value: number) => set.push(value) };
+  const sliderFeed = { ...feed, code: sliderCode, mounts: [{ from: 13, to: 30, model }] };
+  view = new EditorView({
+    parent: document.body,
+    state: EditorState.create({ doc: sliderCode, extensions: [siteWidgets, playing(sliderFeed)] }),
+  });
+  return { view, set };
+}
+
+const slider = (view: EditorView) => view.contentDOM.querySelector<HTMLInputElement>('.cm-slider')!;
+
+function drag(input: HTMLInputElement, value: string) {
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
+
+test('dragging a slider sets its value and writes it into the call', () => {
+  const { view, set } = mountSlider();
+  const input = slider(view);
+  assert.equal(input.value, '0.5');
+
+  drag(input, '1.25');
+  drag(input, '1.5');
+
+  assert.deepEqual(set, [1.25, 1.5]);
+  assert.equal(view.state.doc.toString(), 's("bd").gain(slider(1.5, 0, 2))');
+  assert.equal(slider(view), input);
+  assert.equal(input.disabled, false);
+});
+
+test('editing a slider call by hand disables it', () => {
+  const { view } = mountSlider();
+  view.dispatch({ changes: { from: 27, to: 28, insert: '4' } });
+
+  assert.equal(slider(view).disabled, true);
+});

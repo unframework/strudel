@@ -12,6 +12,15 @@ declare module '@strudel/core' {
   }
 
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
+  export function ref(accessor: () => unknown): Pattern;
+  export function refsChanged(): void;
+  export function registerSiteFunctions(...names: string[]): void;
+  export function withMount<T extends object>(value: T, mount: (signal: AbortSignal) => { type: string }): T;
+  export class SiteMounts {
+    constructor(signal: AbortSignal);
+    mounts: { from: number; to: number; model: { type: string } }[];
+    site<T>(from: number, to: number, value: T): T;
+  }
   export function repl(options: {
     onSchedule: (hap: Hap, time: number, cps: number) => void;
     onScheduled?: (hap: Hap, time: number, cps: number) => void;
@@ -40,7 +49,7 @@ declare module '@strudel/core' {
 }
 
 declare module '@strudel/transpiler' {
-  export const transpiler: unknown;
+  export function transpiler(code: string, options?: object): { output: string };
   export function mintCueIds(code: string): { code: string; inserts: { at: number; text: string }[] };
 }
 

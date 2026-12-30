@@ -25,6 +25,7 @@ async function load(): Promise<Runtime> {
     import('@strudel/linectrl'),
     import('@strudel/osc'),
     import('@strudel/dirt-patches'),
+    import('./slider.ts'),
   );
 
   let live: Repl | null = null;
