@@ -9,7 +9,8 @@ import { playing as playingExtension, type PlayingFeed } from './playing.ts';
 import { editorSetup } from './setup.ts';
 
 export interface CodeEditorHandle {
-  insert(inserts: TextInsert[]): void;
+  /** Applies the inserts `transform` gives for the doc as an undo step of its own, returning the new doc. */
+  rewrite(transform: (code: string) => TextInsert[]): string;
 }
 
 const readOnlyCompartment = new Compartment();
@@ -73,12 +74,16 @@ export function CodeEditor({
   }, [playing]);
 
   useImperativeHandle(ref, () => ({
-    insert(inserts) {
-      if (inserts.length === 0) return;
-      viewRef.current!.dispatch({
-        changes: inserts.map(({ at, text }) => ({ from: at, insert: text })),
-        annotations: isolateHistory.of('full'),
-      });
+    rewrite(transform) {
+      const view = viewRef.current!;
+      const inserts = transform(view.state.doc.toString());
+      if (inserts.length > 0) {
+        view.dispatch({
+          changes: inserts.map(({ at, text }) => ({ from: at, insert: text })),
+          annotations: isolateHistory.of('full'),
+        });
+      }
+      return view.state.doc.toString();
     },
   }));
 

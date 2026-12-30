@@ -32,9 +32,9 @@ async function load(): Promise<Runtime> {
   return {
     prepare(code) {
       try {
-        return mintCueIds(code);
+        return mintCueIds(code).inserts;
       } catch (err) {
-        if (err instanceof SyntaxError) return { code, inserts: [] };
+        if (err instanceof SyntaxError) return [];
         throw err;
       }
     },

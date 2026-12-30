@@ -51,14 +51,9 @@ export interface TextInsert {
   text: string;
 }
 
-/** Code ready to submit, and what was inserted into it, e.g. ids for new cues. */
-export interface PreparedCode {
-  code: string;
-  inserts: TextInsert[];
-}
-
 export interface Runtime {
-  prepare(code: string): PreparedCode;
+  /** What to insert into the code before submitting it, e.g. ids for new cues. */
+  prepare(code: string): TextInsert[];
   createRepl(transport: InternalTransport, output: Output, onScheduled: (hap: ScheduledHap) => void): Repl;
 }
 

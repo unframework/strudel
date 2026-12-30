@@ -58,7 +58,7 @@ test('does not take focus back from elsewhere when the next doc arrives', () => 
   assert.notEqual(document.activeElement, content(container));
 });
 
-test('inserts as an undo step of its own, reporting the change', () => {
+test('rewrites with inserts as an undo step of its own, reporting the change', () => {
   const ref = createRef<CodeEditorHandle>();
   const changes: string[] = [];
   const { container } = render(
@@ -67,11 +67,15 @@ test('inserts as an undo step of its own, reporting the change', () => {
   const view = EditorView.findFromDOM(content(container))!;
   view.dispatch({ changes: { from: 0, insert: 'x.' }, userEvent: 'input.type' });
 
-  ref.current!.insert([
-    { at: 7, text: "('#aaaa')" },
-    { at: 15, text: "'#bbbb'" },
-  ]);
-  assert.equal(view.state.doc.toString(), "x.enter('#aaaa').mul(go('#bbbb'))");
+  const rewritten = ref.current!.rewrite((code) => {
+    assert.equal(code, 'x.enter.mul(go())');
+    return [
+      { at: 7, text: "('#aaaa')" },
+      { at: 15, text: "'#bbbb'" },
+    ];
+  });
+  assert.equal(rewritten, "x.enter('#aaaa').mul(go('#bbbb'))");
+  assert.equal(view.state.doc.toString(), rewritten);
   assert.equal(changes.at(-1), view.state.doc.toString());
 
   undo(view);

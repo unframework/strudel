@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
 import { useAsync } from '../helpers/async.ts';
 import { useOptionalSnapshot } from '../helpers/useSnapshot.ts';
 import type { InternalTransport } from '../transport/internalTransport.ts';
-import type { PreparedCode, ScheduledHap, Output, SessionSnapshot } from './session.ts';
+import type { ScheduledHap, Output, SessionSnapshot, TextInsert } from './session.ts';
 import type { SessionDeck } from './sessionDeck.ts';
 
 export interface Deck {
@@ -10,7 +10,7 @@ export interface Deck {
   bootError: Error | undefined;
   output: Output | null;
   /** Throws until the deck has booted. */
-  prepare: (code: string) => PreparedCode;
+  prepare: (code: string) => TextInsert[];
   /** Throws until the deck has booted. */
   play: (code: string, id: string) => Promise<void>;
   /** Throws until the deck has booted. */

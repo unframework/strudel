@@ -38,8 +38,7 @@ export function Studio() {
   const onGo =
     deck.isReady && stage.status === 'ready'
       ? () => {
-          const { code, inserts } = deck.prepare(stage.getCurrentCode());
-          editorRef.current!.insert(inserts);
+          const code = editorRef.current!.rewrite(deck.prepare);
           stage.save();
           void deck.play(code, stage.id);
         }
