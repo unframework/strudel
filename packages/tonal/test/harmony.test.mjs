@@ -27,6 +27,9 @@ describe('rootPitchClass', () => {
     expect(rootPitchClass('D')).toBe(2);
     expect(rootPitchClass('eb4')).toBe(3);
   });
+  it('reads a mini-notation pattern', () => {
+    expect(rootPitchClass(mini('D'))).toBe(2);
+  });
   it('rejects a chord symbol', () => {
     expect(() => rootPitchClass('Dm')).toThrow();
   });

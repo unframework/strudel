@@ -371,6 +371,49 @@ test('a control shows once per call however often it ran, and greys out while th
   assert.equal(isStale(control), true);
 });
 
+test('a plot follows its own call only, and greys out while its options are edited', async () => {
+  const e = mountEditor('sine.slow(2)._plot() // x');
+  const plot = { type: 'plot', width: 100, height: 20, draw: () => {} };
+  await e.arrive(e.go(), ['_plot()', plot]);
+  const canvas = e.view.dom.querySelector('canvas')!;
+  assert.equal(canvas.style.width, '100px');
+
+  await e.type('slow(2)', 'slow(3)');
+  assert.equal(e.view.dom.querySelector('canvas'), canvas);
+  assert.equal(isStale(canvas), false);
+
+  await e.type('()', '({ cycles: 2 })');
+  assert.equal(isStale(canvas), true);
+});
+
+test('a plot shows after its call, and takes the caret focus from a slider further away', async () => {
+  const e = mountEditor('sine.slow(slider(0.5))._plot()');
+  const plot = { type: 'plot', width: 100, height: 20, draw: () => {} };
+  const mount = slider(0.5);
+  await e.arrive(e.go(), ['slider(0.5)', mount], ['_plot()', plot]);
+  assert.equal(e.view.posAtDOM(e.view.dom.querySelector('canvas')!), e.doc().length);
+
+  await act(async () => e.view.dispatch({ selection: { anchor: e.view.state.doc.length } }));
+  await focus(e.view);
+  await press(e.view, 'ArrowUp');
+  assert.equal(mount.get(), 0.5);
+});
+
+test('a harmony shows at the end of the line its call ends on', async () => {
+  const e = mountEditor('note("c4")._harmony().gain(1)\ns("bd")');
+  const scales = [{ name: 'C:major', degrees: [{ degree: 0, sounding: true }], missing: [6] }];
+  const harmony = { used: new Set([0, 6]), sounding: new Set([0]), scales };
+  const mount = { type: 'harmony', read: () => harmony };
+  await e.arrive(e.go(), ['_harmony()', mount]);
+
+  const row = e.view.dom.querySelector<HTMLElement>('[aria-label=harmony]')!;
+  assert.match(row.textContent!, /C:major0−G♭$/);
+  assert.equal(e.view.posAtDOM(row), e.view.state.doc.line(1).to);
+
+  await e.type('.gain(1)', '');
+  assert.equal(e.view.dom.querySelector('[aria-label=harmony]'), row);
+});
+
 test('a learned number goes into the call, keeping its other arguments', () => {
   const edits: string[] = [];
   const control = new ControlSiteWidget({

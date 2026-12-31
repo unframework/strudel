@@ -972,6 +972,9 @@ importers:
       '@strudel/dirt-patches':
         specifier: workspace:*
         version: link:../packages/dirt-patches
+      '@strudel/draw':
+        specifier: workspace:*
+        version: link:../packages/draw
       '@strudel/linectrl':
         specifier: workspace:*
         version: link:../packages/linectrl

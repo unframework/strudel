@@ -81,6 +81,12 @@ describe('sites', () => {
     expect(output).toBe("return s(m('bd', 2)).gain(__site(13, 19, IN(12)));");
   });
 
+  it('wraps method calls with the range from the method name on', () => {
+    registerSiteFunctions('_look');
+    const { output } = transpiler('gain(IN(12)._look(1))._look()', { injectSites: true, simpleLocs: true });
+    expect(output).toBe('return __site(22, 29, gain(__site(12, 20, __site(5, 11, IN(12))._look(1)))._look());');
+  });
+
   it('keeps code that kabelsalat serializes free of sites', () => {
     const { output } = transpiler('K(IN(1))', { injectSites: true, simpleLocs: true });
     expect(output).toBe("return worklet('IN(1)');");

@@ -24,6 +24,9 @@ export function CodeEditor({ view, className }: { view: EditorView | null; class
 
   const widgetPortals = useOptionalSnapshot(view === null ? null : getPortalsForView(view), noPortals);
 
+  // widgets can change the height of their lines
+  useLayoutEffect(() => view?.requestMeasure(), [view, widgetPortals]);
+
   return (
     <>
       <div ref={hostRef} className={clsx('h-full overflow-hidden', className)} />

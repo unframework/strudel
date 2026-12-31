@@ -8,7 +8,7 @@ export const SITE_BINDING = '__site';
 const siteFunctions = new Set();
 
 /**
- * Has the transpiler wrap calls of these functions in sites, for functions that return values marked with `withMount`
+ * Has the transpiler wrap calls of these functions or pattern methods in sites, for functions that return values marked with `withMount`
  * @param {...string} names
  * @returns {void}
  */

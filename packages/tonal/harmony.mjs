@@ -45,7 +45,7 @@ export function refPitchClasses(ref) {
 }
 
 export function rootPitchClass(root) {
-  const pc = Note.chroma(root);
+  const pc = Note.chroma(isPattern(root) ? String(root.firstCycleValues[0]) : root);
   if (Number.isNaN(pc)) {
     throw new Error(`harmony: root "${root}" is not a note`);
   }

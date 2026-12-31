@@ -37,6 +37,8 @@ async function load(): Promise<Runtime> {
     import('@strudel/osc'),
     import('@strudel/dirt-patches'),
     import('@strudel/core/slider.mjs'),
+    import('@strudel/draw/inline-plot.mjs'),
+    import('@strudel/tonal/inline-harmony.mjs'),
   );
 
   let live: Repl | null = null;

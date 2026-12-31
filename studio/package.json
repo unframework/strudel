@@ -27,6 +27,7 @@
     "@strudel/codemirror": "workspace:*",
     "@strudel/core": "workspace:*",
     "@strudel/dirt-patches": "workspace:*",
+    "@strudel/draw": "workspace:*",
     "@strudel/linectrl": "workspace:*",
     "@strudel/midi": "workspace:*",
     "@strudel/mini": "workspace:*",

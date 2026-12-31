@@ -69,6 +69,7 @@ interface SliderSnapshot {
 }
 
 export class SliderSiteWidget extends Notifier implements SiteWidget {
+  static readonly position = 'before';
   readonly node = (<SliderView widget={this} />);
   readonly mount: SliderMount;
   private revision: SiteRevision;

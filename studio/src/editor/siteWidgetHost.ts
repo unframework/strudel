@@ -1,4 +1,4 @@
-import { Prec, type EditorState, type Extension } from '@codemirror/state';
+import { Prec, type EditorState, type Extension, type Text } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -11,15 +11,19 @@ import {
 import { controlWidgetSupport } from '@strudel/linectrl/controls/editor.mjs';
 import { ControlSiteWidget } from './controlSiteWidget.tsx';
 import { currentRegions, editLog, startGesture, widgetEdit, type SiteRevision, type WidgetGesture } from './editLog.ts';
+import { HarmonySiteWidget } from './harmonySiteWidget.tsx';
+import { PlotSiteWidget } from './plotSiteWidget.tsx';
 import { sitePlacements, type Placement } from './sitePlacements.ts';
 import type { PlayingFeed } from './playing.ts';
 import { getPortalsForView } from './widgetPortals.ts';
-import type { KeyHandler, SiteWidget, SiteWidgetClass } from './siteWidget.ts';
+import type { KeyHandler, SiteWidget, SiteWidgetClass, WidgetPosition } from './siteWidget.ts';
 import { SliderSiteWidget } from './sliderSiteWidget.tsx';
 
 // keyed by the type of the mounts each class takes
 const widgetClasses: Record<string, SiteWidgetClass<any> | undefined> = {
   control: ControlSiteWidget,
+  harmony: HarmonySiteWidget,
+  plot: PlotSiteWidget,
   slider: SliderSiteWidget,
 };
 
@@ -58,8 +62,14 @@ function changeBetween(offset: number, before: string, after: string) {
   return { from: offset + head, to: offset + before.length - tail, insert: after.slice(head, after.length - tail) };
 }
 
+function offsetAt(doc: Text, { from, to }: Placement, position: WidgetPosition): number {
+  if (position === 'before') return from;
+  return position === 'after' ? to : doc.lineAt(to).to;
+}
+
 interface HostedSite {
   index: number;
+  position: WidgetPosition;
   widget: SiteWidget;
   decoration: Decoration;
   delivered: SiteRevision;
@@ -89,7 +99,7 @@ class EvaluationWidgetHost {
       const onEdit = (text: string, gesture = startGesture()) => this.edit(index, text, gesture);
       const widget = new WidgetClass({ mounts, initialRevision, onEdit, signal: this.scope.signal });
       const decoration = Decoration.widget({ widget: new SiteWidgetType(view, widget), side: 1 });
-      return [{ index, widget, decoration, delivered: initialRevision }];
+      return [{ index, position: WidgetClass.position, widget, decoration, delivered: initialRevision }];
     });
   }
 
@@ -104,11 +114,11 @@ class EvaluationWidgetHost {
     this.seen = steps.length;
   }
 
-  decorate(placed: (Placement | null)[]): DecorationSet {
+  decorate(doc: Text, placed: (Placement | null)[]): DecorationSet {
     return Decoration.set(
-      this.sites.flatMap(({ index, decoration }) => {
+      this.sites.flatMap(({ index, position, decoration }) => {
         const placement = placed[index];
-        return placement === null ? [] : [decoration.range(placement.from)];
+        return placement === null ? [] : [decoration.range(offsetAt(doc, placement, position))];
       }),
       true,
     );
@@ -214,7 +224,7 @@ class SiteWidgetHost implements PluginValue {
     }
     this.hosted ??= new EvaluationWidgetHost(this.view, tracked.feed, tracked.steps[0]);
     this.hosted.deliverRevisions(tracked.steps);
-    this.decorations = this.hosted.decorate(currentRegions(tracked)!);
+    this.decorations = this.hosted.decorate(state.doc, currentRegions(tracked)!);
   }
 }
 

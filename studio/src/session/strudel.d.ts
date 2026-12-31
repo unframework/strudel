@@ -59,6 +59,28 @@ declare module '@strudel/core/slider.mjs' {
   }
 }
 
+declare module '@strudel/draw/inline-plot.mjs' {
+  export interface PlotMount {
+    type: 'plot';
+    width: number;
+    height: number;
+    draw(ctx: CanvasRenderingContext2D, theme: { color: string; playheadColor: string }): void;
+  }
+}
+
+declare module '@strudel/tonal/inline-harmony.mjs' {
+  export interface Harmony {
+    used: Set<number>;
+    sounding: Set<number>;
+    scales: { name: string; degrees: { degree: number; sounding: boolean }[]; missing: number[] }[];
+  }
+
+  export interface HarmonyMount {
+    type: 'harmony';
+    read(): Harmony;
+  }
+}
+
 declare module '@strudel/transpiler' {
   export function transpiler(code: string, options?: object): { output: string };
   export function mintCueIds(code: string): { code: string; inserts: { at: number; text: string }[] };
@@ -129,4 +151,6 @@ declare module '@strudel/osc' {
   export const DEFAULT_OSC_URL: string;
   export function setOscUrl(url: string): void;
 }
-declare module '@strudel/tonal';
+declare module '@strudel/tonal' {
+  export const pitchClassNames: string[];
+}

@@ -1,11 +1,10 @@
 import { createControl } from '@strudel/linectrl/controls/editor.mjs';
 import clsx from 'clsx';
 import { useLayoutEffect, useRef } from 'react';
-import { Notifier } from '../helpers/notifier.ts';
 import { useSnapshot } from '../helpers/useSnapshot.ts';
 import type { Mount } from '../session/session.ts';
-import type { SiteRevision } from './editLog.ts';
-import type { SiteContext, SiteWidget } from './siteWidget.ts';
+import { SimpleSiteWidget } from './simpleSiteWidget.ts';
+import type { SiteContext } from './siteWidget.ts';
 
 export interface ControlMount extends Mount {
   type: 'control';
@@ -19,28 +18,14 @@ const literalNumber = /^(B?IN\s*\(\s*)\d+(?=\s*[,)])/;
 const isSameControl = (a: ControlMount, b: ControlMount) => a.kind === b.kind && a.num === b.num && a.align === b.align;
 
 /** Shows the controls a call reads. A learned number is written into the call and waits there for Go. */
-export class ControlSiteWidget extends Notifier implements SiteWidget {
+export class ControlSiteWidget extends SimpleSiteWidget<ControlMount> {
+  static readonly position = 'before';
   readonly node = (<ControlView widget={this} />);
   readonly mounts: ControlMount[];
-  private revision: SiteRevision;
-  private snapshot = { isStale: false };
 
-  constructor(private readonly site: SiteContext<ControlMount>) {
-    super();
+  constructor(site: SiteContext<ControlMount>) {
+    super(site);
     this.mounts = site.mounts.filter((mount, i, all) => all.findIndex((other) => isSameControl(mount, other)) === i);
-    this.revision = site.initialRevision;
-  }
-
-  getSnapshot = () => this.snapshot;
-
-  update(revision: SiteRevision) {
-    this.revision = revision;
-    this.snapshot = { isStale: revision.text !== this.site.initialRevision.text };
-    this.notify();
-  }
-
-  handleCaretFocus() {
-    return null;
   }
 
   learn = (num: number) => {

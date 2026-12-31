@@ -22,4 +22,10 @@ export interface SiteWidget {
   handleCaretFocus(signal: AbortSignal): KeyHandler | null;
 }
 
-export type SiteWidgetClass<M extends Mount> = new (site: SiteContext<M>) => SiteWidget;
+/** Where a widget shows relative to its call, `below` being the end of its line, for widgets that render as a block. */
+export type WidgetPosition = 'before' | 'after' | 'below';
+
+export interface SiteWidgetClass<M extends Mount> {
+  new (site: SiteContext<M>): SiteWidget;
+  readonly position: WidgetPosition;
+}

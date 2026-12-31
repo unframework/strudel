@@ -77,7 +77,7 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 - Transport UI: a clock-source picker (internal, MIDI clock follow) and operator tempo (tap or typed BPM)
 - Pattern store: content-addressed immutable revisions per pattern, with a head pointer; IndexedDB locally, synced to a small endpoint by exchanging missing revisions.
 - Pattern search: a local full-text index over code and metadata, plus structural facets from the transpiler's parse (functions, sounds and banks used)
-- Widgets: inline as parity and possibly pop-out mode for larger ones.
+- Widgets: ✓ `slider`, `_plot`, `_plot1` and `_harmony` as site widgets; other inline ones as parity and possibly pop-out mode for larger ones.
 - Parity: cues.
 - Parity: MIDI support, dirt-patches vocabulary, etc.
 - Other features from `website/src/repl/useReplContext.jsx`
