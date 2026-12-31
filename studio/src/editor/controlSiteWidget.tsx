@@ -6,7 +6,7 @@ import type { Mount } from '../session/session.ts';
 import type { SiteRevision } from './editLog.ts';
 import type { SiteContext, SiteWidget } from './siteWidget.ts';
 
-export interface ControlModel extends Mount {
+export interface ControlMount extends Mount {
   type: 'control';
   kind: 'cc' | 'note';
   num: number;
@@ -15,25 +15,26 @@ export interface ControlModel extends Mount {
 
 const literalNumber = /^(B?IN\s*\(\s*)\d+(?=\s*[,)])/;
 
-const isSameControl = (a: ControlModel, b: ControlModel) => a.kind === b.kind && a.num === b.num && a.align === b.align;
+const isSameControl = (a: ControlMount, b: ControlMount) => a.kind === b.kind && a.num === b.num && a.align === b.align;
 
 /** Shows the controls a call reads. A learned number is written into the call and waits there for Go. */
-export class ControlSite extends Notifier implements SiteWidget {
-  readonly node = (<Controls site={this} />);
-  readonly models: ControlModel[];
+export class ControlSiteWidget extends Notifier implements SiteWidget {
+  readonly node = (<ControlView widget={this} />);
+  readonly mounts: ControlMount[];
   private revision: SiteRevision;
+  private snapshot = { isStale: false };
 
-  constructor(private readonly site: SiteContext<ControlModel>) {
+  constructor(private readonly site: SiteContext<ControlMount>) {
     super();
-    this.models = site.mounts.filter((model, i, all) => all.findIndex((other) => isSameControl(model, other)) === i);
+    this.mounts = site.mounts.filter((mount, i, all) => all.findIndex((other) => isSameControl(mount, other)) === i);
     this.revision = site.initialRevision;
   }
 
-  /** Whether the call was changed since it was evaluated. */
-  getSnapshot = () => this.revision.text !== this.site.initialRevision.text;
+  getSnapshot = () => this.snapshot;
 
   update(revision: SiteRevision) {
     this.revision = revision;
+    this.snapshot = { isStale: revision.text !== this.site.initialRevision.text };
     this.notify();
   }
 
@@ -42,17 +43,19 @@ export class ControlSite extends Notifier implements SiteWidget {
   };
 }
 
-function Controls({ site }: { site: ControlSite }) {
-  const isStale = useSnapshot(site);
-  return site.models.map((model, i) => <Control key={i} model={model} isStale={isStale} onLearn={site.learn} />);
+function ControlView({ widget }: { widget: ControlSiteWidget }) {
+  const { isStale } = useSnapshot(widget);
+  return widget.mounts.map((mount, i) => (
+    <ControlItemView key={i} mount={mount} isStale={isStale} onLearn={widget.learn} />
+  ));
 }
 
-function Control({
-  model: { kind, num, align },
+function ControlItemView({
+  mount: { kind, num, align },
   isStale,
   onLearn,
 }: {
-  model: ControlModel;
+  mount: ControlMount;
   isStale: boolean;
   onLearn: (num: number) => void;
 }) {

@@ -9,16 +9,19 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { controlWidgetSupport } from '@strudel/linectrl/controls/editor.mjs';
-import { ControlSite } from './controlSite.tsx';
+import { ControlSiteWidget } from './controlSiteWidget.tsx';
 import { currentRegions, editLog, widgetEdit, type SiteRevision } from './editLog.ts';
 import { sitePlacements, type Placement } from './sitePlacements.ts';
 import type { PlayingFeed } from './playing.ts';
 import { getPortalsForView } from './widgetPortals.ts';
 import type { SiteWidget, SiteWidgetClass } from './siteWidget.ts';
-import { SliderSite } from './sliderSite.tsx';
+import { SliderSiteWidget } from './sliderSiteWidget.tsx';
 
 // keyed by the type of the mounts each class takes
-const widgetClasses: Record<string, SiteWidgetClass<any> | undefined> = { control: ControlSite, slider: SliderSite };
+const widgetClasses: Record<string, SiteWidgetClass<any> | undefined> = {
+  control: ControlSiteWidget,
+  slider: SliderSiteWidget,
+};
 
 class SiteWidgetType extends WidgetType {
   constructor(

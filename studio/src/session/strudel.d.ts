@@ -48,6 +48,17 @@ declare module '@strudel/core' {
   };
 }
 
+declare module '@strudel/core/slider.mjs' {
+  export interface SliderMount {
+    type: 'slider';
+    min: number;
+    max: number;
+    step?: number;
+    get(): number;
+    set(value: number): void;
+  }
+}
+
 declare module '@strudel/transpiler' {
   export function transpiler(code: string, options?: object): { output: string };
   export function mintCueIds(code: string): { code: string; inserts: { at: number; text: string }[] };

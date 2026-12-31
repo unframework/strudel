@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import type { Site } from '../session/session.ts';
 import { CodeEditor } from './CodeEditor.tsx';
-import { ControlSite } from './controlSite.tsx';
+import { ControlSiteWidget } from './controlSiteWidget.tsx';
 import { loadDoc, rewrite, setPlaying, setReadOnly, useEditorView, type Source } from './editorView.ts';
 
 afterEach(cleanup);
@@ -202,7 +202,7 @@ test('a control shows once per call however often it ran, and greys out while th
 
 test('a learned number goes into the call, keeping its other arguments', () => {
   const edits: string[] = [];
-  const control = new ControlSite({
+  const control = new ControlSiteWidget({
     mounts: [{ type: 'control', kind: 'cc', num: 12, align: 1 }],
     initialRevision: { text: 'IN(12, 1)' },
     onEdit: (text) => {

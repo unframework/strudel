@@ -1,7 +1,7 @@
+import type { SliderMount } from '@strudel/core/slider.mjs';
 import clsx from 'clsx';
 import { Notifier } from '../helpers/notifier.ts';
 import { useSnapshot } from '../helpers/useSnapshot.ts';
-import type { SliderModel } from '../session/slider.ts';
 import type { SiteRevision } from './editLog.ts';
 import type { SiteContext, SiteWidget } from './siteWidget.ts';
 
@@ -41,15 +41,15 @@ interface SliderSnapshot {
   isLocked: boolean;
 }
 
-export class SliderSite extends Notifier implements SiteWidget {
-  readonly node = (<Slider site={this} />);
-  readonly model: SliderModel;
+export class SliderSiteWidget extends Notifier implements SiteWidget {
+  readonly node = (<SliderView widget={this} />);
+  readonly mount: SliderMount;
   private revision: SiteRevision;
   private snapshot: SliderSnapshot;
 
-  constructor(private readonly site: SiteContext<SliderModel>) {
+  constructor(private readonly site: SiteContext<SliderMount>) {
     super();
-    this.model = site.mounts[0];
+    this.mount = site.mounts[0];
     this.revision = site.initialRevision;
     settled.add(site.initialRevision);
     this.snapshot = this.read();
@@ -74,22 +74,22 @@ export class SliderSite extends Notifier implements SiteWidget {
   /** The call as written, unless only another evaluation can catch up with it. */
   private editableCall(): SliderCall | null {
     const call = parseSlider(this.revision.text);
-    const { min, max, step } = this.model;
+    const { min, max, step } = this.mount;
     return call !== null && call.min === min && call.max === max && call.step === step ? call : null;
   }
 
   private read(): SliderSnapshot {
     const call = this.editableCall();
-    const current = this.model.get();
+    const current = this.mount.get();
     return call === null
       ? { value: current, isStale: this.revision !== this.site.initialRevision, isLocked: true }
       : { value: call.value, isStale: call.value !== current, isLocked: false };
   }
 }
 
-function Slider({ site }: { site: SliderSite }) {
-  const { value, isStale, isLocked } = useSnapshot(site);
-  const { min, max, step = (max - min) / 1000 } = site.model;
+function SliderView({ widget }: { widget: SliderSiteWidget }) {
+  const { value, isStale, isLocked } = useSnapshot(widget);
+  const { min, max, step = (max - min) / 1000 } = widget.mount;
   return (
     <input
       type="range"
@@ -100,7 +100,7 @@ function Slider({ site }: { site: SliderSite }) {
       step={step}
       value={value}
       disabled={isLocked}
-      onChange={(event) => site.drag(event.target.value)}
+      onChange={(event) => widget.drag(event.target.value)}
     />
   );
 }
