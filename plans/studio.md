@@ -80,6 +80,7 @@ Two use cases shape this: studio work (moving between patterns, shaping sounds) 
 - Widgets: ✓ `slider`, `_plot`, `_plot1` and `_harmony` as site widgets; other inline ones as parity and possibly pop-out mode for larger ones.
 - Parity: cues.
 - Parity: MIDI support, dirt-patches vocabulary, etc.
+- [Server eval](server-eval.md): run evaluation and the scheduler next to SuperDirt, with the browser as editor and remote display.
 - Other features from `website/src/repl/useReplContext.jsx`
 
 ## Exploration: draft eval
