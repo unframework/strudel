@@ -1,7 +1,7 @@
 import * as core from '@strudel/core';
 import { mintCueIds, transpiler } from '@strudel/transpiler';
 import { clearInterval, setInterval } from 'worker-timers';
-import type { Repl, Runtime, ScheduledHap } from './session.ts';
+import type { Repl, Runtime, ScheduledHap, Site } from './session.ts';
 
 const toScheduledHap = (hap: core.Hap, version: number, time: number, cps: number): ScheduledHap | null =>
   hap.whole === undefined || hap.context.locations === undefined
@@ -14,6 +14,17 @@ const toScheduledHap = (hap: core.Hap, version: number, time: number, cps: numbe
         color: hap.value?.color,
         markcss: hap.value?.markcss,
       };
+
+function groupBySite(mounts: core.SiteMounts['mounts']): Site[] {
+  const sites = new Map<string, Site>();
+  for (const { from, to, model } of mounts) {
+    const key = `${from}:${to}`;
+    const site = sites.get(key) ?? { from, to, mounts: [] };
+    site.mounts.push(model);
+    sites.set(key, site);
+  }
+  return [...sites.values()];
+}
 
 let runtimePromise: Promise<Runtime> | undefined;
 
@@ -74,7 +85,7 @@ async function load(): Promise<Runtime> {
           return {
             version: versions.get(pattern)!,
             locations: repl.state.miniLocations.map(([from, to]) => ({ from, to })),
-            mounts: repl.state.mounts,
+            sites: groupBySite(repl.state.mounts),
           };
         },
         dispose() {

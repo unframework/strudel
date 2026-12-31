@@ -76,12 +76,13 @@ declare module '@strudel/linectrl';
 
 declare module '@strudel/linectrl/controls/editor.mjs' {
   import type { Extension } from '@codemirror/state';
-  import { WidgetType, type EditorView } from '@codemirror/view';
 
-  export class ControlWidget extends WidgetType {
-    constructor(kind: 'cc' | 'note', num: number | null, options?: { align?: number | null; isStale?: boolean });
-    toDOM(view: EditorView): HTMLElement;
-  }
+  export function createControl(options: {
+    kind: 'cc' | 'note';
+    num: number | null;
+    align?: number | null;
+    onLearn: (num: number, dom: HTMLElement) => void;
+  }): HTMLElement;
   export const controlWidgetSupport: Extension;
 }
 

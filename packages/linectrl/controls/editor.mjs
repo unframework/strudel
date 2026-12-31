@@ -28,102 +28,90 @@ function progressToBoundary(now, align) {
 /**
  * Inline value and learn button for one control. With an alignment it shows what a reader with that
  * alignment hears and a ring filling up to the boundary where a pending change lands, without one the latest value.
+ * It follows the deck every frame until removed from the document.
+ * @param {object} options
+ * @param {'cc' | 'note'} options.kind
+ * @param {number | null} options.num null for a call without a number yet
+ * @param {number | null} [options.align] alignment of the reader shown, null for the latest value
+ * @param {function(number, HTMLElement): void} options.onLearn receives the learned number and the control's element
+ * @returns {HTMLElement}
  */
-export class ControlWidget extends WidgetType {
-  /**
-   * Widget for one control call
-   * @param {'cc' | 'note'} kind
-   * @param {number | null} num null for a call without a number yet
-   * @param {object} [options]
-   * @param {number | null} [options.align] alignment of the reader shown, null for the latest value
-   * @param {boolean} [options.isStale] whether the call was edited since it was evaluated
-   */
-  constructor(kind, num, { align = null, isStale = false } = {}) {
+export function createControl({ kind, num, align = null, onLearn }) {
+  const wrap = document.createElement('span');
+  wrap.className = 'cm-linectrl';
+  const value = wrap.appendChild(document.createElement('span'));
+  value.className = 'cm-linectrl-value';
+  Object.assign(value.style, valueBoxes[kind]);
+  const ring = wrap.appendChild(document.createElement('span'));
+  ring.className = 'cm-linectrl-ring';
+  const button = wrap.appendChild(document.createElement('button'));
+  button.className = 'cm-linectrl-learn';
+  button.textContent = '●';
+  button.title = kind === 'cc' ? 'Learn the next CC' : 'Learn the next note';
+
+  let learner = { isArmed: false, cancel: () => {} };
+  button.addEventListener('mousedown', (e) => e.preventDefault());
+  button.addEventListener('click', () => {
+    wrap.closest('.cm-content')?.focus({ preventScroll: true });
+    if (learner.isArmed) {
+      learner.cancel();
+    } else {
+      learner = controller.learn(LEARN_TYPES[kind], (learned) => onLearn(learned, wrap));
+    }
+  });
+
+  const isSwitch = kind === 'note';
+  const read = num === null || align === null ? null : deck.reader(kind, num, align);
+  const render = () => {
+    const latest = num === null ? null : deck.value(kind, num);
+    const now = deck.now();
+    const heard = read === null || now === null ? latest : read(now);
+    const text = heard === null ? '–' : formats[kind](heard);
+    if (value.textContent !== text) {
+      value.textContent = text;
+    }
+    value.classList.toggle('cm-linectrl-on', isSwitch && heard > 0);
+    value.classList.toggle('cm-linectrl-off', isSwitch && !heard);
+    const isPending = heard !== latest;
+    ring.style.display = isPending ? '' : 'none';
+    if (isPending) {
+      ring.style.setProperty('--progress', `${progressToBoundary(now, align)}turn`);
+    }
+    button.classList.toggle('cm-linectrl-armed', learner.isArmed);
+    button.style.opacity = learner.isArmed && (Date.now() / BLINK_MS) % 2 < 1 ? 0.3 : '';
+  };
+  const tick = () => {
+    if (!wrap.isConnected) {
+      learner.cancel();
+      return;
+    }
+    render();
+    requestAnimationFrame(tick);
+  };
+  render();
+  requestAnimationFrame(tick);
+  return wrap;
+}
+
+class ControlWidget extends WidgetType {
+  constructor(kind, num) {
     super();
     this.kind = kind;
     this.num = num;
-    this.align = align;
-    this.isStale = isStale;
   }
 
-  /**
-   * Same control shown the same way, so the DOM is kept
-   * @param {ControlWidget} other
-   * @returns {boolean}
-   */
   eq(other) {
-    return (
-      other.kind === this.kind && other.num === this.num && other.align === this.align && other.isStale === this.isStale
-    );
+    return other.kind === this.kind && other.num === this.num;
   }
 
-  /**
-   * Builds the widget, which then follows the deck every frame until removed
-   * @param {EditorView} view
-   * @returns {HTMLElement}
-   */
   toDOM(view) {
-    const wrap = document.createElement('span');
-    wrap.className = 'cm-linectrl';
-    wrap.classList.toggle('cm-linectrl-stale', this.isStale);
-    const value = wrap.appendChild(document.createElement('span'));
-    value.className = 'cm-linectrl-value';
-    Object.assign(value.style, valueBoxes[this.kind]);
-    const ring = wrap.appendChild(document.createElement('span'));
-    ring.className = 'cm-linectrl-ring';
-    const button = wrap.appendChild(document.createElement('button'));
-    button.className = 'cm-linectrl-learn';
-    button.textContent = '●';
-    button.title = this.kind === 'cc' ? 'Learn the next CC' : 'Learn the next note';
-
-    let learner = { isArmed: false, cancel: () => {} };
-    button.addEventListener('mousedown', (e) => e.preventDefault());
-    button.addEventListener('click', () => {
-      view.focus();
-      if (learner.isArmed) {
-        learner.cancel();
-      } else {
-        learner = controller.learn(LEARN_TYPES[this.kind], (num) => writeLearned(view, wrap, num));
-      }
+    return createControl({
+      kind: this.kind,
+      num: this.num,
+      onLearn: (num, dom) => writeLearned(view, dom, num),
     });
-
-    const isSwitch = this.kind === 'note';
-    const read = this.num === null || this.align === null ? null : deck.reader(this.kind, this.num, this.align);
-    const render = () => {
-      const latest = this.num === null ? null : deck.value(this.kind, this.num);
-      const now = deck.now();
-      const heard = read === null || now === null ? latest : read(now);
-      const text = heard === null ? '–' : formats[this.kind](heard);
-      if (value.textContent !== text) {
-        value.textContent = text;
-      }
-      value.classList.toggle('cm-linectrl-on', isSwitch && heard > 0);
-      value.classList.toggle('cm-linectrl-off', isSwitch && !heard);
-      const isPending = heard !== latest;
-      ring.style.display = isPending ? '' : 'none';
-      if (isPending) {
-        ring.style.setProperty('--progress', `${progressToBoundary(now, this.align)}turn`);
-      }
-      button.classList.toggle('cm-linectrl-armed', learner.isArmed);
-      button.style.opacity = learner.isArmed && (Date.now() / BLINK_MS) % 2 < 1 ? 0.3 : '';
-    };
-    const tick = () => {
-      if (!wrap.isConnected) {
-        learner.cancel();
-        return;
-      }
-      render();
-      requestAnimationFrame(tick);
-    };
-    render();
-    requestAnimationFrame(tick);
-    return wrap;
   }
 
-  /**
-   * The editor ignores clicks on the learn button
-   * @returns {boolean}
-   */
   ignoreEvent() {
     return true;
   }
@@ -154,9 +142,6 @@ const theme = EditorView.baseTheme({
     lineHeight: '1.4',
     border: '1px solid color-mix(in srgb, currentColor 30%, transparent)',
     borderRadius: '3px',
-  },
-  '.cm-linectrl-stale': {
-    opacity: '0.4',
   },
   '.cm-linectrl-ring': {
     width: '0.8em',
@@ -189,7 +174,7 @@ const theme = EditorView.baseTheme({
   },
 });
 
-/** Theme and Escape-to-disarm for `ControlWidget`, however the widgets are placed */
+/** Theme and Escape-to-disarm for `createControl`, however the controls are placed */
 export const controlWidgetSupport = [
   Prec.highest(
     keymap.of([

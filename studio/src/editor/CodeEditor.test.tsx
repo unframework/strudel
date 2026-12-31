@@ -20,7 +20,7 @@ document.dispatchEvent = (event) => {
 
 const content = (container: HTMLElement) => container.querySelector<HTMLElement>('.cm-content')!;
 
-const feed: PlayingFeed = { code: 'a()', version: 1, locations: [], mounts: [], queryHaps: () => [] };
+const feed: PlayingFeed = { code: 'a()', version: 1, locations: [], sites: [], queryHaps: () => [] };
 
 function Editor({ code, readOnly, playing = null }: { code: string; readOnly: boolean; playing?: PlayingFeed | null }) {
   const view = useEditorView(() => {});

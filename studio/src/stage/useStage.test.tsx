@@ -165,7 +165,7 @@ test('rewrites with inserts as an undo step of its own, as a modification', asyn
 
   let rewritten = '';
   act(() => {
-    rewritten = stage.status === 'ready' ? stage.rewrite((code) => [{ at: code.length, text: '.fast(2)' }]) : '';
+    rewritten = stage.status === 'ready' ? stage.rewrite((code) => [{ at: code.length, text: '.fast(2)' }]).code : '';
   });
   assert.equal(rewritten, 'x.s("bd").fast(2)');
   assert.equal(current(result.current)?.[0], rewritten);
@@ -176,11 +176,31 @@ test('rewrites with inserts as an undo step of its own, as a modification', asyn
 });
 
 test('feeds the editor the playing evaluation only while its pattern is on stage', async () => {
-  const { result, loads, rerender } = renderStage('a', bootedFakeDeck({ code: 's("bd")', id: 'a' }));
+  const { result, loads, rerender } = renderStage('a', bootedFakeDeck({ code: 's("bd")', meta: { patternId: 'a' } }));
   await act(async () => loads[0].resolve());
   assert.equal(result.current.view!.state.facet(playingFacet)?.code, 's("bd")');
 
   rerender({ id: 'b' });
   await act(async () => loads[1].resolve());
   assert.equal(result.current.view!.state.facet(playingFacet), null);
+});
+
+test('tells whether another pattern is playing', async () => {
+  const { result, loads, rerender } = renderStage('a', bootedFakeDeck({ code: 's("bd")', meta: { patternId: 'a' } }));
+  await act(async () => loads[0].resolve());
+  assert.equal(result.current.isAnotherPlaying, false);
+
+  rerender({ id: 'b' });
+  await act(async () => loads[1].resolve());
+  assert.equal(result.current.isAnotherPlaying, true);
+});
+
+test('reports a failed evaluation only while its pattern is on stage', async () => {
+  const { result, loads, rerender } = renderStage('a', bootedFakeDeck({ code: 'broken', meta: { patternId: 'a' } }));
+  await act(async () => loads[0].resolve());
+  assert.equal(result.current.evalError, 'Unexpected token');
+
+  rerender({ id: 'b' });
+  await act(async () => loads[1].resolve());
+  assert.equal(result.current.evalError, null);
 });

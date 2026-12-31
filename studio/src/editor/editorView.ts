@@ -3,6 +3,7 @@ import { Compartment, EditorState, type Extension, type Text } from '@codemirror
 import { EditorView } from '@codemirror/view';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TextInsert } from '../session/session.ts';
+import { getEditLogMarker } from './editLog.ts';
 import { playing, type PlayingFeed } from './playing.ts';
 import { editorSetup } from './setup.ts';
 
@@ -51,8 +52,13 @@ export function setPlaying(view: EditorView, feed: PlayingFeed | null) {
   view.dispatch({ effects: playingCompartment.reconfigure(playing(feed)) });
 }
 
+export interface Source {
+  code: string;
+  meta: unknown;
+}
+
 /** Applies the inserts `transform` gives for the doc as an undo step of its own, returning the new doc. */
-export function rewrite(view: EditorView, transform: (code: string) => TextInsert[]): string {
+export function rewrite(view: EditorView, transform: (code: string) => TextInsert[]): Source {
   const inserts = transform(view.state.doc.toString());
   if (inserts.length > 0) {
     view.dispatch({
@@ -60,5 +66,5 @@ export function rewrite(view: EditorView, transform: (code: string) => TextInser
       annotations: isolateHistory.of('full'),
     });
   }
-  return view.state.doc.toString();
+  return { code: view.state.doc.toString(), meta: getEditLogMarker(view.state) };
 }
