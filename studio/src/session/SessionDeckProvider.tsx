@@ -12,7 +12,7 @@ export interface Deck {
   /** Throws until the deck has booted. */
   prepare: (code: string) => TextInsert[];
   /** Throws until the deck has booted. */
-  play: (code: string, id: string) => Promise<void>;
+  play: (code: string, meta?: unknown) => Promise<void>;
   /** Throws until the deck has booted. */
   stop: () => void;
 }
@@ -62,7 +62,7 @@ export function SessionDeckProvider({ boot, children }: { boot: Promise<SessionD
         bootError,
         output: sessionDeck?.output ?? null,
         prepare: (code: string) => booted(sessionDeck).prepare(code),
-        play: (code: string, id: string) => booted(sessionDeck).go(code, id),
+        play: (code: string, meta?: unknown) => booted(sessionDeck).go(code, meta),
         stop: () => booted(sessionDeck).stop(),
       },
       sessionDeck: sessionDeck ?? null,

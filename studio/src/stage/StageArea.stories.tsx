@@ -72,11 +72,15 @@ export const NoPattern: StoryObj = {
 };
 
 export const EvalError: StoryObj = {
-  render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 'broken', id: seedPatterns[0].id })} />,
+  render: () => (
+    <StageAreaWith boot={() => bootedFakeDeck({ code: 'broken', meta: { patternId: seedPatterns[0].id } })} />
+  ),
 };
 
 export const PlayingAnother: StoryObj = {
-  render: () => <StageAreaWith boot={() => bootedFakeDeck({ code: 's("bd")', id: seedPatterns[1].id })} />,
+  render: () => (
+    <StageAreaWith boot={() => bootedFakeDeck({ code: 's("bd")', meta: { patternId: seedPatterns[1].id } })} />
+  ),
 };
 
 export const BootFailed: StoryObj = {

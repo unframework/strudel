@@ -1,7 +1,8 @@
-import { Prec, RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
+import { Prec, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from '@codemirror/view';
 import type { CodeRange, ScheduledHap } from '../session/session.ts';
-import { matchingFeed, playingChanged, playingFacet } from './playing.ts';
+import { currentRegions, editLog, trackedRegionsField } from './editLog.ts';
+import { playingFacet } from './playing.ts';
 
 type Styles = Map<string, string>;
 
@@ -9,32 +10,30 @@ const showStyles = StateEffect.define<Styles>();
 
 const rangeId = ({ from, to }: CodeRange) => `${from}:${to}`;
 
-function locationMarks(state: EditorState): DecorationSet {
-  const feed = matchingFeed(state);
-  if (feed === null) return Decoration.none;
-  const marks = feed.locations
-    .filter(({ from, to }) => from < to)
-    .map((range) => Decoration.mark({ id: rangeId(range) }).range(range.from, range.to));
-  return Decoration.set(marks, true);
-}
-
-const locations = StateField.define<DecorationSet>({
-  create: locationMarks,
-  update: (marks, tr) => (playingChanged(tr) ? locationMarks(tr.state) : marks.map(tr.changes)),
-});
+const locations = trackedRegionsField<DecorationSet>(
+  (feed) =>
+    Decoration.set(
+      feed.locations
+        .filter(({ from, to }) => from < to)
+        .map((range) => Decoration.mark({ id: rangeId(range) }).range(range.from, range.to)),
+      true,
+    ),
+  (marks, { changes }) => marks.map(changes),
+);
 
 const styles = StateField.define<Styles>({
   create: () => new Map(),
   update(value, tr) {
     for (const effect of tr.effects) if (effect.is(showStyles)) return effect.value;
-    return playingChanged(tr) ? new Map() : value;
+    return tr.startState.facet(playingFacet) !== tr.state.facet(playingFacet) ? new Map() : value;
   },
 });
 
 const highlights = EditorView.decorations.compute([locations, styles], (state) => {
   const active = state.field(styles);
+  const marks = currentRegions(state.field(locations)) ?? Decoration.none;
   const builder = new RangeSetBuilder<Decoration>();
-  for (const iter = state.field(locations).iter(); iter.value !== null; iter.next()) {
+  for (const iter = marks.iter(); iter.value !== null; iter.next()) {
     const style = active.get(iter.value.spec.id);
     if (style !== undefined) builder.add(iter.from, iter.to, Decoration.mark({ attributes: { style } }));
   }
@@ -70,4 +69,4 @@ const framePoller = ViewPlugin.define((view) => {
   return { destroy: () => cancelAnimationFrame(frame) };
 });
 
-export const hapHighlights: Extension = [Prec.highest([locations, styles, highlights]), framePoller];
+export const hapHighlights: Extension = [editLog, Prec.highest([locations, styles, highlights]), framePoller];

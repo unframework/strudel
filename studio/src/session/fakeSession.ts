@@ -39,7 +39,7 @@ export function fakeSession({
           calls.push(`evaluate ${code}`);
           await evaluating;
           if (code.includes('broken')) throw new SyntaxError('Unexpected token');
-          return { version: ++lastVersion, locations: wordsInQuotes(code), mounts: [] };
+          return { version: ++lastVersion, locations: wordsInQuotes(code), sites: [] };
         },
         dispose() {
           calls.push('dispose');
@@ -73,15 +73,15 @@ function tickingFakeSession(options: Parameters<typeof fakeSession>[0]) {
 
 export function bootedFakeDeck({
   code,
-  id = 'p1',
+  meta,
   evaluating,
-}: { code?: string; id?: string; evaluating?: Promise<void> } = {}) {
+}: { code?: string; meta?: unknown; evaluating?: Promise<void> } = {}) {
   const output: Output = {
     ...silentOutput,
     readLevel: () => (deck.getSnapshot()?.getSnapshot().live ? 0.15 + 0.1 * Math.sin(performance.now() / 120) : 0),
   };
   const deck = new SessionDeck(output, (output) => tickingFakeSession({ evaluating, output }));
-  if (code !== undefined) void deck.go(code, id);
+  if (code !== undefined) void deck.go(code, meta);
   return Promise.resolve(deck);
 }
 

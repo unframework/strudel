@@ -48,9 +48,9 @@ export function Studio() {
   const onGo =
     deck.isReady && stage.status === 'ready'
       ? () => {
-          const code = stage.rewrite(deck.prepare);
+          const { code, meta } = stage.rewrite(deck.prepare);
           stage.save();
-          void deck.play(code, stage.id);
+          void deck.play(code, meta);
         }
       : undefined;
 

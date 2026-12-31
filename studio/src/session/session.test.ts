@@ -8,15 +8,15 @@ describe('Session', () => {
     expect(session.getSnapshot()).toEqual({ live: true, pending: false, lastEval: null, pattern: null });
   });
 
-  it('a failed go records the error under its id and keeps the previous pattern', async () => {
+  it('a failed go records the error with its meta and keeps the previous pattern', async () => {
     const { session } = fakeSession();
 
     await session.go('s("bd")', 'p1');
     await session.go('broken', 'p2');
 
     expect(session.getSnapshot()).toMatchObject({
-      lastEval: { id: 'p2', error: 'Unexpected token' },
-      pattern: { id: 'p1', code: 's("bd")' },
+      lastEval: { meta: 'p2', error: 'Unexpected token' },
+      pattern: { meta: 'p1', code: 's("bd")' },
     });
   });
 
@@ -56,7 +56,7 @@ describe('Session', () => {
     expect(session.getSnapshot()).toMatchObject({
       live: true,
       pending: false,
-      lastEval: { id: 'p1', error: 'Unexpected token' },
+      lastEval: { meta: 'p1', error: 'Unexpected token' },
     });
   });
 
@@ -69,7 +69,7 @@ describe('Session', () => {
     expect(session.getSnapshot()).toMatchObject({
       live: false,
       pending: false,
-      lastEval: { id: 'p1', error: 'Unexpected token' },
+      lastEval: { meta: 'p1', error: 'Unexpected token' },
     });
   });
 
@@ -79,7 +79,7 @@ describe('Session', () => {
     await session.go('broken', 'p1');
     await session.go('s("bd")', 'p1');
 
-    expect(session.getSnapshot().lastEval).toEqual({ id: 'p1', error: null });
+    expect(session.getSnapshot().lastEval).toEqual({ meta: 'p1', error: null });
   });
 
   it('records the evaluated pattern with its code locations', async () => {
@@ -88,11 +88,11 @@ describe('Session', () => {
     await session.go('s("bd")', 'p1');
 
     expect(session.getSnapshot().pattern).toEqual({
-      id: 'p1',
+      meta: 'p1',
       code: 's("bd")',
       version: 1,
       locations: [{ from: 3, to: 5 }],
-      mounts: [],
+      sites: [],
     });
   });
 
@@ -150,7 +150,7 @@ describe('Session', () => {
     expect(session.getSnapshot()).toEqual({
       live: false,
       pending: false,
-      lastEval: { id: 'p1', error: null },
+      lastEval: { meta: 'p1', error: null },
       pattern: null,
     });
   });

@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab, selectLine } from '@codemirror/commands';
+import { defaultKeymap, historyKeymap, indentWithTab, redo, selectLine } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
@@ -13,7 +13,8 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { cuePlugin } from '@strudel/codemirror/cues.mjs';
-import { siteWidgets } from './siteWidgets.ts';
+import { editHistory, editLog } from './editLog.ts';
+import { siteWidgets } from './siteWidgetHost.ts';
 import { hapHighlights } from './hapHighlights.ts';
 
 const monoTheme = EditorView.theme(
@@ -93,7 +94,8 @@ const defaultKeymapWithout = (...keys: string[]) => defaultKeymap.filter((bindin
 
 export const editorSetup: Extension = [
   baseSetup,
-  history(),
+  editLog,
+  editHistory,
   highlightActiveLine(),
   indentOnInput(),
   hapHighlights,
@@ -101,6 +103,7 @@ export const editorSetup: Extension = [
   keymap.of([
     ...defaultKeymapWithout('Mod-Enter'),
     ...historyKeymap,
+    { key: 'Mod-Shift-z', run: redo, preventDefault: true },
     { key: 'Mod-l', run: selectLine, preventDefault: true },
     indentWithTab,
   ]),

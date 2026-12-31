@@ -7,16 +7,21 @@ export interface CodeRange {
   to: number;
 }
 
-/** State that a call site in the evaluated code mounted for as long as its evaluation is live. */
-export interface Mount extends CodeRange {
-  model: { type: string };
+/** State that a call created while running, held for as long as its evaluation is live. */
+export interface Mount {
+  type: string;
+}
+
+/** A call in the evaluated code, with a mount for each time it ran. */
+export interface Site extends CodeRange {
+  mounts: Mount[];
 }
 
 export interface Evaluation {
   version: number;
   /** Ranges in the evaluated code that haps can point back to. */
   locations: CodeRange[];
-  mounts: Mount[];
+  sites: Site[];
 }
 
 /** A hap of evaluation `version`, sounding from `start` to `end` on the transport clock. */
@@ -58,12 +63,12 @@ export interface Runtime {
 }
 
 export interface EvaluatedPattern extends Evaluation {
-  id: string;
   code: string;
+  meta: unknown;
 }
 
 export interface EvaluationStatus {
-  id: string;
+  meta: unknown;
   error: string | null;
 }
 
@@ -91,16 +96,16 @@ export class Session extends Notifier {
 
   getSnapshot = (): SessionSnapshot => this.snapshot;
 
-  go = async (code: string, id: string): Promise<void> => {
+  go = async (code: string, meta?: unknown): Promise<void> => {
     if (!this.snapshot.live) throw new Error('session is stopped');
     this.output.activate();
-    this.update({ pending: true, lastEval: { id, error: null } });
+    this.update({ pending: true, lastEval: { meta, error: null } });
 
     try {
       const evaluation = await this.repl.evaluate(code);
-      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, id, code } });
+      if (this.snapshot.live) this.update({ pending: false, pattern: { ...evaluation, code, meta } });
     } catch (err) {
-      if (this.snapshot.live) this.update({ pending: false, lastEval: { id, error: errorMessage(err) } });
+      if (this.snapshot.live) this.update({ pending: false, lastEval: { meta, error: errorMessage(err) } });
     }
   };
 

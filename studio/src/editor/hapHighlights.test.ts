@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import { undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { waitFor } from '@testing-library/react';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import type { ScheduledHap } from '../session/session.ts';
+import { editHistory, editLog } from './editLog.ts';
 import { hapHighlights } from './hapHighlights.ts';
 import { playing, type PlayingFeed } from './playing.ts';
 
@@ -18,7 +20,7 @@ const sd = { from: 6, to: 8 };
 function mount(doc: string, feed: PlayingFeed) {
   view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: [hapHighlights, playing(feed)] }),
+    state: EditorState.create({ doc, extensions: [editLog, editHistory, hapHighlights, playing(feed)] }),
   });
   return view;
 }
@@ -30,7 +32,7 @@ const feedOf = (haps: ScheduledHap[]): PlayingFeed => ({
   code,
   version: 1,
   locations: [bd, sd],
-  mounts: [],
+  sites: [],
   queryHaps: () => haps,
 });
 
@@ -51,6 +53,14 @@ test('outlines the locations of active haps', async () => {
 test('marks follow edits made after the evaluation', async () => {
   const view = mount(code, feedOf([sounding({ locations: [sd] })]));
   view.dispatch({ changes: { from: 0, insert: '// x\n' } });
+
+  await waitFor(() => assert.deepEqual(outlined(view), ['sd']));
+});
+
+test('marks come back when deleting them is undone', async () => {
+  const view = mount(code, feedOf([sounding({ locations: [sd] })]));
+  view.dispatch({ changes: { from: 0, to: code.length } });
+  undo(view);
 
   await waitFor(() => assert.deepEqual(outlined(view), ['sd']));
 });

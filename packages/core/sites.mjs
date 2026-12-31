@@ -1,3 +1,5 @@
+// A site is a call in evaluated code. What it returns can mount live state there for editor widgets to show and change.
+
 const mountKey = Symbol('mount');
 
 /** Name under which transpiled code finds the evaluation's `site` */
