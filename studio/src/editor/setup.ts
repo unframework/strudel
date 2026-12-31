@@ -62,7 +62,7 @@ const monoHighlight = HighlightStyle.define([
       tags.null,
       tags.atom,
     ],
-    color: 'oklch(97% 0 0)',
+    color: 'var(--color-code-constant)',
   },
   { tag: [tags.variableName, tags.propertyName, tags.labelName], color: 'oklch(76% 0 0)' },
   {

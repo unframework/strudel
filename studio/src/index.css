@@ -8,6 +8,12 @@
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Fira Code', ui-monospace, 'DejaVu Sans Mono', Menlo, monospace;
   --font-sans: var(--font-mono);
   --font-display: 'VT323', var(--font-mono);
+
+  --color-code-constant: oklch(97% 0 0);
+
+  --color-slider-fill: var(--color-code-constant);
+  --color-slider-bracket: color-mix(in oklab, var(--color-slider-fill) 75%, var(--color-base-100));
+  --color-slider-track: color-mix(in oklab, var(--color-slider-fill) 41%, var(--color-base-100));
 }
 
 @plugin 'daisyui/theme' {

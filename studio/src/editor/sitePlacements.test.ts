@@ -2,7 +2,16 @@ import { redo, undo } from '@codemirror/commands';
 import { Compartment, EditorState, type TransactionSpec } from '@codemirror/state';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { currentRegions, editHistory, editLog, getEditLogMarker, widgetEdit, type EditLogMarker } from './editLog.ts';
+import {
+  currentRegions,
+  editHistory,
+  editLog,
+  getEditLogMarker,
+  startGesture,
+  widgetEdit,
+  type EditLogMarker,
+  type WidgetGesture,
+} from './editLog.ts';
 import { sitePlacements } from './sitePlacements.ts';
 import { playing } from './playing.ts';
 
@@ -30,11 +39,11 @@ function editor(doc: string) {
   };
 
   return {
-    replace(before: string, after: string, isWidgetEdit = false) {
+    replace(before: string, after: string, gesture?: WidgetGesture) {
       const from = state.doc.toString().indexOf(before);
       dispatch({
         changes: { from, to: from + before.length, insert: after },
-        annotations: isWidgetEdit ? widgetEdit.of(true) : [],
+        annotations: gesture ? widgetEdit(gesture) : [],
       });
     },
     insert: (at: number, text: string) => dispatch({ changes: { from: at, insert: text } }),
@@ -179,7 +188,7 @@ test('undo past the evaluation returns revisions seen under earlier ones', () =>
   const e = editor('call(1)');
   e.evaluate();
   const [first] = e.placed();
-  e.replace('1', '2', true);
+  e.replace('1', '2', startGesture());
   const dragged = e.placed()[0]!.revision;
   e.replace('2', '23');
   e.evaluate();
@@ -190,11 +199,12 @@ test('undo past the evaluation returns revisions seen under earlier ones', () =>
   assert.equal(e.placed()[0]!.revision, first!.revision);
 });
 
-test('a widget edit never shares an undo step with typing, but does with the edit it continues', () => {
+test('a widget edit never shares an undo step with typing, but does with the rest of its gesture', () => {
   const e = editor('call(1)');
+  const gesture = startGesture();
   e.replace('1', '2');
-  e.replace('2', '3', true);
-  e.replace('3', '4', true);
+  e.replace('2', '3', gesture);
+  e.replace('3', '4', gesture);
   e.replace('4', '5');
 
   e.undo();

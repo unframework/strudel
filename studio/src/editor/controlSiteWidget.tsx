@@ -1,4 +1,5 @@
 import { createControl } from '@strudel/linectrl/controls/editor.mjs';
+import clsx from 'clsx';
 import { useLayoutEffect, useRef } from 'react';
 import { Notifier } from '../helpers/notifier.ts';
 import { useSnapshot } from '../helpers/useSnapshot.ts';
@@ -38,6 +39,10 @@ export class ControlSiteWidget extends Notifier implements SiteWidget {
     this.notify();
   }
 
+  handleCaretFocus() {
+    return null;
+  }
+
   learn = (num: number) => {
     this.site.onEdit(this.revision.text.replace(literalNumber, (_call, head: string) => head + num));
   };
@@ -67,5 +72,5 @@ function ControlItemView({
     return () => control.remove();
   }, [kind, num, align, onLearn]);
 
-  return <span ref={hostRef} className={isStale ? 'opacity-40' : undefined} />;
+  return <span ref={hostRef} className={clsx('mr-1', isStale && 'opacity-40')} />;
 }

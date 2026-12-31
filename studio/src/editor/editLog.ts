@@ -7,8 +7,8 @@ import {
   type ChangeSet,
   type EditorState,
   type Extension,
+  Transaction,
   type Text,
-  type Transaction,
 } from '@codemirror/state';
 import type { CodeRange } from '../session/session.ts';
 import { playingFacet, type PlayingFeed } from './playing.ts';
@@ -20,7 +20,7 @@ export interface SiteRevision {
 
 export interface Edit {
   changes: ChangeSet;
-  isWidgetEdit: boolean;
+  gesture: WidgetGesture | undefined;
   /** For an undo or redo, the position whose doc it brings back. */
   restores: number | null;
 }
@@ -39,8 +39,21 @@ export interface EditLogMarker {
   position: number;
 }
 
+/** A drag or a run of keypresses on a widget, whose edits undo together. */
+export interface WidgetGesture {
+  readonly startedAt: number;
+}
+
+export const startGesture = (): WidgetGesture => ({ startedAt: Date.now() });
+
+const widgetGesture = Annotation.define<WidgetGesture>();
+
 /** Marks an edit made by a site's widget. */
-export const widgetEdit = Annotation.define<true>();
+export const widgetEdit = (gesture: WidgetGesture) => [
+  widgetGesture.of(gesture),
+  // history splits edits by time, which would break up a slow drag
+  Transaction.time.of(gesture.startedAt),
+];
 
 const restorePosition = StateEffect.define<number>();
 
@@ -59,7 +72,7 @@ const logField = StateField.define<EditLog>({
     if (!tr.docChanged) return log;
     const edit = {
       changes: tr.changes,
-      isWidgetEdit: tr.annotation(widgetEdit) === true,
+      gesture: tr.annotation(widgetGesture),
       restores: restoredPosition(log, tr),
     };
     return { ...log, edits: [...log.edits, edit], docs: [...log.docs, tr.newDoc] };
@@ -78,10 +91,13 @@ export const editLog: Extension = [
   invertedEffects.of((tr) => (tr.docChanged ? [restorePosition.of(readLog(tr.startState).edits.length)] : [])),
 ];
 
-/** Undo history that never joins a widget's edits with typing. */
+/** Undo history with a step per widget gesture, never joined with typing. */
 export const editHistory: Extension = history({
-  joinToEvent: (tr, isAdjacent) =>
-    isAdjacent && readLog(tr.startState).edits.at(-1)?.isWidgetEdit === (tr.annotation(widgetEdit) === true),
+  joinToEvent(tr, isAdjacent) {
+    const gesture = tr.annotation(widgetGesture);
+    const isSameGesture = readLog(tr.startState).edits.at(-1)?.gesture === gesture;
+    return isSameGesture && (isAdjacent || gesture !== undefined);
+  },
 });
 
 /** Whether `changes` replaces, removes or adds anything inside `range` of the doc before it. */
